@@ -10,8 +10,8 @@ import it.polimi.se2018.exception.GameException;
  * by the execution of the method or constructor and propagate outside
  * the method or constructor boundary.
  */
-public class NoEnoughTokenException extends GameException {
+public class NoEnoughTokenException extends PlayerException {
     public NoEnoughTokenException() {
-        super("You don't have enough token");
+        super("Non hai abbastanza Segnalini");
     }
 }
