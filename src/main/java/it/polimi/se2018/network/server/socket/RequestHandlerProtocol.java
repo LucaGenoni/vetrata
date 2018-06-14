@@ -1,5 +1,7 @@
 package it.polimi.se2018.network.server.socket;
 
+import it.polimi.se2018.exception.NetworkException.PlayerAlreadyLoggedException;
+import it.polimi.se2018.exception.NetworkException.RoomIsFullException;
 import it.polimi.se2018.list_event.event_received_by_controller.EventController;
 import it.polimi.se2018.list_event.event_received_by_view.EventView;
 
@@ -9,7 +11,7 @@ import java.io.ObjectOutputStream;
 import java.util.HashMap;
 
 /**
- * Class that define the request handler for client request.
+ * Class that define the request handler protocol for client request.
  *
  * @author DavideMammarella
  */
@@ -42,7 +44,6 @@ public class RequestHandlerProtocol{
 
         this.protocolInputStream = inputStream;
         this.protocolOutputStream = outputStream;
-        this.protocolOutputStream.flush();
 
         eventsOnServer=new HashMap<>();
         this.associateEventsToMethods();
@@ -55,14 +56,14 @@ public class RequestHandlerProtocol{
 
     /**
      * Handler for the client request.
-     * CLIENT REQUEST (EVENT) -> handleRequest -> METHOD INVOCATION (OF THE METHOD ASSOCIATED TO THE EVENT ON THE eventOnServer)
+     * CLIENT REQUEST (EVENT) -> handleRequest -> METHOD INVOCATION (OF THE METHOD ASSOCIATED TO THE EVENT ON THE eventsOnServer)
      *
      * @param object client request (event).
      */
     public void handleRequest(Object object) {
         RequestHandlerInterface requestHandler = eventsOnServer.get(object);
         if(requestHandler != null)
-            requestHandler.Handle();
+            requestHandler.handle();
     }
 
     /**
@@ -70,7 +71,7 @@ public class RequestHandlerProtocol{
      */
     @FunctionalInterface
     private interface RequestHandlerInterface{
-        void Handle();
+        void handle();
     }
 
     //------------------------------------------------------------------------------------------------------------------
@@ -94,14 +95,26 @@ public class RequestHandlerProtocol{
     //------------------------------------------------------------------------------------------------------------------
 
     private void login() {
-        // leggo nickname da input
-        // chiamo il login su server
-        // gestisco eccezioni??
+        try {
+            // leggo nickname con inputStream
+            String nickname = (String) protocolInputStream.readObject();
+            // chiamo il login su server
+            this.socketPlayer.login(nickname);
+        } catch (PlayerAlreadyLoggedException | RoomIsFullException | IOException | ClassNotFoundException e) {
+            e.printStackTrace();
+        }
+        // TODO GESTISCO ECCEZIONI
     }
 
-    private void sendEventToController(EventController eventController) {
-        // leggo evento richiesto da server
-        // scateno l'evento
+    private void sendEventToController() {
+        try {
+            // leggo evento richiesto da server
+            EventController eventController = (EventController) protocolInputStream.readObject();
+            // mando l'evento al socketplayer che lo scatenerà
+            this.socketPlayer.sendEventToController(eventController);
+        } catch (IOException | ClassNotFoundException e) {
+            e.printStackTrace();
+        }
         // gestisco eccezioni??
     }
 
