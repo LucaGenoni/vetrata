@@ -257,4 +257,9 @@ public class GameRoom implements TimerCallback,GameInterface {
         }
     }
 
+    @Override
+    public void reLogin(RemotePlayer2 oldRemotePlayer, RemotePlayer2 newRemotePlayer) {
+        //new relogin
+    }
+
 }
