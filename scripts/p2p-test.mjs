@@ -298,6 +298,34 @@ const tests = {
     check(!(await b.evaluate((l) => join(l), link)).error, "the room is free again");
     return "2 of 6 refused, 4 with the advice";
   },
+  async "relay: no direct way, a broker that loses messages, long texts"() {
+    const [host, a, b] = [await open(chrome), await open(guests), await open(guests)];
+    for (const page of [host, a, b]) {
+      await page.evaluate(() => {
+        RTCPeerConnection.prototype.addIceCandidate = async () => {};
+        // One message out of five is lost: 0x30 is a publication.
+        const send = WebSocket.prototype.send;
+        let count = 0;
+        WebSocket.prototype.send = function (data) { if (data[0] !== 0x30 || ++count % 5) send.call(this, data); };
+      });
+    }
+    const link = await host.evaluate(() => globalThis.host({ relayAfter: 2000 }));
+    const joined = await Promise.all([a, b].map((g) => g.evaluate((l) => join(l, { relayAfter: 2000 }), link)));
+    check(joined.every((j) => !j.error), joined);
+    const times = await Promise.all([a, b].map((g, who) => g.evaluate(async (who) => {
+      const start = performance.now();
+      for (let i = 0; i < 40; i++) peer.send({ echo: i, who, text: "perché \"" + "x".repeat(i % 10 ? 50 : 20000) });
+      await wait(() => mine.length === 40);
+      return mine.every((m, i) => m.echo === i && m.who === who) && Math.round(performance.now() - start);
+    }, who)));
+    check(times.every(Boolean), times);
+    check((await host.evaluate(() => peers.length)) === 2, "one peer for each guest");
+    await a.evaluate(() => peer.close());
+    await host.evaluate(() => wait(() => peers.some((p) => p.closed?.reason === "closed")));
+    await host.evaluate(() => room.close());
+    await b.evaluate(() => wait(() => peer.closed?.reason === "closed"));
+    return `in ${joined.map((j) => j.ms)} ms, 40 messages in ${times} ms`;
+  },
 };
 
 const publicTest = {

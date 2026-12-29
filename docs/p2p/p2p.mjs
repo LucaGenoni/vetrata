@@ -1,8 +1,10 @@
 // Connects a few browsers directly with WebRTC: one opens the room, the others join from its link.
-// Public MQTT brokers carry only the encrypted first contact. The messages never pass through them.
+// Public MQTT brokers carry the encrypted first contact, and the encrypted messages only when a direct way does not exist.
 
 import { connectBroker } from "./mqtt.mjs";
-import { fromCode, openEnvelope, packDescription, toCode, unpackDescription } from "./signal.mjs";
+import { RelayChannel } from "./relay.mjs";
+import { note } from "./report.mjs";
+import { createPair, fromCode, openEnvelope, packDescription, toCode, unpackDescription } from "./signal.mjs";
 
 const DEFAULTS = {
   // The room listens on all of them; a guest tries them in order.
@@ -10,13 +12,17 @@ const DEFAULTS = {
   iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun.cloudflare.com:3478" }],
   brokerWait: 6000, // How long openRoom waits for a first broker.
   nextBroker: 2500, // A guest without an answer tries one more broker after this time.
-  roomTimeout: 25000,
-  connectTimeout: 20000,
+  roomTimeout: 90000, // Who opened the room may be in another app, sending the link.
+  slowRoom: 8000,
+  connectTimeout: 30000,
+  relayAfter: 6000, // Without a direct way for this long after the answer, the messages go through the brokers.
   gatherTimeout: 4000,
   handTimeout: 15 * 60000,
   silence: 8000, // Without any sign for this long, the other side is gone.
 };
 const BEAT = 2000;
+const RELAY_BEAT = 4000;
+const RELAY_SILENCE = 20000;
 const MAX_MESSAGE = 64 * 1024;
 const MAX_WAITING_MESSAGES = 100;
 const MAX_PENDING = 4;
@@ -30,6 +36,8 @@ const TEXT = {
     "Il servizio che fa incontrare i dispositivi non risponde. Chi è già collegato resta collegato; per far entrare altre persone si può usare l'invito a mano.",
   searching: "Il dispositivo sta cercando la stanza.",
   connecting: "I due dispositivi si stanno collegando.",
+  relay: "Il collegamento diretto non riesce: i due dispositivi provano a passare da Internet.",
+  slow: "La stanza non risponde ancora. Chi l'ha aperta deve tenere la pagina sullo schermo.",
   connected: "I due dispositivi sono collegati.",
   closed: "Il collegamento è stato chiuso.",
   lost: "Il collegamento si è interrotto.",
@@ -41,7 +49,7 @@ const TEXT = {
   silent: "La stanza non risponde. Chi l'ha aperta deve tenere la pagina aperta sullo schermo.",
   full: "La stanza è piena.",
   blocked:
-    "I due dispositivi non riescono a collegarsi direttamente. Si può provare con la stessa rete Wi-Fi oppure con l'hotspot di uno dei due.",
+    "I due dispositivi non riescono a collegarsi. Si può provare con la stessa rete Wi-Fi oppure con l'hotspot di uno dei due.",
   insecure: "Questa pagina deve essere aperta con un indirizzo https.",
   unsupported: "Questo browser non permette il collegamento diretto fra dispositivi.",
 };
@@ -85,12 +93,16 @@ class Connection {
   #known = new Set();
   #round = 0;
   #waiting = [];
+  #ready = null;
   #onMessage = null;
   #onClose = null;
   #reason = null;
   #heard = 0;
   #ticked = 0;
   #timers = [];
+  #beatTime = BEAT;
+  #silence;
+  #relayed = false;
   #stopReturn = () => {};
 
   /** Resolves when the channel opens, rejects when the connection is closed before. */
@@ -101,22 +113,57 @@ class Connection {
   constructor(options) {
     this.#options = options;
     this.#pc = new RTCPeerConnection({ iceServers: options.iceServers });
-    this.#channel = this.#pc.createDataChannel("data", { negotiated: true, id: 0 });
-    this.#pc.onicecandidate = () => this.onCandidate();
+    this.#silence = options.silence;
+    this.#pc.onicecandidate = ({ candidate }) => {
+      if (candidate?.candidate) note(`indirizzo trovato: ${candidate.type} ${candidate.protocol}${candidate.type === "srflx" ? ` porta ${candidate.port}` : ""}`);
+      this.onCandidate();
+    };
     this.#pc.onconnectionstatechange = () => {
+      note(`collegamento diretto: ${this.#pc.connectionState}`);
       if (this.isOpen && this.#pc.connectionState === "failed") this.end("lost");
     };
     this.opened = new Promise((resolve, reject) => {
-      this.#channel.onopen = () => {
-        this.#startBeat();
-        resolve();
-      };
+      this.#ready = resolve;
       this.fail = reject;
     });
     this.opened.catch(() => {});
-    this.#channel.onmessage = ({ data }) => this.#receive(data);
-    this.#channel.onclose = () => this.end("lost");
+    this.#use(this.#pc.createDataChannel("data", { negotiated: true, id: 0 }));
     this.peer = this.#createPeer();
+  }
+
+  #use(channel) {
+    this.#channel = channel;
+    channel.onopen = () => {
+      note(this.#relayed ? "aperto, attraverso il servizio" : "aperto, diretto");
+      this.#startBeat();
+      this.#ready();
+    };
+    channel.onmessage = ({ data }) => this.#receive(data);
+    channel.onclose = () => this.end("lost");
+    if (channel.readyState === "open") channel.onopen();
+  }
+
+  /** Gives up the direct way. The guest decides it, the host follows when the guest speaks from there. */
+  relay(channel) {
+    if (this.isOpen || this.isEnded) {
+      channel.close();
+      return;
+    }
+    this.#relayed = true;
+    this.#beatTime = RELAY_BEAT;
+    this.#silence = Math.max(this.#silence, RELAY_SILENCE);
+    this.#channel.onopen = this.#channel.onmessage = this.#channel.onclose = null;
+    this.#pc.close();
+    this.#use(channel);
+  }
+
+  get isRelayed() {
+    return this.#relayed;
+  }
+
+  /** The two devices have found each other: only the last step is missing. */
+  get isAlmostOpen() {
+    return this.#pc.connectionState === "connected";
   }
 
   get isOpen() {
@@ -175,6 +222,7 @@ class Connection {
     if (this.#reason) return;
     const wasOpen = this.isOpen;
     this.#reason = reason;
+    note(`chiuso: ${reason}${wasOpen ? "" : `, mai aperto (${code})`}`);
     this.#timers.forEach(clearInterval);
     this.#stopReturn();
     if (reason === "left" && this.#channel.readyState === "open") {
@@ -182,19 +230,27 @@ class Connection {
         this.#channel.send("b");
       } catch {}
       // Leaves the time to send the goodbye.
-      setTimeout(() => this.#pc.close(), 300);
+      setTimeout(() => this.#shut(), this.#relayed ? 4000 : 300);
     } else {
-      this.#pc.close();
+      this.#shut();
     }
     this.fail(failure(code));
     guarded(this.onEnd, reason, wasOpen);
     if (wasOpen && this.#onClose) guarded(this.#onClose, reason);
   }
 
+  #shut() {
+    this.#pc.close();
+    this.#channel.close();
+  }
+
   #startBeat() {
     this.#heard = this.#ticked = Date.now();
-    this.#timers.push(setInterval(() => this.#beat(), BEAT));
-    this.#stopReturn = onReturn(() => this.#beat(true));
+    this.#timers.push(setInterval(() => this.#beat(), this.#beatTime));
+    this.#stopReturn = onReturn(() => {
+      if (this.#relayed) this.#channel.check();
+      this.#beat(true);
+    });
     const leave = (event) => event.persisted || this.end("left");
     window.addEventListener("pagehide", leave);
     const stop = this.#stopReturn;
@@ -207,9 +263,9 @@ class Connection {
   #beat(returned = false) {
     const now = Date.now();
     // After a sleep of this page, the other side gets a few seconds to answer.
-    if (returned || now - this.#ticked > 3 * BEAT) this.#heard = Math.max(this.#heard, now - this.#options.silence + 2 * BEAT);
+    if (returned || now - this.#ticked > 3 * this.#beatTime) this.#heard = Math.max(this.#heard, now - this.#silence + 2 * this.#beatTime);
     this.#ticked = now;
-    if (now - this.#heard > this.#options.silence) this.end("lost");
+    if (now - this.#heard > this.#silence) this.end("lost");
     else this.#sendRaw("p");
   }
 
@@ -334,7 +390,7 @@ export async function openRoom({ onPeer, onState, ...settings } = {}) {
 
   async function publishAnswer(id, session) {
     if (session.answered && !session.connection.isEnded) {
-      await publish(id, session, { d: await toCode(session.connection.describe()) });
+      await publish(id, session, { d: await toCode(session.connection.describe()), k: session.pair?.key });
     }
   }
 
@@ -353,9 +409,10 @@ export async function openRoom({ onPeer, onState, ...settings } = {}) {
       }
       remembered.add(id);
       if (remembered.size > MAX_REMEMBERED) remembered.delete(remembered.values().next().value);
+      note("un ospite ha trovato la stanza");
       session = { connection: new Connection(options), heard: number, sent: 0, answered: false };
       sessions.set(id, session);
-      welcome(id, session, description);
+      welcome(id, session, description, message.k);
       return;
     }
     // A repeated or old message changes nothing; a newer one asks for the answer again.
@@ -366,11 +423,24 @@ export async function openRoom({ onPeer, onState, ...settings } = {}) {
     await publishAnswer(id, session);
   }
 
-  async function welcome(id, session, description) {
+  /** Waits for the guest on the way round, in case the direct one does not open. */
+  async function waitOnRelay({ connection, pair }, guestKey) {
+    const channel = new RelayChannel(options.brokers, await pair.envelopeWith(guestKey), true);
+    channel.onopen = () => connection.relay(channel);
+    if (connection.isOpen || connection.isEnded) channel.close();
+    else connection.opened.catch(() => {}).then(() => connection.isRelayed || channel.close());
+  }
+
+  async function welcome(id, session, description, guestKey) {
     const { connection } = session;
     const timer = setTimeout(() => connection.end("lost"), options.connectTimeout);
+    let relayTimer = null;
     connection.onCandidate = later(() => publishAnswer(id, session));
     try {
+      if (typeof guestKey === "string") {
+        session.pair = await createPair();
+        relayTimer = setTimeout(() => waitOnRelay(session, guestKey).catch(() => {}), options.relayAfter / 2);
+      }
       await connection.answer(description);
       session.answered = true;
       await publishAnswer(id, session);
@@ -384,6 +454,7 @@ export async function openRoom({ onPeer, onState, ...settings } = {}) {
       }
     } finally {
       clearTimeout(timer);
+      clearTimeout(relayTimer);
       sessions.delete(id);
     }
   }
@@ -495,6 +566,7 @@ export async function joinRoom(link, { onState, ...settings } = {}) {
   if (secret?.length !== 16) throw failure("badLink");
   const envelope = await openEnvelope(secret);
   const id = randomHex();
+  const pair = await createPair();
   const connection = new Connection(options);
   const brokers = [];
   const timers = [];
@@ -505,8 +577,8 @@ export async function joinRoom(link, { onState, ...settings } = {}) {
   guarded(onState, TEXT.searching);
 
   async function publishOffer() {
-    if (connection.isEnded || !brokers.some((broker) => broker.up)) return;
-    const message = { s: id, n: ++sent, d: await toCode(connection.describe()) };
+    if (connection.isEnded || connection.isRelayed || !brokers.some((broker) => broker.up)) return;
+    const message = { s: id, n: ++sent, d: await toCode(connection.describe()), k: pair.key };
     const sealed = await envelope.seal(envelope.toHost, message);
     for (const broker of brokers) broker.publish(envelope.toHost, sealed);
   }
@@ -519,14 +591,26 @@ export async function joinRoom(link, { onState, ...settings } = {}) {
       return;
     }
     const description = unpackDescription((await fromCode(message.d)) ?? new Uint8Array(0));
-    if (description?.type !== "answer" || message.n <= heard) return;
+    if (description?.type !== "answer" || message.n <= heard || connection.isRelayed) return;
     heard = message.n;
     if (!answered) {
       answered = true;
+      note("la stanza ha risposto");
       guarded(onState, TEXT.connecting);
+      if (typeof message.k === "string") timers.push(setTimeout(() => goRound(message.k).catch(() => {}), options.relayAfter));
       timers.push(setTimeout(() => connection.end("lost", "blocked"), options.connectTimeout));
     }
     await connection.acceptAnswer(description);
+  }
+
+  async function goRound(hostKey) {
+    if (connection.isAlmostOpen) await new Promise((resolve) => setTimeout(resolve, 3000));
+    if (connection.isOpen || connection.isEnded) return;
+    const envelope = await pair.envelopeWith(hostKey);
+    if (connection.isOpen || connection.isEnded) return;
+    note("il collegamento diretto non riesce, passo dal servizio");
+    guarded(onState, TEXT.relay);
+    connection.relay(new RelayChannel(options.brokers, envelope, false));
   }
 
   function tryNextBroker() {
@@ -554,6 +638,7 @@ export async function joinRoom(link, { onState, ...settings } = {}) {
     connection.onCandidate = later(publishOffer);
     timers.push(setInterval(() => publishOffer().catch(() => {}), 2000));
     timers.push(setTimeout(() => answered || connection.end("lost", reached ? "silent" : "offline"), options.roomTimeout));
+    timers.push(setTimeout(() => answered || connection.isEnded || guarded(onState, TEXT.slow), options.slowRoom));
     tryNextBroker();
     await connection.opened;
   } finally {

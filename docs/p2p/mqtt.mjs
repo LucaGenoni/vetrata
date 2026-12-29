@@ -1,5 +1,7 @@
 // Minimal MQTT 3.1.1 client over WebSocket: one subscription, QoS 0, automatic reconnection.
 
+import { note } from "./report.mjs";
+
 const MAX_PACKET = 16 * 1024;
 const CONNECT_TIMEOUT = 6000;
 const PING_EVERY = 25000;
@@ -103,6 +105,7 @@ export function connectBroker(url, topic, { onMessage, onUp = () => {}, onDown =
       if (body[2] > 2) throw new Error("subscription refused");
       clearTimeout(connectTimer);
       up = true;
+      note(`servizio ${new URL(url).hostname}: risponde`);
       failures = 0;
       pingTimer = setInterval(() => check(PING_TIMEOUT), PING_EVERY);
       onUp();
@@ -125,6 +128,7 @@ export function connectBroker(url, topic, { onMessage, onUp = () => {}, onDown =
       old?.close();
     } catch {}
     if (closed) return;
+    note(`servizio ${new URL(url).hostname}: non risponde`);
     const delay = RETRY_DELAYS[Math.min(failures++, RETRY_DELAYS.length - 1)];
     retryTimer = setTimeout(open, delay * (0.8 + Math.random() * 0.4));
     onDown();

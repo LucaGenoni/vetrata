@@ -4,6 +4,7 @@ import { PROGRAM_PAGE, PUBLIC_PAGE } from "./config.mjs";
 import { changes } from "./changes.mjs";
 import { openGuide } from "./guide.mjs";
 import { joinByHand, joinRoom, keepAwake, linkKind, openRoom } from "./p2p/p2p.mjs";
+import { report } from "./p2p/report.mjs";
 import { qrMatrix } from "./p2p/qr.mjs";
 import { cleanName, createSeats, NAME_LENGTH } from "./room.mjs";
 import { sampleWindow } from "./pieces.mjs";
@@ -84,6 +85,22 @@ function qrImage(text) {
   const size = rows.length + 8;
   return el("div", { class: "qr", role: "img", "aria-label": "Codice QR con il link d'invito" },
     svg("svg", { viewBox: `0 0 ${size} ${size}`, "shape-rendering": "crispEdges" }, svg("path", { d: path })));
+}
+
+/** What happened while connecting, to send to who looks for the fault. */
+function reportButton() {
+  const place = el("div", { class: "report" });
+  const copy = async () => {
+    const text = report();
+    try {
+      await navigator.clipboard.writeText(text);
+      place.replaceChildren(el("p", { role: "status" }, "Il rapporto tecnico è copiato: si può incollare in un messaggio."));
+    } catch {
+      place.replaceChildren(shareRow("share-report", "Rapporto tecnico", text, false));
+    }
+  };
+  place.append(button("Copia il rapporto tecnico", copy));
+  return place;
 }
 
 /** The errors with a code come from p2p.mjs and are written for the player. */
@@ -237,7 +254,7 @@ async function open(name) {
     if (session !== current) return;
     session = null;
     failure("La stanza non si è aperta", errorText(error, "Controlla la connessione a Internet e riprova."),
-      button("Riprova", () => open(name), { class: "primary" }), button("Torna all'inizio", () => home()));
+      button("Riprova", () => open(name), { class: "primary" }), button("Torna all'inizio", () => home()), reportButton());
   }
 }
 
@@ -272,7 +289,7 @@ function hostLobby(current) {
         qrImage(link), shareRow("share-link", "Link d'invito", link, true)),
       el("div", { class: "waiting" }, el("h2", {}, "Giocatori"), list, start, problem,
         el("p", { class: "muted" }, "Se chiudi questa pagina, la partita finisce per tutti."), state,
-        el("div", { class: "row" }, button("Guida", openGuide), handButton, button("Esci", leave)), hand)));
+        el("div", { class: "row" }, button("Guida", openGuide), handButton, button("Esci", leave)), hand, reportButton())));
   current.say = (text) => setText(state, text ?? "");
   lobby = (view) => {
     listPlayers(list, view, 4);
@@ -350,8 +367,8 @@ async function join(name) {
     if (session !== current) return;
     session = null;
     failure("Il collegamento non è riuscito",
-      errorText(error, "La stanza potrebbe essere chiusa, oppure la rete non permette il collegamento diretto. Prova con lo stesso Wi-Fi."),
-      button("Riprova", () => join(name), { class: "primary" }), button("Torna all'inizio", () => home()));
+      errorText(error, "La stanza potrebbe essere chiusa. Prova con lo stesso Wi-Fi."),
+      button("Riprova", () => join(name), { class: "primary" }), button("Torna all'inizio", () => home()), reportButton());
   }
 }
 

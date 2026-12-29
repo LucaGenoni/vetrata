@@ -139,6 +139,21 @@ export function unpackDescription(bytes) {
   }
 }
 
+// --- A secret of two devices only: the other guests know the key of the room ---
+
+/** `key` goes to the other side; `envelopeWith` takes the key received from it. */
+export async function createPair() {
+  const curve = { name: "ECDH", namedCurve: "P-256" };
+  const pair = await crypto.subtle.generateKey(curve, false, ["deriveBits"]);
+  return {
+    key: await toCode(new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey))),
+    async envelopeWith(code) {
+      const other = await crypto.subtle.importKey("raw", (await fromCode(code)) ?? new Uint8Array(0), curve, false, []);
+      return openEnvelope(new Uint8Array(await crypto.subtle.deriveBits({ name: "ECDH", public: other }, pair.privateKey, 256)));
+    },
+  };
+}
+
 // --- Encryption: topic and key both come from the secret in the link ---
 
 /**
@@ -162,7 +177,7 @@ export async function openEnvelope(secret) {
     },
     /** Returns the message, or null when it was not written with this key for this topic. */
     async open(to, bytes) {
-      if (bytes.length < 29 || bytes.length > 4096) return null;
+      if (bytes.length < 29 || bytes.length > 12000) return null;
       try {
         const algorithm = { name: "AES-GCM", iv: bytes.subarray(0, 12), additionalData: utf8.encode(to) };
         const message = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt(algorithm, key, bytes.subarray(12))));

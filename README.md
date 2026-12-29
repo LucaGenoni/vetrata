@@ -8,8 +8,9 @@ The server runs many games at the same time. The players of a game can use diffe
 (JavaFX) or web page, and different protocols, RMI, socket or WebSocket. The texts for the players are in Italian.
 
 The web page in `docs` also plays without a server: the same Java code, compiled to WebAssembly, runs in the page of
-who opens the room, and the others connect directly to it with WebRTC. A public MQTT broker carries only the first
-contact, encrypted with a key that is in the invitation link. Some mobile networks do not allow direct connections.
+who opens the room, and the others connect directly to it with WebRTC. A public MQTT broker carries the first
+contact, encrypted with a key that is in the invitation link. Some networks do not allow direct connections: after a
+few seconds the messages go through the broker too, encrypted with a key that only the two devices know.
 The public STUN servers of Google and Cloudflare tell each device its own address; who plays together can see the
 address of the others.
 
