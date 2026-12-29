@@ -15,8 +15,8 @@ public class DifferentLine extends ObjectivePublicCard {
     private final DiceFeature feature;
     private final boolean byRow;
 
-    DifferentLine(int id, String name, String description, int point, DiceFeature feature, boolean byRow) {
-        super(id, name, description, point);
+    DifferentLine(int id, String name, String each, int point, DiceFeature feature, boolean byRow) {
+        super(id, name, each, point);
         this.feature = feature;
         this.byRow = byRow;
     }

@@ -17,12 +17,13 @@ public abstract class ObjectivePublicCard implements Serializable {
     private final int point;
 
     /**
+     * @param each  what gives the points, after "per ogni".
      * @param point points for each time that the objective is reached.
      */
-    ObjectivePublicCard(int id, String name, String description, int point) {
+    ObjectivePublicCard(int id, String name, String each, int point) {
         this.id = id;
         this.name = name;
-        this.description = description;
+        this.description = point + (point == 1 ? " punto" : " punti") + " per ogni " + each;
         this.point = point;
     }
 

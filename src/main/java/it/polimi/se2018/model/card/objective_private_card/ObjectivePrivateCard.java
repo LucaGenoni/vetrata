@@ -32,7 +32,7 @@ public class ObjectivePrivateCard implements Serializable {
     }
 
     public String getDescription() {
-        return "La somma dei valori dei tuoi dadi " + adjective();
+        return "Sommi i valori dei tuoi dadi " + adjective() + "\nUn 5, per esempio, vale 5 punti";
     }
 
     private String adjective() {

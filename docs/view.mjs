@@ -1,7 +1,7 @@
 import { button, el, openDialog, signed } from "./dom.mjs";
 import { colorName, count, dieFace, dieLabel, dieView, spot, stamp, windowGrid } from "./pieces.mjs";
 import { picture } from "./pictures.mjs";
-import { openGuide } from "./guide.mjs";
+import { openGuide, TIE_RULE } from "./guide.mjs";
 
 const LAST_SECONDS = 10;
 const IN_PROGRESS = ["DRAFT_DIE", "CELL", "TRACK_DIE", "VALUE", "STEP"];
@@ -321,7 +321,7 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
     const { color, points } = view.objectives[index];
     const now = view.phase === "windows" ? null : view.score?.objectives[index];
     if (color) return now == null ? "È il tuo obiettivo segreto." : `È segreto. Adesso ti dà ${count(now, "punto", "punti")}.`;
-    if (now == null) return `Vale ${count(points, "punto", "punti")} ogni volta che lo raggiungi.`;
+    if (now == null) return "È uguale per tutti i giocatori.";
     return `Adesso: ${count(timesReached(index), "volta", "volte")} × ${count(points, "punto", "punti")} = ${now}.`;
   }
 
@@ -552,6 +552,7 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
         el("span", { class: "who" }, view.players[player]?.name ?? ""),
         el("span", { class: "total" }, count(values.at(-1), "punto", "punti")),
         el("dl", {}, view.podium.columns.slice(0, -1).map((name, i) => el("div", {}, el("dt", {}, name), el("dd", {}, String(values[i])))))))),
+      el("p", { class: "muted" }, TIE_RULE),
       el("div", { class: "row" },
         again && button("Nuova partita", again, { class: "primary" }),
         button("Guarda il tavolo", () => { lookingAtTable = true; render(); }),

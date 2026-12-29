@@ -14,7 +14,7 @@ import java.util.List;
 public class ColoredDiagonal extends ObjectivePublicCard {
 
     ColoredDiagonal() {
-        super(8, "Colori in diagonale", "Per ogni dado che ne tocca in diagonale uno dello stesso colore: tre in fila valgono 3", 1);
+        super(8, "Colori in diagonale", "dado che ne tocca un altro dello stesso colore in diagonale\nTre in fila valgono 3", 1);
     }
 
     @Override

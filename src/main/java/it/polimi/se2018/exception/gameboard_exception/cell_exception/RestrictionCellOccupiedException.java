@@ -5,6 +5,6 @@ package it.polimi.se2018.exception.gameboard_exception.cell_exception;
  */
 public class RestrictionCellOccupiedException extends CellException {
     public RestrictionCellOccupiedException() {
-        super("La cella è già occupata");
+        super("La casella è già occupata");
     }
 }

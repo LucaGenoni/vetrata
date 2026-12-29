@@ -62,10 +62,10 @@ record Score(int player, int privatePoints, int[] publicPoints, int favorTokens,
         String[] description = new String[publicCards.length + 5];
         int i = 0;
         description[i++] = "Giocatore";
-        description[i++] = "Obiettivo Privato";
+        description[i++] = "Obiettivo segreto";
         for (ObjectivePublicCard card : publicCards) description[i++] = card.getName();
         description[i++] = "Segnalini rimasti";
-        description[i++] = "Celle vuote";
+        description[i++] = "Caselle vuote";
         description[i] = "Punti totali";
         return description;
     }

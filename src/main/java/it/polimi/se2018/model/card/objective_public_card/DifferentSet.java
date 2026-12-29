@@ -12,8 +12,8 @@ import java.util.List;
 public class DifferentSet extends ObjectivePublicCard {
     private final DiceFeature feature;
 
-    DifferentSet(int id, String name, String description, int point, DiceFeature feature) {
-        super(id, name, description, point);
+    DifferentSet(int id, String name, String each, int point, DiceFeature feature) {
+        super(id, name, each, point);
         this.feature = feature;
     }
 

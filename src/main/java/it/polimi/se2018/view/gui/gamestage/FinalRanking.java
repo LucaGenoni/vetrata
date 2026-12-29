@@ -1,5 +1,6 @@
 package it.polimi.se2018.view.gui.gamestage;
 
+import it.polimi.se2018.view.UIInterface;
 import it.polimi.se2018.view.gui.PlayerActions;
 import it.polimi.se2018.view.gui.state.GameState;
 import it.polimi.se2018.view.gui.state.PlayerState;
@@ -38,7 +39,8 @@ public class FinalRanking extends VBox {
         HBox buttons = new HBox(8, Texts.button("Guarda il tavolo", showBoard),
                 Texts.button("Torna all'inizio", actions::leaveGame));
         buttons.setAlignment(Pos.CENTER);
-        getChildren().addAll(Texts.label(result(), "title"), table(), buttons);
+        getChildren().addAll(Texts.label(result(), "title"), table(),
+                Texts.label(UIInterface.TIE_RULE, "muted"), buttons);
     }
 
     private String result() {

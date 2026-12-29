@@ -16,7 +16,8 @@ public class NumberPair extends ObjectivePublicCard {
 
     NumberPair(int id, int first, int second) {
         super(id, "Coppie di " + first + " e " + second,
-                "Per ogni " + first + " insieme a un " + second + ", ovunque siano", 2);
+                "coppia formata da un " + first + " e un " + second + ", ovunque siano\n"
+                        + "Con tre " + first + " e due " + second + " fai due coppie", 2);
         this.first = first;
         this.second = second;
     }

@@ -71,7 +71,7 @@ public class WindowPatternCardLoader {
     }
 
     private void checkSize(JSONArray array, int expected) {
-        if (array.size() != expected) throw new IllegalArgumentException("Servono 4 righe da 5 celle");
+        if (array.size() != expected) throw new IllegalArgumentException("Servono 4 righe da 5 caselle");
     }
 
     /**

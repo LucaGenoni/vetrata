@@ -9,6 +9,7 @@ import it.polimi.se2018.model.dice.Dice;
 import it.polimi.se2018.model.dice.DiceColor;
 import it.polimi.se2018.model.dice.DiceStack;
 import it.polimi.se2018.network.discovery.FoundServer;
+import it.polimi.se2018.view.UIInterface;
 import org.fusesource.jansi.Ansi.Color;
 
 import java.util.ArrayList;
@@ -182,7 +183,7 @@ class CliMessage {
     //--------------------------
 
     static String objectives(CliGame game) {
-        return title("Obiettivo privato") + "\n" + privateCard(game.privateCard) + "\n"
+        return title("Obiettivo segreto") + "\n" + privateCard(game.privateCard) + "\n"
                 + title("Obiettivi pubblici") + "\n"
                 + join(game.publicCards.length, "\n", i -> publicCard(game.publicCards[i]));
     }
@@ -196,7 +197,7 @@ class CliMessage {
     }
 
     private static String publicCard(ObjectivePublicCard card) {
-        return card.getName() + " (" + card.getPoint() + (card.getPoint() == 1 ? " punto" : " punti") + "): " + oneLine(card.getDescription());
+        return card.getName() + ": " + oneLine(card.getDescription());
     }
 
     private static String toolCard(int number, ToolCard card) {
@@ -205,7 +206,7 @@ class CliMessage {
     }
 
     private static String oneLine(String description) {
-        return description.strip().replaceAll("\\s+", " ");
+        return description.strip().replaceAll("\\s*\n\\s*", ". ").replaceAll("\\s+", " ");
     }
 
     //--------------------------
@@ -231,17 +232,19 @@ class CliMessage {
 
                 Riempi la tua vetrata di dadi: dopo 10 round vince chi ha più punti.
                 In ogni round giochi due volte, dal primo giocatore all'ultimo e poi al contrario.
-                Nel tuo turno puoi piazzare un dado della riserva e usare una carta strumento.
+                Nel tuo turno puoi piazzare un dado della riserva, usare una carta strumento, fare tutte e due
+                le cose o passare.
 
                 Dove va un dado
-                - Il primo sul bordo, gli altri accanto a un dado, anche in diagonale.
+                - Il primo va sul bordo. Ogni altro deve toccarne uno già piazzato, anche in diagonale.
                 - Una casella con un colore o un valore accetta solo quello.
                 - Fianco a fianco mai due dadi con lo stesso colore o lo stesso valore.
 
                 Carte strumento: la prima volta costano 1 segnalino, poi 2.
 
                 Punti: gli obiettivi, più 1 per ogni segnalino rimasto, meno 1 per ogni casella vuota.
-                L'obiettivo privato vale la somma dei tuoi dadi di quel colore.""";
+                L'obiettivo segreto vale la somma dei valori dei tuoi dadi di quel colore.
+                """ + UIInterface.TIE_RULE;
     }
 
     static String turnMenu() {
@@ -285,6 +288,7 @@ class CliMessage {
             text.append(rankingRow(descriptions.apply(info), labelWidth, players.length,
                     i -> "" + players[i][column]));
         }
+        text.append(UIInterface.TIE_RULE).append("\n");
         boolean won = players[0][0] == game.myIndex;
         return text + (won ? success("Hai vinto!") : "Ha vinto " + game.name(players[0][0]) + ".");
     }

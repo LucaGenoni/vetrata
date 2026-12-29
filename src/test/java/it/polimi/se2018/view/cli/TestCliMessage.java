@@ -133,18 +133,20 @@ class TestCliMessage {
         assertTrue(plain(CliMessage.toolCards(new ToolCard[]{card}))
                 .endsWith("""
                         1) Capriola, costo 1
-                           Prendi un dado e giralo sulla faccia opposta: 1 e 6, 2 e 5, 3 e 4 si scambiano"""));
+                           Prendi un dado e giralo sottosopra: 1 diventa 6, 2 diventa 5, 3 diventa 4, e viceversa"""));
     }
 
     @Test
     void rankingIsATableWithTheWinnerFirst() {
-        String[] descriptions = {"Giocatore", "Obiettivo Privato", "Punti Totali"};
+        String[] descriptions = {"Giocatore", "Obiettivo segreto", "Punti Totali"};
         String text = plain(CliMessage.ranking(game, new int[][]{{1, 12, 30}, {0, 5, 9}}, i -> descriptions[i]));
         assertEquals("""
                 --- Classifica finale ---
                                           1° luca         2° anna
-                Obiettivo Privato              12               5
+                Obiettivo segreto              12               5
                 Punti Totali                   30               9
+                A parità di punti vince chi ne ha di più con l'obiettivo segreto, poi chi ha più segnalini rimasti, \
+                poi chi ha cominciato più tardi l'ultimo round.
                 Ha vinto luca.""", text);
         game.myIndex = 1;
         assertTrue(plain(CliMessage.ranking(game, new int[][]{{1, 12, 30}}, i -> descriptions[i])).endsWith("Hai vinto!"));

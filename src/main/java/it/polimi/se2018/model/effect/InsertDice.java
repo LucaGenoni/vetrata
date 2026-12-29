@@ -48,7 +48,7 @@ public class InsertDice extends EffectGame {
 
     @Override
     void apply(GameBoard gameBoard, int idPlayer, int[] infoMove) throws GameException {
-        if (removal != null && removal.isAt(infoMove[0], infoMove[1])) throw new GameException("Sposta il dado in un'altra cella");
+        if (removal != null && removal.isAt(infoMove[0], infoMove[1])) throw new GameException("Sposta il dado in un'altra casella");
         line = infoMove[0];
         column = infoMove[1];
         gameBoard.insertDice(idPlayer, line, column, adjacentRestriction, colorRestriction, valueRestriction, removal == null);

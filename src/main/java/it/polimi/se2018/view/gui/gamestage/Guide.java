@@ -1,5 +1,6 @@
 package it.polimi.se2018.view.gui.gamestage;
 
+import it.polimi.se2018.view.UIInterface;
 import it.polimi.se2018.view.gui.state.CellState;
 import it.polimi.se2018.view.gui.state.Die;
 import it.polimi.se2018.view.gui.state.WindowState;
@@ -90,7 +91,7 @@ public class Guide extends StackPane {
         put(rows, 1, 0, new Die(3, YELLOW));
         put(rows, 1, 2, new Die(6, GREEN));
         put(rows, 2, 1, new Die(1, PURPLE));
-        return page("Lo scopo", "Riempi la tua vetrata di dadi. Dopo 10 round vince chi ha più punti.",
+        return page("Lo scopo", "Riempi la tua vetrata di dadi per raggiungere gli obiettivi. Dopo 10 round vince chi ha più punti.",
                 example(rows, false));
     }
 
@@ -111,13 +112,13 @@ public class Guide extends StackPane {
 
     private static Node turn() {
         return page("Il tuo turno", """
-                Puoi piazzare un dado della riserva, usare una carta strumento, fare tutte e due le cose o passare.
+                Puoi piazzare un dado della riserva, usare una carta strumento, fare tutte e due le cose o passare il turno.
 
                 In ogni round giochi due volte: si va dal primo all'ultimo giocatore, poi si torna indietro. Chi è \
                 ultimo gioca quindi due turni di fila.
 
-                Le carte strumento cambiano o spostano un dado. La prima volta una carta costa 1 segnalino, poi ne \
-                costa 2.
+                Le carte strumento cambiano o spostano i dadi. Puoi usarne una per turno: costa 1 segnalino a chi \
+                la usa per primo, poi 2.
 
                 Quello che puoi giocare ha il bordo dorato. Finché non passi il turno puoi tornare indietro, tranne \
                 quando un dado è già stato rilanciato o pescato.
@@ -128,11 +129,12 @@ public class Guide extends StackPane {
 
     private static Node points() {
         return page("I punti", "Alla fine si sommano:",
-                line("Obiettivi pubblici", "uguali per tutti: ognuno dà punti ogni volta che lo raggiungi. Se ne scegli uno, la vetrata mostra quali dadi li danno"),
-                line("Obiettivo segreto", "la somma dei tuoi dadi di un colore, che gli altri non conoscono"),
+                line("Obiettivi pubblici", "sono uguali per tutti e danno punti ogni volta che li raggiungi. Se ne scegli uno, la vetrata mostra i dadi che contano"),
+                line("Obiettivo segreto", "sommi i valori dei tuoi dadi di un colore, che gli altri non conoscono"),
                 line("Segnalini rimasti", "1 punto ciascuno"),
                 line("Caselle vuote", "1 punto in meno ciascuna"),
-                Texts.label("Durante la partita vedi già i punti e la posizione di tutti, senza contare gli obiettivi segreti."));
+                Texts.label("Durante la partita vedi già i punti e la posizione di tutti, senza contare gli obiettivi segreti."),
+                Texts.label(UIInterface.TIE_RULE));
     }
 
     //------------------------------------------------------------------------------------------------------------------
