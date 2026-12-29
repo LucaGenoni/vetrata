@@ -1,7 +1,8 @@
 package it.polimi.se2018.controller;
 
-import it.polimi.se2018.list_event.event_received_by_server.event_for_game.event_controller.ControllerMoveUseToolCard;
+import it.polimi.se2018.list_event.event_received_by_server.event_for_game.event_controller.*;
 import it.polimi.se2018.list_event.event_received_by_view.EventClient;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.GameBreak;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_controller.*;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_input.*;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.setup.*;
@@ -49,7 +50,9 @@ class RandomGamesTest {
         private final Mirror[] mirrors;
         private final boolean[] online;
         private final int[] read;
-        private String beforeTheMove;
+        private String turn;
+        private String beginning;
+        private int breakOwner = GameBreak.NOBODY;
 
         Game(long seed) {
             random = new Random(seed);
@@ -79,6 +82,7 @@ class RandomGamesTest {
             if (choice < 3) disconnect(random.nextInt(players));
             else if (choice < 20) reconnect(random.nextInt(players));
             else if (choice < 30) table.timer.expire();
+            else if (choice < 40 || breakOwner >= 0 && choice < 200) changeBreak();
             else if (!board.isEveryWindowSet()) table.chooseWindow(random.nextInt(players), random.nextInt(-1, 5));
             else if (choice < 80) move(random.nextInt(players));
             else move(table.current());
@@ -101,10 +105,11 @@ class RandomGamesTest {
         private void move(int player) {
             if (!online[player]) return;
             EventClient request = table.last(player);
-            if (player == table.current() && !board.isStopGame() && goesBack(player, request)) return;
+            if (player == table.current() && !board.isStopGame()) checkTheBeginning(player);
             int choice = random.nextInt(100);
             if (choice < 4) table.endTurn(player);
-            else if (choice < 7) table.interrupt(player);
+            else if (choice < 12) table.interrupt(player);
+            else if (choice < 14) table.send(player, new ControllerEnough());
             else if (request instanceof SelectCellOfWindow cells) chooseCell(player, cells.getCells());
             else if (request instanceof SelectDiceFromDraftPool) table.answer(player, random.nextInt(-1, 10));
             else if (request instanceof SelectDiceFromRoundTrack) table.answer(player, random.nextInt(-1, 10), random.nextInt(-1, 5));
@@ -130,17 +135,22 @@ class RandomGamesTest {
         }
 
         /**
-         * A move that says it can go back leaves everything as it was before.
+         * Going back, a turn is again as it was at the beginning, whatever was done in the meantime.
          */
-        private boolean goesBack(int player, EventClient request) {
-            TurnOptions options = table.options(player);
-            boolean menu = request instanceof StartPlayerTurn || request instanceof MessageOk
-                    || request instanceof MessageError error && error.isShowMenuTurn();
-            if (menu) beforeTheMove = stateOf(board);
-            if (menu || options.getStop() != TurnOptions.Stop.UNDO || random.nextInt(20) != 0) return false;
-            table.interrupt(player);
-            assertEquals(beforeTheMove, stateOf(board));
-            return true;
+        private void checkTheBeginning(int index) {
+            Player player = board.getPlayer(index);
+            if (player.isHasDrawNewDice() || player.isHasUsedToolCard() || !player.getHandDice().isEmpty()) return;
+            String now = board.getCurrentRound() + "/" + board.getCurrentTurn();
+            if (now.equals(turn)) assertEquals(beginning, stateOf(board));
+            turn = now;
+            beginning = stateOf(board);
+        }
+
+        private void changeBreak() {
+            int player = random.nextInt(players);
+            if (online[player]) table.changeBreak(player, breakOwner < 0);
+            breakOwner = table.received.get(player).stream().filter(GameBreak.class::isInstance)
+                    .map(GameBreak.class::cast).reduce((_, next) -> next).map(GameBreak::getOwner).orElse(breakOwner);
         }
 
         private void check() throws ReflectiveOperationException {

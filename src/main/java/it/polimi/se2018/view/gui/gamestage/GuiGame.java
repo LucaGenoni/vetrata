@@ -2,13 +2,17 @@ package it.polimi.se2018.view.gui.gamestage;
 
 import it.polimi.se2018.view.gui.PlayerActions;
 import it.polimi.se2018.view.gui.state.GameState;
+import it.polimi.se2018.view.gui.state.Points;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+
+import java.util.List;
 
 /**
  * The game board: it puts the components together and draws in them the state of the game.
@@ -20,7 +24,7 @@ public class GuiGame extends BorderPane {
     private static final double GAP = 12;
 
     private final RoundTrack roundTrack;
-    private final StatusBar status = new StatusBar();
+    private final StatusBar status;
     private final MyPanel me;
     private final DraftPool draftPool;
     private final ActionBar actionBar;
@@ -33,6 +37,7 @@ public class GuiGame extends BorderPane {
     public GuiGame(PlayerActions actions, Runnable showRanking) {
         getStyleClass().add("screen");
         roundTrack = new RoundTrack(actions);
+        status = new StatusBar(actions);
         me = new MyPanel(actions);
         draftPool = new DraftPool(actions);
         actionBar = new ActionBar(actions, showRanking);
@@ -67,6 +72,19 @@ public class GuiGame extends BorderPane {
         actionBar.update(state);
         cards.update(state);
         updateOpponents(state);
+        explain(state, state.getBestGain());
+        me.setOnLook((row, column) -> {
+            if (state.canChooseCell(row, column)) explain(state, state.getGain(row, column));
+        }, () -> explain(state, state.getBestGain()));
+        for (Node part : List.of(me, draftPool, cards, opponents, roundTrack)) Clickable.fade(part, state.isOnBreak());
+    }
+
+    /**
+     * Shows where the points of the die in hand come from: of the best cell, until the player points at another one.
+     */
+    private void explain(GameState state, Points gain) {
+        cards.showGain(gain);
+        if (gain != null) status.explain(state.explain(gain));
     }
 
     public void updateTime(GameState state) {

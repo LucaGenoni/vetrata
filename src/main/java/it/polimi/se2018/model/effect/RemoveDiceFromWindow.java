@@ -62,6 +62,6 @@ public class RemoveDiceFromWindow extends EffectGame {
             Dice dice = window.getCell(row, col).getDice();
             return dice != null && (color == null || color == dice.getColor())
                     && (previousMove == null || !previousMove.isAt(row, col));
-        }));
+        }), new int[0][][]);
     }
 }

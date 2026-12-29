@@ -20,6 +20,11 @@ public interface PlayerActions {
     void login(String nickname);
 
     /**
+     * Starts the game without waiting for the countdown. Only for the first player of the room.
+     */
+    void startNow();
+
+    /**
      * Leaves the server and goes back to the first screen.
      */
     void disconnect();
@@ -57,7 +62,20 @@ public interface PlayerActions {
      */
     void answer(int... info);
 
+    /**
+     * Goes back by one step.
+     */
     void cancelMove();
+
+    /**
+     * Leaves out the rest of the card in use.
+     */
+    void stopCard();
+
+    /**
+     * Stops the time for everyone, or starts it again.
+     */
+    void changeBreak(boolean start);
 
     void endTurn();
 }

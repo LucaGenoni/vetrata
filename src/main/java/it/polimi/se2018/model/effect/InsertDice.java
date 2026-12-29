@@ -60,14 +60,16 @@ public class InsertDice extends EffectGame {
 
     @Override
     public void undo(GameBoard gameBoard, int idPlayer) throws GameException {
-        if (removal != null) gameBoard.moveDiceFromWindowPatternToHand(idPlayer, line, column, null);
+        if (removal == null) gameBoard.takeBackPlacedDice(idPlayer, line, column);
+        else gameBoard.moveDiceFromWindowPatternToHand(idPlayer, line, column, null);
     }
 
     @Override
     public EventClient eventViewToAsk(GameBoard gameBoard, int idPlayer) {
         Player player = gameBoard.getPlayer(idPlayer);
-        return new SelectCellOfWindow(player.getPlayerWindowPattern().cellsWhere(
-                (row, col) -> allows(player, player.getHandDice().getFirst(), row, col)));
+        boolean[][] cells = player.getPlayerWindowPattern().cellsWhere(
+                (row, col) -> allows(player, player.getHandDice().getFirst(), row, col));
+        return new SelectCellOfWindow(cells, gameBoard.gainsOfDiceInHand(idPlayer, cells));
     }
 
     /**

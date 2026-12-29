@@ -19,7 +19,7 @@ import java.util.List;
 public class WindowChoice extends VBox {
 
     private final PlayerActions actions;
-    private final StatusBar status = new StatusBar();
+    private final StatusBar status;
     private final HBox windows = new HBox(16);
     private final GridPane tools = new GridPane(8, 0);
     private final GridPane objectives = new GridPane(8, 0);
@@ -27,6 +27,7 @@ public class WindowChoice extends VBox {
     public WindowChoice(PlayerActions actions) {
         super(10);
         this.actions = actions;
+        status = new StatusBar(actions);
         getStyleClass().add("screen");
         windows.setAlignment(Pos.CENTER);
         HBox.setHgrow(status, Priority.ALWAYS);

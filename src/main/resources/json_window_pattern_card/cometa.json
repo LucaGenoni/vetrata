@@ -1,0 +1,34 @@
+{
+  "name": "Cometa",
+  "difficult": 5,
+  "board": [
+    [
+      "2",
+      "false",
+      "3",
+      "false",
+      "4"
+    ],
+    [
+      "Green",
+      "1",
+      "Red",
+      "1",
+      "Green"
+    ],
+    [
+      "Blue",
+      "6",
+      "4",
+      "6",
+      "Red"
+    ],
+    [
+      "false",
+      "false",
+      "Blue",
+      "false",
+      "false"
+    ]
+  ]
+}

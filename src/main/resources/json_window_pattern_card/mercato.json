@@ -1,0 +1,34 @@
+{
+  "name": "Mercato",
+  "difficult": 6,
+  "board": [
+    [
+      "false",
+      "2",
+      "false",
+      "2",
+      "false"
+    ],
+    [
+      "Yellow",
+      "Green",
+      "4",
+      "Green",
+      "Yellow"
+    ],
+    [
+      "1",
+      "6",
+      "Green",
+      "6",
+      "1"
+    ],
+    [
+      "false",
+      "2",
+      "Red",
+      "2",
+      "false"
+    ]
+  ]
+}

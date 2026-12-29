@@ -12,7 +12,7 @@ import it.polimi.se2018.model.dice.Dice;
 public class ColoredDiagonal extends ObjectivePublicCard {
 
     ColoredDiagonal() {
-        super(8, "Diagonali Colorate", "Dadi dello stesso colore diagonalmente adiacenti", 1);
+        super(8, "Colori in diagonale", "Per ogni dado che ne tocca in diagonale uno dello stesso colore", 1);
     }
 
     @Override

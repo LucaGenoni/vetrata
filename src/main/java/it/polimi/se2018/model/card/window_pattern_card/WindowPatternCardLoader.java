@@ -24,10 +24,9 @@ import java.util.Objects;
 public class WindowPatternCardLoader {
     private static final String FOLDER = "json_window_pattern_card/";
     private static final String[] BASE_CARDS = {
-            "aurora_sagradis", "aurorae_magnificus", "Batilo", "belle_sguard", "chromatic_splendor", "comitas",
-            "firelight", "firmitas", "fractal_drops", "fulgor_del_cielo", "gravitas", "industria",
-            "kaleidoscope_dream", "lux_astram", "lux_mundi", "luz_celestial", "ripples_of_light", "shadow_thief",
-            "sun_catcher", "sun_glory", "symphony_of_light", "via_lux", "virtus", "water_of_life"};
+            "alba", "aquilone", "autunno", "bottega", "brina", "campanile", "cometa", "cortile", "falo", "faro",
+            "girandola", "laguna", "lanterna", "lucciole", "marea", "mercato", "mosaico", "risaia", "rosone",
+            "scogliera", "temporale", "terrazza", "tramonto", "vigneto"};
     private static final int ROWS = 4;
     private static final int COLUMNS = 5;
 

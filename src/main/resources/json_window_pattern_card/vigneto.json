@@ -1,0 +1,34 @@
+{
+  "name": "Vigneto",
+  "difficult": 5,
+  "board": [
+    [
+      "Blue",
+      "false",
+      "false",
+      "4",
+      "false"
+    ],
+    [
+      "Yellow",
+      "2",
+      "5",
+      "Yellow",
+      "3"
+    ],
+    [
+      "3",
+      "Yellow",
+      "6",
+      "2",
+      "Yellow"
+    ],
+    [
+      "false",
+      "4",
+      "false",
+      "false",
+      "Blue"
+    ]
+  ]
+}

@@ -132,9 +132,8 @@ class TestCliMessage {
         while (card.getId() != 9) card = deck.drawToolCard();
         assertTrue(plain(CliMessage.toolCards(new ToolCard[]{card}))
                 .endsWith("""
-                        1) Tampone Diamantato, costo 1
-                           Dopo aver scelto un dado, giralo sulla faccia opposta
-                           6 diventa 1, 5 diventa 2, 4 diventa 3 ecc."""));
+                        1) Capriola, costo 1
+                           Prendi un dado e giralo sulla faccia opposta: 1 e 6, 2 e 5, 3 e 4 si scambiano"""));
     }
 
     @Test

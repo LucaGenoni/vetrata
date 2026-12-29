@@ -92,12 +92,27 @@ class TestGameState {
     }
 
     @Test
-    void whoComesBackEndsThePause() {
+    void whoIsMissingIsWaitedForOnlyInTheirTurn() {
         state.visit(new UpdatePlayerConnectionDuringGame("Ada", false));
-        state.pause();
-        assertTrue(state.getPrompt().contains("Ada"));
+        state.startMyTurn();
+        assertFalse(state.getPrompt().contains("Ada"));
+        state.waitFor(0);
+        assertEquals("Si aspetta il rientro di Ada.", state.getPrompt());
         state.visit(new UpdatePlayerConnectionDuringGame("Ada", true));
-        assertEquals("Attendi un momento.", state.getPrompt());
+        assertEquals("Tocca a Ada", state.getPrompt());
+    }
+
+    @Test
+    void thePointsOfADieAreExplained() {
+        state.startMyTurn();
+        state.askCell(new boolean[][]{{true, true, false}}, new int[][][]{{{0, 0, 0, 0, -1, 1}, {0, 5, 2, 0, -1, 8}, null}});
+        assertEquals(1, state.getGain(0, 0).total());
+        assertNull(state.getGain(0, 2));
+        assertEquals(8, state.getBestGain().total());
+        assertEquals(List.of(2, 5), state.getBestGain().objectives());
+        assertEquals("+1: +1 casella riempita.", state.explain(state.getGain(0, 0)));
+        state.answered();
+        assertNull(state.getBestGain());
     }
 
     @Test

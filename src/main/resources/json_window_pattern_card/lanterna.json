@@ -1,0 +1,34 @@
+{
+  "name": "Lanterna",
+  "difficult": 3,
+  "board": [
+    [
+      "Green",
+      "3",
+      "4",
+      "false",
+      "1"
+    ],
+    [
+      "false",
+      "Green",
+      "Yellow",
+      "false",
+      "false"
+    ],
+    [
+      "false",
+      "false",
+      "Blue",
+      "Green",
+      "false"
+    ],
+    [
+      "1",
+      "false",
+      "4",
+      "3",
+      "Green"
+    ]
+  ]
+}

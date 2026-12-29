@@ -4,6 +4,7 @@ import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_controller.MessageOk;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_controller.TurnOptions;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_input.*;
+import it.polimi.se2018.list_event.event_received_by_server.event_for_game.event_controller.ControllerEnough;
 import it.polimi.se2018.model.Player;
 import it.polimi.se2018.model.Windows;
 import it.polimi.se2018.model.card.window_pattern_card.Cell;
@@ -357,8 +358,8 @@ class ToolCardTest {
         int tokens = player.getFavorToken();
         table.useTool(0, 0);
         move.run();
-        assertEquals(TurnOptions.Stop.UNDO, table.options(0).getStop());
-        table.interrupt(0);
+        assertNotEquals(TurnOptions.Back.NONE, table.options(0).getBack());
+        table.interruptAll(0);
         table.assertLast(0, MessageOk.class);
         assertEquals(tokens, player.getFavorToken());
         assertEquals(1, table.board.getToolCard()[0].getFavorToken());
@@ -400,7 +401,7 @@ class ToolCardTest {
         int tokens = player.getFavorToken();
         table.useTool(0, 0);
         table.answer(0, 0);
-        assertEquals(TurnOptions.Stop.NONE, table.options(0).getStop());
+        assertEquals(TurnOptions.Back.NONE, table.options(0).getBack());
         table.interrupt(0);
         assertEquals(1, player.getHandDice().size());
         assertEquals(tokens - 1, player.getFavorToken());
@@ -410,11 +411,20 @@ class ToolCardTest {
     @Test
     void theOptionalPartOfACardCanBeLeft() {
         startColorCutter();
-        assertEquals(TurnOptions.Stop.ENOUGH, table.options(0).getStop());
+        assertTrue(table.options(0).isEnough());
         assertEquals(0, table.options(0).getCardInUse());
-        table.interrupt(0);
+        table.send(0, new ControllerEnough());
+        table.assertLast(0, MessageOk.class);
         assertTrue(player.isHasUsedToolCard());
         assertEquals("R1", cell(0, 2));
+        table.interrupt(0);
+        assertEquals("..", cell(0, 2));
+        table.answer(0, 0, 0);
+        assertInstanceOf(MessageError.class, table.received.getFirst().stream()
+                .filter(MessageError.class::isInstance).reduce((_, next) -> next).orElseThrow());
+        table.interruptAll(0);
+        assertFalse(player.isHasUsedToolCard());
+        assertEquals("R1", cell(0, 0));
     }
 
     @Test
@@ -425,6 +435,9 @@ class ToolCardTest {
         table.useTool(0, 0);
         table.assertLast(0, SelectIncrementOrDecreaseDice.class);
         table.answer(0, 1);
+        table.interrupt(0);
+        table.assertLast(0, SelectIncrementOrDecreaseDice.class);
+        assertEquals("B4", text(player.getHandDice().getFirst()));
         table.interrupt(0);
         assertEquals(List.of("R3", "B4"), table.board.getDicePool().stream().map(ToolCardTest::text).toList());
         assertTrue(player.getHandDice().isEmpty());

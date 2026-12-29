@@ -2,6 +2,7 @@ package it.polimi.se2018.network.server.web;
 
 import it.polimi.se2018.list_event.event_received_by_server.event_for_game.EventController;
 import it.polimi.se2018.list_event.event_received_by_server.event_for_server.event_pre_game.LoginRequest;
+import it.polimi.se2018.list_event.event_received_by_server.event_for_server.event_pre_game.StartRequest;
 import it.polimi.se2018.list_event.event_received_by_view.EventClient;
 import it.polimi.se2018.list_event.event_received_by_view.ViewVisitor;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.LoginResponse;
@@ -141,6 +142,7 @@ public class WebPlayer extends RemotePlayer implements Runnable {
         try {
             if (!(new JSONParser().parse(text) instanceof Map<?, ?> message)) return;
             if ("hello".equals(message.get("t"))) login(message.get("name"), message.get("token"));
+            else if ("start".equals(message.get("t"))) receive(new StartRequest());
             else if ("action".equals(message.get("t"))) move(message.get("action"));
         } catch (ParseException | NumberFormatException ex) {
             LOGGER.log(Level.FINE, "Not a message", ex);

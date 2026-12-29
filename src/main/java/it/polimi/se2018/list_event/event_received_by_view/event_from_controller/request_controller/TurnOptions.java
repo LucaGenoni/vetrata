@@ -10,21 +10,20 @@ import it.polimi.se2018.model.dice.DiceStack;
 public class TurnOptions extends EventClientFromController {
 
     /**
-     * What happens if the player stops the move.
+     * What the player gets going back by one step.
      */
-    public enum Stop {
+    public enum Back {
         /**
-         * There is nothing to stop, or it can't go back.
+         * There is no way back: nothing was done, or a new die has been seen.
          */
         NONE,
+        DIE_TO_POOL,
+        CARD,
+        DIE_TO_HAND,
         /**
-         * Everything is as before the move.
+         * The last question again.
          */
-        UNDO,
-        /**
-         * What is already done stays: the rest of the card was optional.
-         */
-        ENOUGH
+        QUESTION
     }
 
     public static final int NO_CARD = -1;
@@ -32,22 +31,25 @@ public class TurnOptions extends EventClientFromController {
     private final DiceStack dice;
     private final String[] cardProblems;
     private final int cardInUse;
-    private final Stop stop;
+    private final Back back;
+    private final boolean enough;
 
     /**
      * @param dice         dice of the draft pool that can be placed.
      * @param cardProblems for each tool card why it can't be used, empty if it can.
      * @param cardInUse    position of the card in use, or {@link #NO_CARD}.
+     * @param enough       true if the rest of the card in use is optional.
      */
-    public TurnOptions(DiceStack dice, String[] cardProblems, int cardInUse, Stop stop) {
+    public TurnOptions(DiceStack dice, String[] cardProblems, int cardInUse, Back back, boolean enough) {
         this.dice = dice;
         this.cardProblems = cardProblems;
         this.cardInUse = cardInUse;
-        this.stop = stop;
+        this.back = back;
+        this.enough = enough;
     }
 
-    public TurnOptions during(int card, Stop newStop) {
-        return new TurnOptions(dice, cardProblems, card, newStop);
+    public TurnOptions during(int card, Back newBack, boolean isEnough) {
+        return new TurnOptions(dice, cardProblems, card, newBack, isEnough);
     }
 
     public DiceStack getDice() {
@@ -62,8 +64,12 @@ public class TurnOptions extends EventClientFromController {
         return cardInUse;
     }
 
-    public Stop getStop() {
-        return stop;
+    public Back getBack() {
+        return back;
+    }
+
+    public boolean isEnough() {
+        return enough;
     }
 
     @Override

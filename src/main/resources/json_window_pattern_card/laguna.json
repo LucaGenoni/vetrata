@@ -1,0 +1,34 @@
+{
+  "name": "Laguna",
+  "difficult": 4,
+  "board": [
+    [
+      "6",
+      "4",
+      "Green",
+      "false",
+      "Yellow"
+    ],
+    [
+      "false",
+      "false",
+      "Blue",
+      "5",
+      "4"
+    ],
+    [
+      "false",
+      "false",
+      "Yellow",
+      "1",
+      "2"
+    ],
+    [
+      "6",
+      "4",
+      "Green",
+      "false",
+      "Yellow"
+    ]
+  ]
+}

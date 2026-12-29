@@ -27,17 +27,15 @@ public class ObjectivePrivateCard implements Serializable {
     }
 
     public String getName() {
-        return switch (diceColor) {
-            case RED -> "Sfumature Rosse";
-            case YELLOW -> "Sfumature Gialle";
-            case GREEN -> "Sfumature Verdi";
-            case BLUE -> "Sfumature Blu";
-            case PURPLE -> "Sfumature Viola";
-        };
+        return "Dadi " + adjective();
     }
 
     public String getDescription() {
-        return "Somma dei valori su tutti i dadi " + switch (diceColor) {
+        return "La somma dei valori dei tuoi dadi " + adjective();
+    }
+
+    private String adjective() {
+        return switch (diceColor) {
             case RED -> "rossi";
             case YELLOW -> "gialli";
             case GREEN -> "verdi";

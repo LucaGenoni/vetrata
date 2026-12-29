@@ -7,6 +7,7 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
 
 import java.util.stream.IntStream;
 
@@ -14,11 +15,12 @@ import java.util.stream.IntStream;
  * The buttons of the player: what a move needs, how to stop it and the end of the turn. The moves start
  * from the dice and from the cards.
  */
-class ActionBar extends HBox {
+class ActionBar extends VBox {
 
     private static final int FACES = 6;
 
     private final Button cancel;
+    private final Button enough;
     private final Button pass;
     private final HBox values;
     private final HBox steps;
@@ -33,6 +35,9 @@ class ActionBar extends HBox {
         super(8);
         setAlignment(Pos.CENTER);
         cancel = Texts.button("", actions::cancelMove);
+        cancel.getStyleClass().add("back");
+        enough = Texts.button("Basta così", actions::stopCard);
+        enough.getStyleClass().add("primary");
         ranking = Texts.button("Classifica", showRanking);
         pass = Texts.button("Passa il turno", actions::endTurn);
         values = new HBox(4);
@@ -43,13 +48,18 @@ class ActionBar extends HBox {
         steps = new HBox(4, increase, decrease);
         values.getChildren().forEach(button -> button.getStyleClass().add("primary"));
         steps.getChildren().forEach(button -> button.getStyleClass().add("primary"));
-        getChildren().addAll(values, steps, cancel, pass, ranking);
+        values.setAlignment(Pos.CENTER);
+        steps.setAlignment(Pos.CENTER);
+        HBox buttons = new HBox(8, cancel, enough, pass, ranking);
+        buttons.setAlignment(Pos.CENTER);
+        getChildren().addAll(values, steps, buttons);
     }
 
     void update(GameState state) {
         Request request = state.getRequest();
-        cancel.setText(state.getStopText());
-        show(cancel, !state.getStopText().isEmpty());
+        cancel.setText(state.getBackText());
+        show(cancel, !state.getBackText().isEmpty());
+        show(enough, state.isEnough());
         show(pass, !state.isEnded());
         show(ranking, state.getPodium() != null);
         show(values, request == Request.VALUE);
@@ -57,7 +67,7 @@ class ActionBar extends HBox {
         int value = state.me().hand().isEmpty() ? 0 : state.me().hand().getFirst().value();
         increase.setDisable(value == FACES);
         decrease.setDisable(value == 1);
-        pass.setDisable(!state.isMyTurn());
+        pass.setDisable(!state.isMyTurn() || state.isOnBreak());
         pass.getStyleClass().remove("primary");
         if (state.hasOnlyToPass()) pass.getStyleClass().add("primary");
     }

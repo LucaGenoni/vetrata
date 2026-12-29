@@ -24,6 +24,9 @@ export function svg(tag, props = {}, ...children) {
   return node;
 }
 
+/** A number with its sign, also when it is positive. */
+export const signed = (number) => (number > 0 ? `+${number}` : String(number).replace("-", "\u2212"));
+
 /** Writes a text only when it changes, so that screen readers say it once. */
 export function setText(node, text) {
   if (node.textContent !== text) node.textContent = text;

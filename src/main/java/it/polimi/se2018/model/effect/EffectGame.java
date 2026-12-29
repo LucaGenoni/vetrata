@@ -41,6 +41,13 @@ public abstract class EffectGame {
     }
 
     /**
+     * @return true if the effect needs an answer of the player.
+     */
+    public boolean asks() {
+        return numberOfInfo > 0;
+    }
+
+    /**
      * @return true if the effect shows something new, as a roll: after it the move can't go back.
      */
     public boolean isFinal() {

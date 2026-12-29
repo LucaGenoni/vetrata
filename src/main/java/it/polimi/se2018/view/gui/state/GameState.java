@@ -1,5 +1,6 @@
 package it.polimi.se2018.view.gui.state;
 
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.GameBreak;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_controller.TurnOptions;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.ViewModelVisitor;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.notify_connection.UpdatePlayerConnectionDuringGame;
@@ -11,7 +12,9 @@ import it.polimi.se2018.model.dice.DiceStack;
 import java.util.concurrent.TimeUnit;
 import java.util.*;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /**
  * All that this client knows about the game, without any JavaFX: the scene is drawn from here.
@@ -32,22 +35,24 @@ public class GameState implements ViewModelVisitor {
     private final List<List<Die>> roundTrack = new ArrayList<>();
 
     private int turn = 1;
-    private OptionalInt points = OptionalInt.empty();
+    private Points points;
     private Podium podium;
 
     private long deadline;
     private int turnId;
-    private boolean paused;
     private boolean started;
     private boolean ended;
     private boolean myTurn;
     private int currentPlayer = -1;
     private Request request = Request.NONE;
     private boolean[][] cells = {};
+    private int[][][] gains = {};
+    private int breakOwner = GameBreak.NOBODY;
     private Set<Die> placeableDice = Set.of();
     private List<String> cardProblems = List.of();
     private int cardInUse = TurnOptions.NO_CARD;
-    private TurnOptions.Stop stop = TurnOptions.Stop.NONE;
+    private TurnOptions.Back back = TurnOptions.Back.NONE;
+    private boolean enough;
     private Notice notice = Notice.NOTHING;
 
     //------------------------------------------------------------------------------------------------------------------
@@ -83,10 +88,15 @@ public class GameState implements ViewModelVisitor {
         return turnId;
     }
 
-    public void pause() {
-        closeTurn();
+    /**
+     * After the end of the break the server asks again what it was asking.
+     *
+     * @param owner player that asked for the break, or {@link GameBreak#NOBODY}.
+     */
+    public void setBreak(int owner) {
+        breakOwner = owner;
+        request = Request.NONE;
         notice = Notice.NOTHING;
-        paused = true;
     }
 
     public void startMyTurn() {
@@ -107,7 +117,6 @@ public class GameState implements ViewModelVisitor {
     }
 
     private void closeTurn() {
-        paused = false;
         myTurn = false;
         currentPlayer = -1;
         request = Request.NONE;
@@ -125,23 +134,25 @@ public class GameState implements ViewModelVisitor {
     }
 
     public void ask(Request newRequest) {
-        paused = false;
         request = newRequest;
     }
 
     /**
-     * @param selectable for each cell of the window of the player, true if it can be chosen.
+     * @param selectable  for each cell of the window of the player, true if it can be chosen.
+     * @param pointsGiven for each cell, the points that the die in hand gives there. Empty if there is none.
      */
-    public void askCell(boolean[][] selectable) {
+    public void askCell(boolean[][] selectable, int[][][] pointsGiven) {
         ask(Request.CELL);
         cells = selectable;
+        gains = pointsGiven;
     }
 
     public void setOptions(TurnOptions options) {
         placeableDice = Set.copyOf(Die.listOf(options.getDice()));
         cardProblems = List.of(options.getCardProblems());
         cardInUse = options.getCardInUse();
-        stop = options.getStop();
+        back = options.getBack();
+        enough = options.isEnough();
     }
 
     /**
@@ -176,14 +187,10 @@ public class GameState implements ViewModelVisitor {
         else lobby.remove(event.getNickname());
     }
 
-    /**
-     * The first player that comes back ends the pause, even for who has nothing to choose.
-     */
     @Override
     public void visit(UpdatePlayerConnectionDuringGame event) {
         if (event.isConnected()) {
             offline.remove(event.getName());
-            paused = false;
         } else {
             offline.add(event.getName());
         }
@@ -283,12 +290,9 @@ public class GameState implements ViewModelVisitor {
         roundTrack.set(event.getIndexRound(), Die.listOf(event.getRoundDice()));
     }
 
-    /**
-     * The total is the last number.
-     */
     @Override
     public void visit(UpdateCurrentPoint event) {
-        points = OptionalInt.of(event.getInfo(event.getInfo().length - 1));
+        points = Points.of(event.getInfo());
     }
 
     @Override
@@ -312,10 +316,12 @@ public class GameState implements ViewModelVisitor {
      */
     public String getPrompt() {
         if (ended) return "La partita è finita.";
-        if (paused) return "Partita in pausa: si aspetta il rientro di " + String.join(", ", offline) + ".";
+        if (isOnBreak()) return breakOwner == me ? "Hai messo in pausa la partita."
+                : player(breakOwner).name() + " ha messo in pausa la partita.";
         if (!started) return setUpPrompt();
         if (myTurn) return turnPrompt();
         if (currentPlayer < 0) return "Attendi il prossimo turno.";
+        if (!isOnline(currentPlayer)) return "Si aspetta il rientro di " + player(currentPlayer).name() + ".";
         return "Tocca a " + player(currentPlayer).name();
     }
 
@@ -359,7 +365,7 @@ public class GameState implements ViewModelVisitor {
         if (Arrays.stream(cells).anyMatch(row -> IntStream.range(0, row.length).anyMatch(i -> row[i])))
             return emptyHand ? "Scegli nella tua vetrata il dado da spostare." : "Scegli la casella in cui piazzare il dado.";
         if (emptyHand) return "Nella tua vetrata non ci sono dadi da spostare.";
-        return stop == TurnOptions.Stop.NONE
+        return back == TurnOptions.Back.NONE
                 ? "Il dado non entra in nessuna casella. Se passi il turno torna nella riserva."
                 : "Il dado non entra in nessuna casella.";
     }
@@ -370,6 +376,39 @@ public class GameState implements ViewModelVisitor {
 
     public boolean canChooseCell(int row, int column) {
         return request == Request.CELL && row < cells.length && column < cells[row].length && cells[row][column];
+    }
+
+    /**
+     * @return how the die in hand changes the points in this cell, null if it can't go there.
+     */
+    public Points getGain(int row, int column) {
+        return canChooseCell(row, column) && row < gains.length ? Points.of(gains[row][column]) : null;
+    }
+
+    /**
+     * @return the most that the die in hand can give, null if there is no die to place.
+     */
+    public Points getBestGain() {
+        return IntStream.range(0, gains.length).boxed()
+                .flatMap(row -> IntStream.range(0, gains[row].length).mapToObj(column -> getGain(row, column)))
+                .filter(Objects::nonNull).max(Comparator.comparingInt(Points::total)).orElse(null);
+    }
+
+    /**
+     * @return where the points of a die come from.
+     */
+    public String explain(Points gain) {
+        List<CardState> cards = getObjectives();
+        Stream<String> fromCards = IntStream.range(0, Math.min(cards.size(), gain.objectives().size()))
+                .filter(i -> gain.objectives().get(i) != 0)
+                .mapToObj(i -> signed(gain.objectives().get(i)) + " " + cards.get(i).name());
+        Stream<String> fromCell = gain.emptyCells() == 0 ? Stream.of() : Stream.of(signed(-gain.emptyCells()) + " casella riempita");
+        return signed(gain.total()) + ": "
+                + Stream.concat(fromCards, fromCell).collect(Collectors.joining(", ")) + ".";
+    }
+
+    private static String signed(int number) {
+        return number > 0 ? "+" + number : Integer.toString(number).replace('-', '\u2212');
     }
 
     /**
@@ -391,7 +430,7 @@ public class GameState implements ViewModelVisitor {
      * @return why the card can't be used in this turn, empty if it can or if it is not the turn of the player.
      */
     public String getCardProblem(int card) {
-        return myTurn && card < cardProblems.size() ? cardProblems.get(card) : "";
+        return myTurn && !isOnBreak() && card < cardProblems.size() ? cardProblems.get(card) : "";
     }
 
     public boolean isCardInUse(int card) {
@@ -407,15 +446,48 @@ public class GameState implements ViewModelVisitor {
     }
 
     /**
-     * @return what stopping the move does, empty if there is nothing to stop.
+     * @return what going back by one step does, empty if it is not possible.
      */
-    public String getStopText() {
-        if (!request.isMoveInProgress()) return "";
-        return switch (stop) {
+    public String getBackText() {
+        if (!isMoving()) return "";
+        return switch (back) {
             case NONE -> "";
-            case ENOUGH -> "Basta così";
-            case UNDO -> cardInUse == TurnOptions.NO_CARD ? "Rimetti il dado nella riserva" : "Annulla la carta";
+            case DIE_TO_POOL -> "Rimetti il dado";
+            case DIE_TO_HAND -> "Riprendi il dado";
+            case CARD -> "Annulla la carta";
+            case QUESTION -> "Torna indietro";
         };
+    }
+
+    /**
+     * @return true if the rest of the card in use can be left out.
+     */
+    public boolean isEnough() {
+        return isMoving() && enough;
+    }
+
+    private boolean isMoving() {
+        return myTurn && request != Request.NONE;
+    }
+
+    // ---- breaks
+
+    public boolean isOnBreak() {
+        return breakOwner != GameBreak.NOBODY;
+    }
+
+    /**
+     * @return who asked for the break, or {@link GameBreak#NOBODY}.
+     */
+    public int getBreakOwner() {
+        return breakOwner;
+    }
+
+    /**
+     * Any player can ask for a break, only who asked for it can end it.
+     */
+    public boolean canChangeBreak() {
+        return !ended && (!isOnBreak() || breakOwner == me);
     }
 
     /**
@@ -500,7 +572,10 @@ public class GameState implements ViewModelVisitor {
         return List.copyOf(roundTrack);
     }
 
-    public OptionalInt getPoints() {
+    /**
+     * @return null before the choice of the window.
+     */
+    public Points getPoints() {
         return points;
     }
 

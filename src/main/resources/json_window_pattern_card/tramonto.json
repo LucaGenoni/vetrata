@@ -1,0 +1,34 @@
+{
+  "name": "Tramonto",
+  "difficult": 6,
+  "board": [
+    [
+      "Purple",
+      "false",
+      "false",
+      "false",
+      "Purple"
+    ],
+    [
+      "3",
+      "Green",
+      "6",
+      "Green",
+      "3"
+    ],
+    [
+      "false",
+      "Purple",
+      "1",
+      "Purple",
+      "false"
+    ],
+    [
+      "Green",
+      "1",
+      "Green",
+      "1",
+      "Green"
+    ]
+  ]
+}

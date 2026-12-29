@@ -65,6 +65,9 @@ public final class ActionReader {
                 event.setInfo(((List<?>) action.get("info")).stream().mapToInt(ActionReader::number).toArray());
                 yield event;
             }
+            case "enough" -> new ControllerEnough();
+            case "pause" -> new ControllerBreak(true);
+            case "resume" -> new ControllerBreak(false);
             case "cancel" -> new ControllerUndoDiceInsert();
             case "endTurn" -> new ControllerEndTurn();
             default -> throw new IllegalArgumentException("Unknown action");

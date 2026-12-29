@@ -4,6 +4,7 @@ import it.polimi.se2018.controller.GameTimes;
 import it.polimi.se2018.list_event.event_received_by_server.event_for_game.EventController;
 import it.polimi.se2018.list_event.event_received_by_server.event_for_game.event_controller.ControllerSelectInitialWindowPatternCard;
 import it.polimi.se2018.list_event.event_received_by_server.event_for_server.event_pre_game.LoginRequest;
+import it.polimi.se2018.list_event.event_received_by_server.event_for_server.event_pre_game.StartRequest;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.AskLogin;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.LoginResponse;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_controller.MessageOk;
@@ -55,6 +56,19 @@ class TestServer {
 
     private static void assertGameStarts(FakePlayer... players) {
         for (FakePlayer player : players) player.received.await(StartGame.class);
+    }
+
+    @Test
+    void theFirstPlayerStartsBeforeTheOthersEnter() {
+        FakePlayer anna = login("Anna");
+        anna.send(new StartRequest());
+        assertFalse(anna.getRoom().isStarted(), "Nobody plays alone");
+        FakePlayer bruno = login("Bruno");
+        bruno.send(new StartRequest());
+        assertFalse(anna.getRoom().isStarted(), "Only the first player decides");
+        anna.send(new StartRequest());
+        assertGameStarts(anna, bruno);
+        assertNotSame(anna.getRoom(), login("Clea").getRoom());
     }
 
     @Test

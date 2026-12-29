@@ -1,0 +1,34 @@
+{
+  "name": "Autunno",
+  "difficult": 4,
+  "board": [
+    [
+      "5",
+      "Yellow",
+      "Blue",
+      "Yellow",
+      "5"
+    ],
+    [
+      "3",
+      "4",
+      "false",
+      "4",
+      "3"
+    ],
+    [
+      "false",
+      "false",
+      "false",
+      "false",
+      "false"
+    ],
+    [
+      "Blue",
+      "3",
+      "1",
+      "3",
+      "Blue"
+    ]
+  ]
+}

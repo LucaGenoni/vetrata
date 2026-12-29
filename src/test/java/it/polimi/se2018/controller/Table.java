@@ -5,6 +5,7 @@ import it.polimi.se2018.list_event.event_received_by_server.event_for_game.Event
 import it.polimi.se2018.list_event.event_received_by_server.event_for_game.event_controller.*;
 import it.polimi.se2018.list_event.event_received_by_view.EventClient;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_controller.MessageError;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_controller.MessageOk;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_controller.TurnOptions;
 import it.polimi.se2018.model.GameBoard;
 import it.polimi.se2018.model.card.Deck;
@@ -125,6 +126,18 @@ class Table implements GameListener {
         ControllerSelectToolCard event = new ControllerSelectToolCard();
         event.setIndexToolCard(index);
         send(player, event);
+    }
+
+    /**
+     * Goes back until the player has to choose a move.
+     */
+    void interruptAll(int player) {
+        do interrupt(player);
+        while (!(last(player) instanceof MessageOk || last(player) instanceof MessageError));
+    }
+
+    void changeBreak(int player, boolean start) {
+        send(player, new ControllerBreak(start));
     }
 
     void interrupt(int player) {

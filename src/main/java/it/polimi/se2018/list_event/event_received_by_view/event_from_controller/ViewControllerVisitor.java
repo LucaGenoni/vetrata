@@ -1,6 +1,6 @@
 package it.polimi.se2018.list_event.event_received_by_view.event_from_controller;
 
-import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.GamePaused;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.GameBreak;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.Countdown;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.AskLogin;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.ConnectionDown;
@@ -17,7 +17,7 @@ public interface ViewControllerVisitor {
 
     void visit(Countdown event);
 
-    void visit(GamePaused event);
+    void visit(GameBreak event);
 
     //for the setup
     void visit(StartGame event);

@@ -1,0 +1,34 @@
+{
+  "name": "Marea",
+  "difficult": 5,
+  "board": [
+    [
+      "Green",
+      "6",
+      "Green",
+      "false",
+      "4"
+    ],
+    [
+      "2",
+      "Red",
+      "false",
+      "false",
+      "Green"
+    ],
+    [
+      "Red",
+      "false",
+      "false",
+      "Green",
+      "1"
+    ],
+    [
+      "6",
+      "false",
+      "Green",
+      "6",
+      "Red"
+    ]
+  ]
+}

@@ -52,7 +52,7 @@ public class Seat extends StateUpdater {
     }
 
     private boolean isStillToChoose() {
-        return state.isMyTurn() || !state.isStarted() && state.me().window() == null;
+        return !state.isOnBreak() && (state.isMyTurn() || !state.isStarted() && state.me().window() == null);
     }
 
     public void refuse(String reason) {

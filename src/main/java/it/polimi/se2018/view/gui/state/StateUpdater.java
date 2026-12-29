@@ -49,9 +49,8 @@ public class StateUpdater implements ViewVisitor, ViewControllerVisitor {
     }
 
     @Override
-    public void visit(GamePaused event) {
-        joinGame(event);
-        state.pause();
+    public void visit(GameBreak event) {
+        state.setBreak(event.getOwner());
     }
 
     @Override
@@ -125,7 +124,7 @@ public class StateUpdater implements ViewVisitor, ViewControllerVisitor {
 
     @Override
     public void visit(SelectCellOfWindow event) {
-        state.askCell(event.getCells());
+        state.askCell(event.getCells(), event.getGains());
     }
 
     @Override

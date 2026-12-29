@@ -8,25 +8,26 @@ import it.polimi.se2018.model.dice.DiceColor;
 /**
  * What is written on a card.
  *
+ * @param picture name of its drawing in pictures.json.
  * @param amount cost of a tool card or points of a public objective, 0 for a private objective.
  * @param color  color of a private objective, null for the other cards.
  */
-public record CardState(String name, String description, int amount, DiceColor color) {
+public record CardState(String picture, String name, String description, int amount, DiceColor color) {
 
     static CardState of(ToolCard card) {
-        return new CardState(card.getName(), clean(card.getDescription()), card.getFavorToken(), null);
+        return new CardState("tool-" + card.getId(), card.getName(), clean(card.getDescription()), card.getFavorToken(), null);
     }
 
     static CardState of(ObjectivePublicCard card) {
-        return new CardState(card.getName(), clean(card.getDescription()), card.getPoint(), null);
+        return new CardState("goal-" + card.getId(), card.getName(), clean(card.getDescription()), card.getPoint(), null);
     }
 
     static CardState of(ObjectivePrivateCard card) {
-        return new CardState(card.getName(), clean(card.getDescription()), 0, card.getDiceColor());
+        return new CardState("secret", card.getName(), clean(card.getDescription()), 0, card.getDiceColor());
     }
 
     CardState withAmount(int newAmount) {
-        return new CardState(name, description, newAmount, color);
+        return new CardState(picture, name, description, newAmount, color);
     }
 
     /**

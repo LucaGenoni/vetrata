@@ -3,6 +3,7 @@ package it.polimi.se2018.view.gui.gamestage;
 import it.polimi.se2018.view.gui.PlayerActions;
 import it.polimi.se2018.view.gui.state.CardState;
 import it.polimi.se2018.view.gui.state.GameState;
+import it.polimi.se2018.view.gui.state.Points;
 import javafx.scene.layout.VBox;
 
 import java.util.List;
@@ -12,7 +13,7 @@ import java.util.List;
  */
 class CardColumn extends VBox {
 
-    static final double WIDTH = 350;
+    static final double WIDTH = 396;
 
     private final VBox tools = new VBox(6);
     private final VBox objectives = new VBox(6);
@@ -49,9 +50,24 @@ class CardColumn extends VBox {
         }
     }
 
+    /**
+     * @param gain how a die would change the points, or null.
+     */
+    void showGain(Points gain) {
+        for (int i = 0; i < objectives.getChildren().size(); i++) {
+            ((CardView) objectives.getChildren().get(i)).showGain(gain == null || i >= gain.objectives().size() ? 0 : gain.objectives().get(i));
+        }
+    }
+
     private void updateObjectives(GameState state) {
-        if (state.getObjectives().equals(shownObjectives)) return;
-        shownObjectives = state.getObjectives();
-        objectives.getChildren().setAll(shownObjectives.stream().map(CardView::objective).toList());
+        if (!state.getObjectives().equals(shownObjectives)) {
+            shownObjectives = state.getObjectives();
+            objectives.getChildren().setAll(shownObjectives.stream().map(CardView::objective).toList());
+        }
+        if (state.getPoints() == null) return;
+        List<Integer> points = state.getPoints().objectives();
+        for (int i = 0; i < Math.min(points.size(), shownObjectives.size()); i++) {
+            ((CardView) objectives.getChildren().get(i)).showPoints(points.get(i));
+        }
     }
 }

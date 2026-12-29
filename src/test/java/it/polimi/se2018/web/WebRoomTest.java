@@ -66,8 +66,12 @@ class WebRoomTest {
     void theTimesAreTheOnesOfTheServer() {
         startWith("Ada", "Bea");
         assertEquals(90L, views.get(0).get("secondsLeft"));
+        chooseWindows();
         room.down(1);
+        assertEquals(90L, views.get(0).get("secondsLeft"));
+        room.action(0, "{\"type\":\"endTurn\"}");
         assertEquals(60L, views.get(0).get("secondsLeft"));
+        assertEquals("Si aspetta il rientro di Bea.", views.get(0).get("prompt"));
         timer.expire();
         assertEquals("end", views.get(0).get("phase"));
         assertNull(views.get(0).get("secondsLeft"));
@@ -116,6 +120,10 @@ class WebRoomTest {
     @Test
     void whoComesBackDoesNotChooseTheWindowAgain() {
         startWith("Ada", "Bea", "Carlo");
+        room.down(2);
+        room.up(2);
+        assertEquals("WINDOW", views.get(2).get("request"));
+        room.action(2, "{\"type\":\"window\",\"index\":0}");
         room.down(2);
         room.up(2);
         assertEquals("NONE", views.get(2).get("request"));

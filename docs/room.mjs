@@ -31,6 +31,9 @@ function knownFields(action) {
         : isIndex(action.index) && action.index >= 0 ? { type: "place", index: action.index } : null;
     case "tool":
     case "cancel":
+    case "enough":
+    case "pause":
+    case "resume":
     case "endTurn":
       return { type: action.type };
     default:

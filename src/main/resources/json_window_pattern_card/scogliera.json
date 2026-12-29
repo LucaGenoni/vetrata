@@ -1,0 +1,34 @@
+{
+  "name": "Scogliera",
+  "difficult": 5,
+  "board": [
+    [
+      "5",
+      "2",
+      "Red",
+      "4",
+      "false"
+    ],
+    [
+      "Red",
+      "Yellow",
+      "false",
+      "Blue",
+      "false"
+    ],
+    [
+      "false",
+      "Blue",
+      "false",
+      "Yellow",
+      "Red"
+    ],
+    [
+      "false",
+      "4",
+      "Red",
+      "2",
+      "5"
+    ]
+  ]
+}

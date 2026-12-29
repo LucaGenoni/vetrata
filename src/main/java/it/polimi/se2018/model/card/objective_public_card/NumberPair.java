@@ -12,8 +12,9 @@ public class NumberPair extends ObjectivePublicCard {
     private final int first;
     private final int second;
 
-    NumberPair(int id, String name, int first, int second) {
-        super(id, name, "Set di " + first + " e " + second + " ovunque", 2);
+    NumberPair(int id, int first, int second) {
+        super(id, "Coppie di " + first + " e " + second,
+                "Per ogni " + first + " insieme a un " + second + ", ovunque siano", 2);
         this.first = first;
         this.second = second;
     }

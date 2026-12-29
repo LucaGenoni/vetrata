@@ -2,7 +2,10 @@ package it.polimi.se2018.view.gui.gamestage;
 
 import it.polimi.se2018.model.card.window_pattern_card.WindowPatternCard;
 import it.polimi.se2018.view.gui.state.CellState;
+import it.polimi.se2018.view.gui.state.GameState;
 import it.polimi.se2018.view.gui.state.WindowState;
+import javafx.beans.value.ChangeListener;
+import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
@@ -35,6 +38,10 @@ class WindowView extends VBox {
     private final GridPane grid = new GridPane(GAP, GAP);
     private final double cellSize;
     private final CellAction action;
+    private CellAction onLook = (row, column) -> {
+    };
+    private Runnable onLeave = () -> {
+    };
 
     WindowView(double cellSize, CellAction action) {
         super(6);
@@ -95,6 +102,33 @@ class WindowView extends VBox {
         grid.getChildren().get(index).getStyleClass().add("marked");
     }
 
+    /**
+     * @param look  what to do when the player points at a cell, with the mouse or with the keyboard.
+     * @param leave what to do when he stops.
+     */
+    void setOnLook(CellAction look, Runnable leave) {
+        onLook = look;
+        onLeave = leave;
+    }
+
+    private void watch(CellView cell, int row, int column) {
+        ChangeListener<Boolean> change = (_, _, pointed) -> {
+            if (pointed) onLook.choose(row, column);
+            else onLeave.run();
+        };
+        cell.hoverProperty().addListener(change);
+        cell.focusVisibleProperty().addListener(change);
+    }
+
+    /**
+     * Shows in the cells the points that the die in hand would give.
+     */
+    void showGains(GameState state) {
+        for (Node cell : grid.getChildren()) {
+            ((CellView) cell).showGain(state.getGain(GridPane.getRowIndex(cell), GridPane.getColumnIndex(cell)));
+        }
+    }
+
     private void updateCell(int index, CellState cell, WindowPatternCard.CellCondition selectable, int row, int column) {
         CellView view = (CellView) grid.getChildren().get(index);
         view.update(cell);
@@ -105,7 +139,11 @@ class WindowView extends VBox {
     private void build(WindowState window) {
         int columns = window.rows().getFirst().size();
         for (int row = 0; row < window.rows().size(); row++) {
-            for (int column = 0; column < columns; column++) grid.add(new CellView(cellSize), column, row);
+            for (int column = 0; column < columns; column++) {
+                CellView cell = new CellView(cellSize);
+                watch(cell, row, column);
+                grid.add(cell, column, row);
+            }
         }
         header.setPrefWidth(columns * (cellSize + GAP) - GAP);
         header.setMaxWidth(USE_PREF_SIZE);

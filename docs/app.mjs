@@ -545,15 +545,20 @@ function guestLobby() {
   const fromServer = isProgram(session);
   const state = el("p", { class: "state" });
   const list = el("ol", { class: "players" });
+  // in a room of the program the first player can start before the countdown ends
+  const start = button("Comincia", () => session?.peer?.send({ t: "start" }), { class: "primary", hidden: true });
   show(title("Nella stanza"), el("h2", {}, "Giocatori"), list,
-    state,
+    state, start,
     el("div", { class: "row" }, button("Guida", openGuide), button("Esci", leave)));
   lobby = (view) => {
     listPlayers(list, view, 4);
-    const start = view.secondsLeft == null ? null : Date.now() + view.secondsLeft * 1000;
+    const end = view.secondsLeft == null ? null : Date.now() + view.secondsLeft * 1000;
+    const enough = fromServer && view.players.length > 1;
+    start.hidden = !enough || view.me !== 0;
+    const early = enough && view.me !== 0 ? ` ${view.players[0].name} può cominciare prima.` : "";
     lobbyClock = () => {
-      const left = start && Math.max(0, Math.ceil((start - Date.now()) / 1000));
-      if (start) setText(state, `La partita comincia fra ${left} ${left === 1 ? "secondo" : "secondi"}.`);
+      const left = end && Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      if (end) setText(state, `La partita comincia fra ${left} ${left === 1 ? "secondo" : "secondi"}.${early}`);
       else setText(state, fromServer ? "La partita comincia da sola quando ci sono abbastanza giocatori."
         : "La partita comincia quando lo decide chi ha aperto la stanza.");
     };

@@ -87,10 +87,10 @@ class WindowPatternCardTest {
         assertEquals(24, cards.size());
         assertEquals(24, cards.stream().map(WindowPatternCard::getName).distinct().count());
         for (WindowPatternCard card : cards) assertTrue(card.getDifficulty() >= 3 && card.getDifficulty() <= 6);
-        WindowPatternCard virtus = cards.stream().filter(card -> card.getName().equals("Virtus")).findFirst().orElseThrow();
-        assertEquals(4, virtus.getCell(0, 0).getValueRestriction());
-        assertEquals(DiceColor.GREEN, virtus.getCell(0, 4).getColorRestriction());
-        assertEquals(0, virtus.getCell(0, 1).getValueRestriction());
+        WindowPatternCard faro = cards.stream().filter(card -> card.getName().equals("Faro")).findFirst().orElseThrow();
+        assertEquals(5, faro.getCell(1, 0).getValueRestriction());
+        assertEquals(DiceColor.PURPLE, faro.getCell(0, 1).getColorRestriction());
+        assertEquals(0, faro.getCell(0, 1).getValueRestriction());
     }
 
     @Test

@@ -1,9 +1,9 @@
-import { el, svg } from "./dom.mjs";
+import { el, signed, svg } from "./dom.mjs";
 
 const COLORS = { RED: "Rosso", YELLOW: "Giallo", GREEN: "Verde", BLUE: "Blu", PURPLE: "Viola" };
 
 /** Places of the dots in a 3x3 grid, for each value. */
-const DOTS = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
+export const DOTS = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
 
 export const colorName = (color) => COLORS[color] ?? "";
 const colorClass = (color) => (COLORS[color] ? color.toLowerCase() : "");
@@ -29,7 +29,7 @@ function text(content, y, size) {
 
 /** A die: dots and the sign of its color. A small one has a digit, because the dots would be too tiny. */
 export function dieFace(die, small = false) {
-  const face = svg("svg", { viewBox: "0 0 40 40", class: `die ${colorClass(die.color)}`, "aria-hidden": "true" });
+  const face = svg("svg", { viewBox: "0 0 40 40", class: `die ${colorClass(die.color)} v${die.value}`, "aria-hidden": "true" });
   face.append(svg("rect", { x: 0.75, y: 0.75, width: 38.5, height: 38.5, rx: 4 }));
   if (small) face.append(text(die.value, 19, 19), text(sign(die.color), 35, 14.5));
   else face.append(...dots(die.value, 29), text(sign(die.color), 36.2, 11.5));
@@ -58,24 +58,38 @@ function cellLabel(cell, row, column) {
 /**
  * The 4x5 cells of a window.
  * @param onPick called with row and column; without it no cell can be chosen.
+ * @param gains  for each cell, how the die in hand changes the points there ({ total }), or null.
  * @param marks  set of "row,column" to point out.
  */
-export function windowGrid(window, { label, small = false, onPick = null, marks = new Set() }) {
+export function windowGrid(window, { label, small = false, onPick = null, marks = new Set(), gains = [] }) {
   const cells = window.rows.flatMap((line, row) => line.map((cell, column) => {
     const pick = onPick && cell.selectable;
+    const gain = gains[row]?.[column]?.total;
     const marked = marks.has(`${row},${column}`);
     const kind = cell.die ? "full" : cell.color ? colorClass(cell.color) : cell.value ? "value" : "";
     return el(pick ? "button" : "span", {
       type: pick ? "button" : null,
       role: pick ? null : "img",
       class: `cell ${kind}${pick ? " pick" : ""}${marked ? " marked" : ""}`,
-      "aria-label": cellLabel(cell, row, column) + (marked ? ", ultima mossa" : ""),
+      "aria-label": cellLabel(cell, row, column) + (marked ? ", ultima mossa" : "") + (gain == null ? "" : `, ${signed(gain)} punti`),
       "data-row": row, "data-column": column, "data-key": `cell-${row}-${column}`,
       onclick: pick ? () => onPick(row, column) : null,
-    }, cell.die ? dieFace(cell.die, small) : restriction(cell, small));
+    }, cell.die ? dieFace(cell.die, small) : restriction(cell, small),
+      gain != null && el("span", { class: "gain", "aria-hidden": "true" }, signed(gain)));
   }));
   return el("div", { class: `window${small ? " small" : ""}`, role: "group", "aria-label": label }, cells);
 }
+
+/** A window as small as a stamp, only with its colors. */
+export function stamp(window, marks = new Set()) {
+  return el("span", { class: "stamp" }, window.rows.flatMap((line, row) => line.map((cell, column) => el("span", {
+    class: `cell ${cell.die ? `face ${colorClass(cell.die.color)} v${cell.die.value}` : cell.color ? colorClass(cell.color) : cell.value ? "value" : ""}`
+      + (marks.has(`${row},${column}`) ? " marked" : ""),
+  }))));
+}
+
+/** A die that is only a spot of color. */
+export const spot = (die) => el("span", { class: `spot face ${colorClass(die.color)} v${die.value}` });
 
 /** A finished window, to show what the game is about. */
 export function sampleWindow() {

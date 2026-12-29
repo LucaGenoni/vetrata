@@ -210,6 +210,11 @@ public class Player {
         if (drafted) hasPlaceANewDice = true;
     }
 
+    void takeBackPlacedDice(int line, int column) throws WindowRestriction {
+        removeDiceFromWindowAndAddToHand(line, column);
+        hasPlaceANewDice = false;
+    }
+
     void removeDiceFromWindowAndAddToHand(int line, int column) throws WindowRestriction {
         handDice.addFirst(playerWindowPattern.removeDice(line, column));
     }

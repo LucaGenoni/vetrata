@@ -254,6 +254,8 @@ class CliMessage {
                 6 - Guarda il tracciato dei round
                 7 - Guarda le carte strumento
                 8 - Come si gioca
+                9 - Annulla l'ultima mossa
+                10 - Metti in pausa la partita
                 Che cosa vuoi fare?\s""";
     }
 

@@ -215,7 +215,6 @@ public class GameBoard {
         roundTrack[currentRound] = dicePool;
         updaterView.updateSingleTurnRoundTrack(currentRound);
         currentRound++;
-        updaterView.updateCurrentPoints();
         if (isOver()) {
             stopGame = true;
             updaterView.updateStatPodium();
@@ -239,6 +238,28 @@ public class GameBoard {
                 .mapToObj(this::calculatePoint)
                 .sorted(Score.ranking(lastStartPlayer, player.length))
                 .toList();
+    }
+
+    /**
+     * @param cells the cells to try.
+     * @return how each number of {@link Score#toArray()} would change with the die in hand in each of them, null in the
+     * others.
+     */
+    public int[][][] gainsOfDiceInHand(int indexPlayer, boolean[][] cells) {
+        Player current = player[indexPlayer];
+        int[] now = calculatePoint(indexPlayer).toArray();
+        int[][][] gains = new int[cells.length][][];
+        for (int row = 0; row < cells.length; row++) {
+            gains[row] = new int[cells[row].length][];
+            for (int column = 0; column < cells[row].length; column++) {
+                if (!cells[row][column]) continue;
+                WindowPatternCard next = current.getPlayerWindowPattern().copy();
+                next.getCell(row, column).setDice(current.getHandDice().getFirst());
+                int[] then = Score.of(indexPlayer, current, next, objectivePublicCard).toArray();
+                gains[row][column] = IntStream.range(0, now.length).map(i -> then[i] - now[i]).toArray();
+            }
+        }
+        return gains;
     }
 
     // ---- moves, used by the effects
@@ -287,6 +308,14 @@ public class GameBoard {
         if (current.isHasUsedToolCard()) throw new AlreadyUseToolCardException();
         card.checkUsabilityToolCard(currentRound, current);
         if (card.getFavorToken() > current.getFavorToken()) throw new NoEnoughTokenException();
+    }
+
+    /**
+     * Takes again in hand the die drafted and placed in this turn.
+     */
+    public void takeBackPlacedDice(int indexPlayer, int row, int column) throws GameException {
+        checkState(indexPlayer).takeBackPlacedDice(row, column);
+        updateHandAndCell(indexPlayer, row, column);
     }
 
     /**

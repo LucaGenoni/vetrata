@@ -1,6 +1,6 @@
 package it.polimi.se2018.controller;
 
-import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.GamePaused;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.GameBreak;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_controller.*;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_input.*;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.update_game.UpdateCurrentPoint;
@@ -95,6 +95,8 @@ class ControllerTest {
         table.placeDie(0);
         table.answer(0, 0);
         table.interrupt(0);
+        table.assertLast(0, SelectDiceFromDraftPool.class);
+        table.interrupt(0);
         table.assertLast(0, MessageOk.class);
         assertEquals(5, table.board.getDicePool().size());
         table.placeDie(0);
@@ -148,20 +150,44 @@ class ControllerTest {
     }
 
     @Test
-    void disconnectedPlayerIsSkippedAndCanComeBack() {
+    void whoIsMissingIsWaitedForOnlyInTheirTurn() {
         Table table = Table.playing(3, HAMMER);
-        table.controller.playerDown(0);
+        table.controller.playerDown(1);
+        assertEquals(0, table.current());
+        assertEquals(90, table.lastCountdown(0));
+        table.takeDie(0, 0);
+        placeSomewhere(table, 0);
+        table.endTurn(0);
         assertEquals(1, table.current());
-        for (int i = 0; i < 4; i++) table.endTurn(table.current());
-        assertEquals(1, table.board.getCurrentRound());
-        table.received.getFirst().clear();
-        table.controller.playerUp(0);
-        table.assertLast(0, WaitYourTurn.class);
-        assertEquals(1, table.count(0, StartGame.class));
-        table.endTurn(1);
+        assertEquals(60, table.lastCountdown(0));
+        table.timer.expire();
+        assertEquals(2, table.current());
+        assertEquals(90, table.lastCountdown(0));
+        // already waited for: the next turns pass at once
+        table.endTurn(2);
         table.endTurn(2);
         assertEquals(0, table.current());
-        table.assertLast(0, StartPlayerTurn.class);
+        table.received.get(1).clear();
+        table.controller.playerUp(1);
+        table.assertLast(1, WaitYourTurn.class);
+        assertEquals(1, table.count(1, StartGame.class));
+        table.endTurn(0);
+        assertEquals(1, table.current());
+        table.assertLast(1, StartPlayerTurn.class);
+    }
+
+    @Test
+    void whoComesBackInTimeGoesOnFromTheSameMove() {
+        Table table = Table.playing(2, HAMMER);
+        table.takeDie(0, 0);
+        table.controller.playerDown(0);
+        assertEquals(60, table.lastCountdown(1));
+        table.controller.playerUp(0);
+        assertEquals(0, table.current());
+        assertEquals(90, table.lastCountdown(1));
+        table.assertLast(0, SelectCellOfWindow.class);
+        placeSomewhere(table, 0);
+        assertEquals(1, table.window(0).getNumberOfCellWithDice());
     }
 
     @Test
@@ -170,6 +196,11 @@ class ControllerTest {
         table.controller.playerDown(2);
         table.chooseWindow(0, 0);
         table.chooseWindow(1, 0);
+        assertNull(table.window(2));
+        table.controller.playerUp(2);
+        table.assertLast(2, SelectInitialWindowPatternCard.class);
+        table.controller.playerDown(2);
+        table.timer.expire();
         table.assertLast(0, StartPlayerTurn.class);
     }
 
@@ -178,11 +209,12 @@ class ControllerTest {
         Table table = Table.playing(3, HAMMER);
         table.controller.playerDown(0);
         table.controller.playerDown(0);
-        table.assertLast(1, StartPlayerTurn.class);
         table.controller.playerDown(2);
-        assertEquals(0, table.endings);
-        table.assertLast(1, GamePaused.class);
         assertEquals(60, table.lastCountdown(1));
+        table.timer.expire();
+        table.assertLast(1, StartPlayerTurn.class);
+        table.endTurn(1);
+        assertEquals(0, table.endings);
         table.timer.expire();
         assertEquals(1, table.endings);
         assertEquals(1, table.received.get(1).stream()
@@ -191,24 +223,6 @@ class ControllerTest {
         table.controller.playerDown(1);
         table.endTurn(1);
         assertEquals(1, table.endings);
-    }
-
-    @Test
-    void thePausedGameStartsAgainFromTheSameTurn() {
-        Table table = Table.playing(2, HAMMER);
-        table.endTurn(0);
-        table.placeDie(1);
-        table.answer(1, 0);
-        table.controller.playerDown(1);
-        table.placeDie(0);
-        table.assertLast(0, GamePaused.class);
-        table.controller.playerUp(1);
-        table.assertLast(1, StartPlayerTurn.class);
-        table.assertLast(0, WaitYourTurn.class);
-        assertEquals(90, table.lastCountdown(0));
-        assertTrue(table.board.getPlayer(1).getHandDice().isEmpty());
-        table.placeDie(1);
-        table.assertLast(1, SelectDiceFromDraftPool.class);
     }
 
     @Test
@@ -233,20 +247,126 @@ class ControllerTest {
         Table table = Table.playing(2, HAMMER);
         assertFalse(table.options(0).getDice().isEmpty());
         table.takeDie(0, 0);
-        assertEquals(TurnOptions.Stop.UNDO, table.options(0).getStop());
+        assertEquals(TurnOptions.Back.DIE_TO_POOL, table.options(0).getBack());
         assertFalse(table.options(0).getDice().isEmpty());
         placeSomewhere(table, 0);
         assertTrue(table.options(0).getDice().isEmpty());
-        assertEquals(TurnOptions.Stop.NONE, table.options(0).getStop());
+        assertEquals(TurnOptions.Back.DIE_TO_HAND, table.options(0).getBack());
     }
 
     @Test
-    void theChoiceOfTheWindowsStartsAgainAfterAPause() {
+    void untilTheEndOfTheTurnAPlacedDieCanBeTakenBack() {
+        Table table = Table.playing(2, HAMMER);
+        List<Dice> pool = List.copyOf(table.board.getDicePool());
+        table.takeDie(0, 0);
+        placeSomewhere(table, 0);
+        table.interrupt(0);
+        table.assertLast(0, SelectCellOfWindow.class);
+        assertEquals(0, table.window(0).getNumberOfCellWithDice());
+        placeSomewhere(table, 0);
+        assertEquals(1, table.window(0).getNumberOfCellWithDice());
+        table.interruptAll(0);
+        assertEquals(pool, table.board.getDicePool());
+        assertFalse(table.board.getPlayer(0).isHasPlaceANewDice());
+        table.interrupt(0);
+        assertInstanceOf(MessageError.class, table.last(0));
+
+        table.takeDie(0, 0);
+        placeSomewhere(table, 0);
+        table.endTurn(0);
+        table.interrupt(0);
+        table.interrupt(1);
+        assertInstanceOf(MessageError.class, table.last(1));
+        assertEquals(1, table.window(0).getNumberOfCellWithDice());
+    }
+
+    @Test
+    void thePointsAreTheOnesOfTheWindow() {
+        Table table = Table.playing(2, HAMMER);
+        table.takeDie(0, 0);
+        SelectCellOfWindow request = (SelectCellOfWindow) table.last(0);
+        int before = points(table);
+        table.answer(0, 0, 0);
+        int[] gain = request.getGains()[0][0];
+        assertEquals(gain[gain.length - 1], points(table) - before);
+        table.interrupt(0);
+        assertEquals(before, points(table));
+        assertEquals(0, table.received.get(1).stream().filter(UpdateCurrentPoint.class::isInstance)
+                .filter(event -> ((UpdateCurrentPoint) event).getInfo(0) != 1).count(), "The points are secret");
+    }
+
+    private static int points(Table table) {
+        int[] info = table.received.getFirst().stream().filter(UpdateCurrentPoint.class::isInstance)
+                .map(UpdateCurrentPoint.class::cast).reduce((_, next) -> next).orElseThrow().getInfo();
+        return info[info.length - 1];
+    }
+
+    private static int breakOwner(Table table, int player) {
+        return table.received.get(player).stream().filter(GameBreak.class::isInstance).map(GameBreak.class::cast)
+                .reduce((_, next) -> next).orElseThrow().getOwner();
+    }
+
+    @Test
+    void aBreakStopsTheTimeAndTheMoveGoesOnFromWhereItWas() {
+        Table table = Table.playing(2, HAMMER);
+        table.takeDie(0, 0);
+        table.changeBreak(1, true);
+        assertEquals(1, breakOwner(table, 0));
+        assertEquals(300, table.lastCountdown(0));
+        table.answer(0, 0, 0);
+        assertInstanceOf(MessageError.class, table.last(0));
+        assertEquals(0, table.window(0).getNumberOfCellWithDice());
+        table.changeBreak(0, false);
+        assertInstanceOf(MessageError.class, table.last(0));
+        table.changeBreak(1, false);
+        assertEquals(GameBreak.NOBODY, breakOwner(table, 0));
+        assertEquals(90, table.lastCountdown(0));
+        table.assertLast(0, SelectCellOfWindow.class);
+        placeSomewhere(table, 0);
+        assertEquals(1, table.window(0).getNumberOfCellWithDice());
+        table.timer.expire();
+        assertEquals(1, table.current());
+    }
+
+    @Test
+    void whoLosesTheConnectionDuringTheBreakFindsTheTurnAgain() {
+        Table table = Table.playing(2, HAMMER);
+        table.changeBreak(0, true);
+        table.controller.playerDown(0);
+        assertEquals(0, table.current());
+        table.controller.playerUp(0);
+        assertEquals(0, breakOwner(table, 0));
+        table.changeBreak(0, false);
+        table.assertLast(0, StartPlayerTurn.class);
+        assertEquals(0, table.current());
+    }
+
+    @Test
+    void theBreakEndsByItself() {
+        Table table = Table.playing(3, HAMMER);
+        table.changeBreak(0, true);
+        table.controller.playerDown(0);
+        table.timer.expire();
+        assertEquals(GameBreak.NOBODY, breakOwner(table, 1));
+        assertEquals(0, table.current());
+        assertEquals(60, table.lastCountdown(1));
+        table.timer.expire();
+        assertEquals(1, table.current());
+        table.changeBreak(1, true);
+        table.controller.playerDown(1);
+        table.timer.expire();
+        assertEquals(1, table.current());
+        assertEquals(60, table.lastCountdown(2));
+    }
+
+    @Test
+    void aBreakDuringTheChoiceOfTheWindows() {
         Table table = new Table(2, 1);
         table.chooseWindow(0, 0);
-        table.controller.playerDown(1);
+        table.changeBreak(1, true);
+        table.chooseWindow(1, 0);
         assertNull(table.window(1));
-        table.controller.playerUp(1);
+        table.changeBreak(1, false);
         table.assertLast(1, SelectInitialWindowPatternCard.class);
         table.chooseWindow(1, 0);
         table.assertLast(0, StartPlayerTurn.class);
@@ -257,20 +377,10 @@ class ControllerTest {
         Table table = Table.playing(2, HAMMER);
         table.controller.playerDown(0);
         table.controller.playerDown(1);
+        table.timer.expire();
         assertEquals(0, table.endings);
         table.timer.expire();
         assertEquals(1, table.endings);
-    }
-
-    @Test
-    void theGameStartsAgainOnlyWithTwoPlayers() {
-        Table table = Table.playing(2, HAMMER);
-        table.controller.playerDown(0);
-        table.controller.playerDown(1);
-        table.controller.playerUp(0);
-        table.assertLast(0, GamePaused.class);
-        table.controller.playerUp(1);
-        table.assertLast(0, StartPlayerTurn.class);
     }
 
     @Test
@@ -282,7 +392,7 @@ class ControllerTest {
         }
         assertEquals(1, table.endings);
         for (int i = 0; i < 4; i++) {
-            assertEquals(10, table.count(i, UpdateCurrentPoint.class));
+            assertEquals(1, table.count(i, UpdateCurrentPoint.class), "Nobody has placed anything");
             assertEquals(1, table.count(i, UpdateStatPodium.class));
             table.assertLast(i, EndGame.class);
         }

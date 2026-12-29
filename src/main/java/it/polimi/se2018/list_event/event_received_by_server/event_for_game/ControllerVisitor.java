@@ -27,4 +27,8 @@ public interface ControllerVisitor {
     void visit(ControllerSelectToolCard event);
 
     void visit(ControllerUndoDiceInsert event);
+
+    void visit(ControllerEnough event);
+
+    void visit(ControllerBreak event);
 }

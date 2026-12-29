@@ -177,7 +177,7 @@ class FullGameTest {
 
         private void answer(int... info) {
             if (errors > MAX_ERRORS) {
-                sendEventToNetwork(new ControllerUndoDiceInsert());
+                sendEventToNetwork(new ControllerEndTurn());
                 return;
             }
             ControllerInfoEffect event = new ControllerInfoEffect();

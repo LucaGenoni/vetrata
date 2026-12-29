@@ -1,0 +1,34 @@
+{
+  "name": "Temporale",
+  "difficult": 3,
+  "board": [
+    [
+      "3",
+      "1",
+      "Yellow",
+      "false",
+      "false"
+    ],
+    [
+      "false",
+      "2",
+      "5",
+      "Green",
+      "Blue"
+    ],
+    [
+      "false",
+      "4",
+      "6",
+      "Yellow",
+      "Green"
+    ],
+    [
+      "3",
+      "1",
+      "Yellow",
+      "false",
+      "false"
+    ]
+  ]
+}

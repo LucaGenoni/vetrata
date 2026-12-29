@@ -1,6 +1,6 @@
 package it.polimi.se2018.view.cli;
 
-import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.GamePaused;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.GameBreak;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.Countdown;
 import it.polimi.se2018.network.client.AbstractClient;
 import it.polimi.se2018.network.client.ClientFactory;
@@ -228,7 +228,7 @@ public class CliController implements UIInterface, ViewVisitor, ViewControllerVi
         parser.discardTyped();
         while (true) {
             show(CliMessage::turn);
-            switch (askNumber(CliMessage.turnMenu(), 1, 8)) {
+            switch (askNumber(CliMessage.turnMenu(), 1, 10)) {
                 case 1 -> {
                     sendEventToNetwork(new ControllerMoveDrawAndPlaceDie());
                     return;
@@ -245,9 +245,23 @@ public class CliController implements UIInterface, ViewVisitor, ViewControllerVi
                 case 5 -> page(CliMessage::opponents);
                 case 6 -> page(CliMessage::roundTrack);
                 case 7 -> page(known -> CliMessage.toolCards(known.toolCards));
-                default -> page(_ -> CliMessage.guide());
+                case 8 -> page(_ -> CliMessage.guide());
+                case 9 -> {
+                    stopMove();
+                    return;
+                }
+                default -> {
+                    sendEventToNetwork(new ControllerBreak(true));
+                    return;
+                }
             }
         }
+    }
+
+    private void endBreak() {
+        prompt("\nHai messo in pausa la partita. Premi Invio per riprendere.");
+        parser.waitEnter();
+        sendEventToNetwork(new ControllerBreak(false));
     }
 
     private void page(Function<CliGame, String> content) {
@@ -386,9 +400,11 @@ public class CliController implements UIInterface, ViewVisitor, ViewControllerVi
     }
 
     @Override
-    public void visit(GamePaused event) {
+    public void visit(GameBreak event) {
         cancelQuestion();
-        show(known -> "Partita in pausa: hai vinto se nessuno rientra entro " + known.secondsLeft() + " secondi.");
+        if (event.getOwner() == GameBreak.NOBODY) out.println("\nLa partita riprende.");
+        else if (event.getOwner() == read(known -> known.myIndex)) ask(this::endBreak);
+        else show(known -> known.name(event.getOwner()) + " ha messo in pausa la partita.");
     }
 
     @Override

@@ -9,28 +9,68 @@ import javafx.scene.layout.VBox;
 import java.util.Locale;
 
 /**
- * A card: its name, its cost or its points, its description.
+ * A card: its picture, its name, its cost or its points, its description.
  */
-final class CardView extends VBox {
+final class CardView extends HBox {
 
+    private static final double PICTURE = 40;
     private static final String IN_USE = "in-use";
+    private static final String GAINING = "gaining";
 
     private final Label status = Texts.label("", "card-status");
 
+    private final Label gain = Texts.badge("", "gain");
+    private final Label now = Texts.badge("", "points");
+    private final HBox header = new HBox(8);
+    private final VBox texts = new VBox(2);
+
+    private final CardState card;
+    private final Label badge;
+
     private CardView(CardState card, Label badge) {
-        super(2);
+        super(10);
+        this.card = card;
+        this.badge = badge;
         getStyleClass().add("card");
         Label name = Texts.label(card.name(), "strong");
         name.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(name, Priority.ALWAYS);
-        getChildren().addAll(new HBox(8, name, badge), Texts.label(card.description()));
+        header.getChildren().addAll(name, badge);
+        texts.getChildren().addAll(header, Texts.label(card.description()));
+        HBox.setHgrow(texts, Priority.ALWAYS);
+        getChildren().addAll(new Picture(card, PICTURE), texts);
         setMinHeight(USE_PREF_SIZE);
     }
 
     static CardView toolCard(CardState card) {
         CardView view = new CardView(card, Texts.badge("Costo " + card.amount(), "cost"));
-        view.getChildren().add(view.status);
+        view.texts.getChildren().add(view.status);
         return view;
+    }
+
+    /**
+     * The times are always there, also at the beginning: they say that an objective can be reached again and again.
+     *
+     * @param points what the objective gives now.
+     */
+    void showPoints(int points) {
+        if (card.color() == null) badge.setText(Texts.count(card.amount(), "punto", "punti") + " \u00d7 " + points / card.amount());
+        now.setText(Texts.signed(points));
+        now.getStyleClass().setAll("label", "badge", points == 0 ? "no-points" : "points");
+        now.setAccessibleText("Adesso vale " + Texts.count(points, "punto", "punti"));
+        if (!header.getChildren().contains(now)) header.getChildren().add(now);
+    }
+
+    /**
+     * @param points what the die in hand would add to the objective, 0 for nothing.
+     */
+    void showGain(int points) {
+        getStyleClass().remove(GAINING);
+        header.getChildren().remove(gain);
+        if (points == 0) return;
+        gain.setText(Texts.signed(points));
+        header.getChildren().add(gain);
+        getStyleClass().add(GAINING);
     }
 
     /**

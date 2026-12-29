@@ -5,6 +5,7 @@ import it.polimi.se2018.view.gui.gamestage.Guide;
 import it.polimi.se2018.list_event.event_received_by_server.event_for_game.EventController;
 import it.polimi.se2018.list_event.event_received_by_server.event_for_game.event_controller.*;
 import it.polimi.se2018.list_event.event_received_by_server.event_for_server.event_pre_game.LoginRequest;
+import it.polimi.se2018.list_event.event_received_by_server.event_for_server.event_pre_game.StartRequest;
 import it.polimi.se2018.list_event.event_received_by_view.EventClient;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.AskLogin;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.ConnectionDown;
@@ -227,6 +228,11 @@ public class ControllerGUI extends StateUpdater implements UIInterface, PlayerAc
         connection.send(new LoginRequest(chosenName));
     }
 
+    @Override
+    public void startNow() {
+        connection.send(new StartRequest());
+    }
+
     private void newGame(String chosenName) {
         nickname = chosenName;
         idGame = 0;
@@ -296,7 +302,17 @@ public class ControllerGUI extends StateUpdater implements UIInterface, PlayerAc
     @Override
     public void cancelMove() {
         boolean covered = root.getChildren().size() > 1;
-        if (inGame && !covered && !state.getStopText().isEmpty()) move(new ControllerUndoDiceInsert());
+        if (inGame && !covered && !state.getBackText().isEmpty()) move(new ControllerUndoDiceInsert());
+    }
+
+    @Override
+    public void stopCard() {
+        move(new ControllerEnough());
+    }
+
+    @Override
+    public void changeBreak(boolean start) {
+        sendEventToNetwork(new ControllerBreak(start));
     }
 
     @Override

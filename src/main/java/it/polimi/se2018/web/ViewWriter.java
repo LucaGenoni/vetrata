@@ -41,7 +41,9 @@ public record ViewWriter(GameState state, boolean dealt, Integer secondsLeft) {
         view.put("draftPool", dice(state.getDraftPool()));
         view.put("roundTrack", state.getRoundTrack().stream().map(ViewWriter::dice).toList());
         view.put("choices", choices());
-        view.put("points", state.getPoints().isPresent() ? state.getPoints().getAsInt() : null);
+        view.put("points", state.getPoints() == null ? null : state.getPoints().total());
+        view.put("score", score());
+        view.put("breakOwner", state.isOnBreak() ? state.getBreakOwner() : null);
         view.put("podium", podium());
         return JsonWriter.write(view);
     }
@@ -85,9 +87,36 @@ public record ViewWriter(GameState state, boolean dealt, Integer secondsLeft) {
             cards.add(Map.of("usable", state.canUseCard(i), "inUse", state.isCardInUse(i), "problem", state.getCardProblem(i)));
         }
         json.put("cards", cards);
-        json.put("stop", state.getStopText());
+        json.put("gains", gains());
+        json.put("back", state.getBackText());
+        json.put("enough", state.isEnough());
+        json.put("changeBreak", dealt && state.canChangeBreak());
         json.put("onlyPass", state.hasOnlyToPass());
         return json;
+    }
+
+    /**
+     * For each cell of the window, how the die in hand changes the points there or null.
+     */
+    private List<List<Object>> gains() {
+        List<List<Object>> rows = new ArrayList<>();
+        if (state.getRequest() != Request.CELL || state.me().window() == null) return rows;
+        for (List<CellState> cells : state.me().window().rows()) {
+            List<Object> row = new ArrayList<>();
+            for (int column = 0; column < cells.size(); column++) {
+                Points gain = state.getGain(rows.size(), column);
+                row.add(gain == null ? null : Map.of("total", gain.total(), "objectives", gain.objectives(), "text", state.explain(gain)));
+            }
+            rows.add(row);
+        }
+        return rows;
+    }
+
+    private Map<String, Object> score() {
+        Points points = state.getPoints();
+        if (points == null) return null;
+        return Map.of("objectives", points.objectives(), "tokens", points.tokens(), "emptyCells", points.emptyCells(),
+                "total", points.total());
     }
 
     private Map<String, Object> window(WindowState window, WindowPatternCard.CellCondition selectable) {
@@ -123,6 +152,7 @@ public record ViewWriter(GameState state, boolean dealt, Integer secondsLeft) {
 
     private static Map<String, Object> card(CardState card, String amount) {
         Map<String, Object> json = new LinkedHashMap<>();
+        json.put("picture", card.picture());
         json.put("name", card.name());
         json.put("description", card.description());
         json.put(amount, card.amount());

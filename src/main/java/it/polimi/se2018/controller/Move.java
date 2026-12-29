@@ -12,7 +12,7 @@ import java.util.Deque;
 import java.util.List;
 
 /**
- * A move in progress: the effects still to do, one at a time, and the ones to undo if the player stops.
+ * A move: the effects still to do, one at a time, and the ones done, that can be undone one at a time.
  */
 class Move {
     private final GameBoard gameBoard;
@@ -21,12 +21,11 @@ class Move {
     private final boolean keepsPlacedDice;
     private final Deque<EffectGame> toDo;
     private final Deque<EffectGame> done = new ArrayDeque<>();
-    private boolean canGoBack = true;
-    private boolean enough;
+    private boolean fixed;
 
     /**
      * @param card            tool card in use, or {@link TurnOptions#NO_CARD}.
-     * @param keepsPlacedDice true if the dice already placed stay there when the player stops.
+     * @param keepsPlacedDice true if the player can stop after the first die placed.
      */
     Move(GameBoard gameBoard, int player, int card, List<EffectGame> effects, boolean keepsPlacedDice) {
         this.gameBoard = gameBoard;
@@ -47,10 +46,7 @@ class Move {
         done.addAll(draft.done);
     }
 
-    TurnOptions.Stop getStop() {
-        if (canGoBack) return TurnOptions.Stop.UNDO;
-        return enough ? TurnOptions.Stop.ENOUGH : TurnOptions.Stop.NONE;
-    }
+    // ---- forward
 
     /**
      * Applies all the effects that don't need the player.
@@ -80,17 +76,55 @@ class Move {
         effect.doEffect(gameBoard, player, info);
         toDo.removeFirst();
         done.push(effect);
-        boolean placed = keepsPlacedDice && effect instanceof InsertDice;
-        if (!placed && !effect.isFinal()) return;
+        if (!effect.isFinal()) return;
         done.clear();
-        canGoBack = false;
-        enough = placed;
+        fixed = true;
+    }
+
+    // ---- backward
+
+    TurnOptions.Back getBack() {
+        for (EffectGame effect : done) {
+            if (effect instanceof InsertDice) return TurnOptions.Back.DIE_TO_HAND;
+            if (effect.asks()) return TurnOptions.Back.QUESTION;
+        }
+        if (fixed) return TurnOptions.Back.NONE;
+        return card == TurnOptions.NO_CARD ? TurnOptions.Back.DIE_TO_POOL : TurnOptions.Back.CARD;
     }
 
     /**
-     * Goes back to the last point that can't change: the beginning, if nothing new was shown.
+     * Goes back to the last question answered by the player.
+     *
+     * @return false if there was none, so the move has not begun.
      */
-    void undo() throws GameException {
-        while (!done.isEmpty()) done.pop().undo(gameBoard, player);
+    boolean stepBack() throws GameException {
+        while (!done.isEmpty()) if (undoLast().asks()) return true;
+        return false;
+    }
+
+    private EffectGame undoLast() throws GameException {
+        EffectGame effect = done.pop();
+        effect.undo(gameBoard, player);
+        toDo.push(effect);
+        return effect;
+    }
+
+    /**
+     * @return true if what is still to do is optional.
+     */
+    boolean isEnough() {
+        return keepsPlacedDice && !toDo.isEmpty() && done.stream().anyMatch(InsertDice.class::isInstance);
+    }
+
+    /**
+     * Leaves the move as it is, without a die in hand. If it can't stay halfway it goes back to the beginning, or to
+     * the last effect that can't be undone.
+     *
+     * @return true if something of the move stays.
+     */
+    boolean leave() throws GameException {
+        boolean enough = isEnough();
+        while (!done.isEmpty() && !(enough && done.getFirst() instanceof InsertDice)) undoLast();
+        return enough || fixed;
     }
 }

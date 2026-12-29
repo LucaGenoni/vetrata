@@ -18,7 +18,13 @@ import java.util.Comparator;
 record Score(int player, int privatePoints, int[] publicPoints, int favorTokens, int emptyCells) {
 
     static Score of(int index, Player player, ObjectivePublicCard[] publicCards) {
-        WindowPatternCard window = player.getPlayerWindowPattern();
+        return of(index, player, player.getPlayerWindowPattern(), publicCards);
+    }
+
+    /**
+     * @param window what the window of the player would be.
+     */
+    static Score of(int index, Player player, WindowPatternCard window, ObjectivePublicCard[] publicCards) {
         int[] publicPoints = Arrays.stream(publicCards).mapToInt(card -> card.calculatePoint(window)).toArray();
         return new Score(index, player.getPrivateObject().calculatePoint(window), publicPoints,
                 player.getFavorToken(), window.getNumberOfEmptyCell());

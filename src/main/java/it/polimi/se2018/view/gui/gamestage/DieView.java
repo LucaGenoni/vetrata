@@ -18,7 +18,7 @@ class DieView extends Pane {
     DieView(Die die, double size) {
         double bandHeight = Math.max(12, size * 0.26);
         double faceHeight = size - bandHeight;
-        getStyleClass().addAll("die", Texts.colorStyle(die.color()));
+        getStyleClass().addAll("die", Texts.colorStyle(die.color()), "v" + die.value());
         setMinSize(size, size);
         setMaxSize(size, size);
 

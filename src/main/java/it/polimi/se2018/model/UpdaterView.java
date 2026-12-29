@@ -77,6 +77,7 @@ public class UpdaterView {
             send(player, hand(i));
             send(player, token(i));
         });
+        if (gameBoard.getPlayer(player).getPlayerWindowPattern() != null) updatePoints(player);
         if (gameBoard.isEveryWindowSet()) {
             send(player, pool());
             send(player, turn());
@@ -99,6 +100,7 @@ public class UpdaterView {
 
     void updatePlayerToken(int playerChanged) {
         sendToAll(() -> token(playerChanged));
+        updatePoints(playerChanged);
     }
 
     void updateWindow(int playerChanged) {
@@ -109,6 +111,7 @@ public class UpdaterView {
         Cell cell = gameBoard.getPlayer(playerChanged).getPlayerWindowPattern().getCell(row, column);
         Dice dice = cell.getDice() == null ? null : cell.getDice().copy();
         sendToAll(() -> new UpdateSingleCell(playerChanged, row, column, dice, cell.getValueRestriction(), cell.getColorRestriction()));
+        updatePoints(playerChanged);
     }
 
     void updateToolCardCost(int toolCardChanged) {
@@ -121,11 +124,11 @@ public class UpdaterView {
     }
 
     /**
-     * Everyone receives only their own points: the private objectives are still secret.
+     * Only the player receives the points: the private objective is still secret.
      */
-    void updateCurrentPoints() {
-        String[] description = Score.description(gameBoard.getObjectivePublicCard());
-        players().forEach(i -> send(i, new UpdateCurrentPoint(gameBoard.calculatePoint(i).toArray(), description)));
+    private void updatePoints(int player) {
+        send(player, new UpdateCurrentPoint(gameBoard.calculatePoint(player).toArray(),
+                Score.description(gameBoard.getObjectivePublicCard())));
     }
 
     void updateStatPodium() {

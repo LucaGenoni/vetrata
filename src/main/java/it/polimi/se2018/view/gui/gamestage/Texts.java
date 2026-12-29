@@ -47,6 +47,13 @@ public final class Texts {
         return "%d:%02d".formatted(seconds / 60, seconds % 60);
     }
 
+    /**
+     * @return the number with its sign, also when it is positive.
+     */
+    static String signed(int number) {
+        return number > 0 ? "+" + number : Integer.toString(number).replace('-', '\u2212');
+    }
+
     public static String count(int number, String one, String many) {
         return number + " " + (number == 1 ? one : many);
     }

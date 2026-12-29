@@ -71,7 +71,7 @@ class PageBot {
     }
 
     private String answer(Integer... info) {
-        if (answers++ > MAX_ANSWERS) return "\"type\":\"cancel\"";
+        if (answers++ > MAX_ANSWERS) return "\"type\":\"endTurn\"";
         return "\"type\":\"answer\",\"info\":" + List.of(info);
     }
 }

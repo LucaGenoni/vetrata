@@ -11,12 +11,20 @@ import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.
  */
 public class SelectCellOfWindow extends EventClientFromController {
     private final boolean[][] cells;
+    private final int[][][] gains;
 
     /**
      * @param cells for each cell, true if it can be chosen.
+     * @param gains how the points change with the die in hand in each cell, as in UpdateCurrentPoint. Empty if there is
+     *              no die to place.
      */
-    public SelectCellOfWindow(boolean[][] cells) {
+    public SelectCellOfWindow(boolean[][] cells, int[][][] gains) {
         this.cells = cells;
+        this.gains = gains;
+    }
+
+    public int[][][] getGains() {
+        return gains;
     }
 
     public boolean[][] getCells() {

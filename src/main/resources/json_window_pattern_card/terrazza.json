@@ -1,0 +1,34 @@
+{
+  "name": "Terrazza",
+  "difficult": 5,
+  "board": [
+    [
+      "Red",
+      "6",
+      "2",
+      "1",
+      "Blue"
+    ],
+    [
+      "4",
+      "Red",
+      "false",
+      "Blue",
+      "1"
+    ],
+    [
+      "Blue",
+      "false",
+      "Green",
+      "false",
+      "Green"
+    ],
+    [
+      "false",
+      "2",
+      "false",
+      "2",
+      "false"
+    ]
+  ]
+}

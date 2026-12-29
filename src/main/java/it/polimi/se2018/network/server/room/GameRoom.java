@@ -85,6 +85,13 @@ public class GameRoom implements GameListener {
         return true;
     }
 
+    /**
+     * Only the first player of the room decides, as who opens a room from a page.
+     */
+    public synchronized void startNow(RemotePlayer player) {
+        if (players.indexOf(player) == 0) startGame();
+    }
+
     private synchronized void startGame() {
         if (isStarted() || players.size() < RoomSettings.MIN_PLAYERS) return;
         startTimer.stop();

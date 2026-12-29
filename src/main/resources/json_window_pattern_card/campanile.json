@@ -1,0 +1,34 @@
+{
+  "name": "Campanile",
+  "difficult": 6,
+  "board": [
+    [
+      "2",
+      "6",
+      "false",
+      "6",
+      "2"
+    ],
+    [
+      "Green",
+      "Yellow",
+      "3",
+      "Yellow",
+      "Green"
+    ],
+    [
+      "6",
+      "5",
+      "false",
+      "5",
+      "6"
+    ],
+    [
+      "Yellow",
+      "false",
+      "false",
+      "false",
+      "Yellow"
+    ]
+  ]
+}

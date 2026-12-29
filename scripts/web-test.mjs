@@ -8,6 +8,7 @@ const ENGINE = process.argv[3] ?? "wasm";
 const FIRST_SEED = Number(process.argv[4] ?? 1);
 const TURN = 90;
 const COME_BACK = 60;
+const BREAK = 300;
 
 // Node can't fetch a file
 globalThis.fetch = async (url) => new Response(await readFile(url));
@@ -55,7 +56,7 @@ class ManualClock {
 class Game {
   views = [];
   updates = [];
-  count = { moves: 0, refused: 0, malformed: 0, downs: 0, ups: 0, timeouts: 0, requests: new Set() };
+  count = { moves: 0, refused: 0, malformed: 0, downs: 0, ups: 0, timeouts: 0, breaks: 0, requests: new Set() };
 
   constructor(seed) {
     this.random = randomFrom(seed);
@@ -104,6 +105,7 @@ class Game {
     if (choice < 0.003) this.down();
     else if (choice < 0.02) this.up();
     else if (choice < 0.03) this.timeout();
+    else if (choice < 0.035) this.rest();
     else if (choice < 0.06) this.wrong(this.pick(MALFORMED), "malformed");
     else if (choice < 0.1) this.outOfTurn();
     else this.move();
@@ -115,7 +117,8 @@ class Game {
     this.count.downs++;
     this.online[seat] = false;
     this.change(() => this.host.down(seat));
-    if (this.online.filter(Boolean).length === 1) assert.equal(this.views[0].secondsLeft, COME_BACK);
+    const { breakOwner, phase, players, secondsLeft } = this.views[0];
+    if (breakOwner === null && phase === "play" && players[seat].playing) assert.equal(secondsLeft, COME_BACK);
   }
 
   up() {
@@ -132,6 +135,33 @@ class Game {
     assert.equal(this.clock.tasks.size, 1);
     this.count.timeouts++;
     this.change(() => this.clock.advance(left - 1));
+  }
+
+  // A player stops the time, others lose the connection in the meantime, then the game goes on.
+  rest() {
+    const present = this.seats((view, seat) => this.online[seat]);
+    if (present.length < 2 || this.views[0].phase === "end") return;
+    const owner = this.pick(present);
+    const [other] = present.filter((seat) => seat !== owner);
+    const left = this.views[0].secondsLeft;
+    const waiting = this.views[0].players.some((player) => player.playing && !player.online);
+    this.count.breaks++;
+    this.change(() => this.host.action(owner, { type: "pause" }));
+    for (const view of this.views) {
+      assert.equal(view.breakOwner, owner);
+      assert.equal(view.request, "NONE");
+      assert.equal(view.secondsLeft, BREAK);
+    }
+    for (const type of ["endTurn", "pause", "resume", "cancel"]) {
+      this.change(() => this.host.action(other, { type }));
+      assert.equal(this.views[other].notice.kind, "error");
+    }
+    if (this.random() < 0.5) this.down();
+    if (this.random() < 0.5) this.up();
+    if (this.online[owner] && this.random() < 0.7) this.change(() => this.host.action(owner, { type: "resume" }));
+    else this.change(() => this.clock.advance(BREAK));
+    assert.equal(this.views[0].breakOwner, null);
+    if (!waiting && this.online.every(Boolean)) assert.equal(this.views[0].secondsLeft, left);
   }
 
   // The board stays as it is and the player reads an error.
@@ -184,7 +214,7 @@ class Game {
       { type: "window", index: number() }, { type: "place" }, { type: "place", index: number() },
       { type: "tool" }, { type: "toolCard", index: number() },
       { type: "answer", info: [] }, { type: "answer", info: [number()] }, { type: "answer", info: [number(), number()] },
-      { type: "cancel" }, { type: "endTurn" },
+      { type: "cancel" }, { type: "enough" }, { type: "endTurn" },
     ]);
   }
 
@@ -199,7 +229,8 @@ class Game {
       assert.equal(onlyPass, actions.length === 0);
       return actions.length && this.random() < 0.8 ? this.pick(actions) : { type: "endTurn" };
     }
-    if (this.random() < 0.1) return { type: "cancel" };
+    if (view.choices.back && this.random() < 0.1) return { type: "cancel" };
+    if (view.choices.enough && this.random() < 0.3) return { type: "enough" };
     if (view.request === "TOOL_CARD") return { type: "toolCard", index: index(view.toolCards) };
     if (view.request === "DRAFT_DIE") return { type: "answer", info: [index(view.draftPool)] };
     if (view.request === "VALUE") return { type: "answer", info: [1 + this.below(6)] };
@@ -212,7 +243,7 @@ class Game {
     }
     assert.equal(view.request, "CELL");
     const cells = selectable(view);
-    return cells.length ? { type: "answer", info: this.pick(cells) } : { type: "cancel" };
+    return cells.length ? { type: "answer", info: this.pick(cells) } : { type: view.choices.back ? "cancel" : "endTurn" };
   }
 
   check() {
@@ -220,18 +251,17 @@ class Game {
     const shared = this.views.map(common);
     for (const other of shared) assertSame(other, shared[0]);
     const { phase } = this.views[0];
-    const paused = this.online.filter(Boolean).length < 2;
+    const current = this.views[0].players.findIndex((player) => player.playing);
     const asked = this.seats((view) => view.request !== "NONE");
-    if (phase === "end" || paused) assert.deepEqual(asked, []);
+    if (phase === "end") assert.deepEqual(asked, []);
     else if (phase === "play") {
-      assert.equal(asked.length, 1);
-      assert.ok(this.online[asked[0]]);
-      assert.ok(this.views[0].players[asked[0]].playing);
+      // who is missing is waited for only in their turn
+      assert.deepEqual(asked, this.online[current] ? [current] : []);
     } else {
-      assert.deepEqual(asked, this.seats((view) => view.players[view.me].window === null));
+      assert.deepEqual(asked, this.seats((view, seat) => this.online[seat] && view.players[view.me].window === null));
     }
     this.views.forEach((view, seat) => {
-      if (this.online[seat]) assert.equal(view.prompt.startsWith("Partita in pausa"), paused && phase !== "end");
+      if (this.online[seat]) assert.equal(view.prompt.startsWith("Si aspetta il rientro"), phase === "play" && !this.online[current]);
     });
   }
 
@@ -324,7 +354,7 @@ function checkLobby(game) {
   game.updates = Array(game.size).fill(0);
 }
 
-const total = { moves: 0, refused: 0, malformed: 0, downs: 0, ups: 0, timeouts: 0, podiums: 0, ends: 0 };
+const total = { moves: 0, refused: 0, malformed: 0, downs: 0, ups: 0, timeouts: 0, breaks: 0, podiums: 0, ends: 0 };
 const requests = new Set();
 const sizes = {};
 const begin = performance.now();

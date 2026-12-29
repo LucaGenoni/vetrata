@@ -1,20 +1,25 @@
-/* Neutral scale and one accent; the bright colors belong to the dice and to the cells. */
+/* A dark table, where only the glass and the dice have color. Gold is one thing only: what can be played now. */
 .root {
-    -ink: #1d2327;
-    -ink-muted: #56616a;
-    -line: #cdd4d9;
-    -ground: #edf0f2;
-    -surface: #ffffff;
-    -accent: #17616f;
-    -accent-dark: #0f4a55;
-    -danger: #a3281f;
-    -warning: #7a5200;
+    -ink: #f2f4f6;
+    -ink-muted: #a7b3bf;
+    -line: #3b4855;
+    -ground: #141a20;
+    -surface: #202932;
+    -accent: #5cc3d3;
+    -accent-dark: #83d4e1;
+    -on-accent: #10181d;
+    -mine: #1d4650;
+    -play: #ffc53d;
+    -on-play: #221a05;
+    -danger: #ff9c90;
+    -warning: #ffb86b;
+    -dark: #14181c;
 
-    -dice-red: #c5372c;
+    -dice-red: #d8402f;
     -dice-yellow: #f0c02e;
-    -dice-green: #2a8a54;
-    -dice-blue: #2768b5;
-    -dice-purple: #7c4a9e;
+    -dice-green: #26925a;
+    -dice-blue: #2f74cf;
+    -dice-purple: #8a50b3;
 
     -fx-font-size: 13px;
     -fx-background-color: -ground;
@@ -33,6 +38,7 @@
 .label.muted { -fx-text-fill: -ink-muted; }
 .label.heading { -fx-text-fill: -ink-muted; -fx-font-weight: bold; }
 .label.name { -fx-font-size: 15px; -fx-font-weight: bold; }
+.label.total { -fx-font-size: 30px; -fx-font-weight: bold; }
 .label.title { -fx-font-size: 26px; -fx-font-weight: bold; }
 .label.prompt { -fx-font-size: 17px; -fx-font-weight: bold; }
 .label.number { -fx-alignment: center-right; -fx-text-alignment: right; }
@@ -44,11 +50,14 @@
 .badge { -fx-padding: 1 6 1 6; -fx-background-radius: 3; -fx-font-size: 12px; }
 .badge.quiet { -fx-text-fill: -ink-muted; -fx-padding: 1 0 1 0; }
 .badge.cost { -fx-background-color: -ground; }
-.badge.turn { -fx-background-color: -accent; -fx-text-fill: -surface; }
-.badge.offline { -fx-background-color: -danger; -fx-text-fill: -surface; }
+.badge.turn { -fx-background-color: -accent; -fx-text-fill: -on-accent; }
+.badge.offline { -fx-background-color: -danger; -fx-text-fill: -dark; }
+.badge.points { -fx-background-color: -accent; -fx-text-fill: -on-accent; -fx-font-weight: bold; }
+.badge.no-points { -fx-background-color: -ground; -fx-text-fill: -ink-muted; }
+.badge.gain { -fx-background-color: -play; -fx-text-fill: -on-play; -fx-font-weight: bold; -fx-padding: 0 4 0 4; }
 
 .badge.time { -fx-font-size: 20px; -fx-font-weight: bold; -fx-padding: 0 4 0 4; }
-.badge.time.last { -fx-background-color: -danger; -fx-text-fill: -surface; }
+.badge.time.last { -fx-background-color: -danger; -fx-text-fill: -dark; }
 
 /* Panels */
 .card, .player, .slot, .status, .form {
@@ -62,20 +71,24 @@
 .slot { -fx-padding: 2 3 4 3; }
 .slot.current { -fx-border-color: -accent; -fx-border-width: 2; -fx-padding: 1 2 3 2; }
 .status { -fx-padding: 8 12 8 12; -fx-min-height: 78; }
-.status.mine { -fx-border-color: -accent; -fx-border-width: 2; -fx-padding: 7 11 7 11; }
+.status.mine { -fx-background-color: -mine; -fx-border-color: -accent; -fx-border-width: 2; -fx-padding: 7 11 7 11; }
+.status.break { -fx-background-color: #4a3512; -fx-border-color: -warning; -fx-border-width: 2; -fx-padding: 7 11 7 11; }
+.out { -fx-opacity: 0.35; }
 .form { -fx-padding: 24; }
-.veil { -fx-background-color: rgba(29, 35, 39, 0.45); }
+.veil { -fx-background-color: rgba(0, 0, 0, 0.6); }
 .qr { -fx-background-color: white; -fx-border-color: -line; }
 .ranking { -fx-hgap: 16; -fx-vgap: 12; -fx-padding: 20; }
 .card.chosen { -fx-border-color: -accent; -fx-border-width: 3; -fx-padding: 4 8 4 8; }
 
 .selectable { -fx-cursor: hand; }
-.card.selectable { -fx-border-color: -accent; -fx-border-width: 2; -fx-padding: 5 9 5 9; }
-.card.selectable:hover, .card.selectable:focus-visible { -fx-background-color: #e3eef0; }
+.card.selectable { -fx-border-color: -play; -fx-border-width: 2; -fx-padding: 5 9 5 9; }
+.card.selectable:hover, .card.selectable:focus-visible { -fx-background-color: #3a3420; }
 
-.card.in-use { -fx-border-color: -accent; -fx-border-width: 3; -fx-padding: 4 8 4 8; -fx-background-color: #e3eef0; }
+.card.in-use { -fx-border-color: -accent; -fx-border-width: 3; -fx-padding: 4 8 4 8; -fx-background-color: -mine; }
+.card.gaining { -fx-background-color: -mine; -fx-border-color: -accent; }
 .label.card-status { -fx-font-size: 12px; -fx-font-weight: bold; }
-.label.card-status.usable, .label.card-status.in-use { -fx-text-fill: -accent; }
+.label.card-status.usable { -fx-text-fill: -play; }
+.label.card-status.in-use { -fx-text-fill: -accent; }
 .label.card-status.unusable { -fx-text-fill: -ink-muted; -fx-font-weight: normal; }
 
 /* Controls */
@@ -90,8 +103,10 @@
 }
 .button:hover { -fx-background-color: -ground; }
 .button:focus-visible { -fx-border-color: -accent-dark; -fx-border-width: 2; -fx-padding: 6 13 6 13; }
-.button.primary { -fx-background-color: -accent; -fx-border-color: -accent; -fx-text-fill: -surface; }
-.button.primary:hover, .button.primary:focus-visible { -fx-background-color: -accent-dark; }
+.button.primary { -fx-background-color: -play; -fx-border-color: -play; -fx-text-fill: -on-play; -fx-font-weight: bold; }
+.button.primary:hover { -fx-background-color: #ffd873; }
+.button.primary:focus-visible { -fx-border-color: -ink; }
+.button.back { -fx-border-color: -accent; -fx-text-fill: -accent-dark; }
 .button:disabled { -fx-opacity: 0.45; }
 
 .server { -fx-alignment: center-left; -fx-border-color: -accent; -fx-padding: 9 12 9 12; }
@@ -115,38 +130,70 @@
 .radio-button:selected > .radio > .dot { -fx-background-color: -accent; }
 
 /* Dice */
-.die > .face { -fx-stroke: rgba(0, 0, 0, 0.35); -fx-stroke-type: inside; }
-.die.red > .face { -fx-fill: -dice-red; }
-.die.yellow > .face { -fx-fill: -dice-yellow; }
-.die.green > .face { -fx-fill: -dice-green; }
-.die.blue > .face { -fx-fill: -dice-blue; }
-.die.purple > .face { -fx-fill: -dice-purple; }
-.die .pip { -fx-fill: white; }
-.die > .sign { -fx-text-fill: white; -fx-font-weight: bold; }
-.die.yellow .pip { -fx-fill: -ink; }
-.die.yellow > .sign { -fx-text-fill: -ink; }
-.die.out, .cell.out { -fx-opacity: 0.35; }
-.die.selectable > .face { -fx-stroke: -ink; -fx-stroke-width: 2; }
+.die > .face { -fx-fill: -face; -fx-stroke: rgba(0, 0, 0, 0.35); -fx-stroke-type: inside; }
+.die .pip { -fx-fill: -mark; }
+.die > .sign { -fx-text-fill: -mark; -fx-font-weight: bold; }
+.die.selectable { -fx-effect: dropshadow(three-pass-box, -play, 9, 0.75, 0, 0); }
+.die.selectable > .face { -fx-stroke: -dark; -fx-stroke-width: 2; }
+.die.selectable:hover, .die.selectable:focus-visible { -fx-scale-x: 1.08; -fx-scale-y: 1.08; }
 .die.selectable:hover > .face, .die.selectable:focus-visible > .face { -fx-stroke-width: 4; }
 
 /* Windows */
-.cell { -fx-background-color: white; -fx-border-color: #aeb7bd; }
-.cell.value { -fx-background-color: #d9dee1; }
-.cell .pip { -fx-fill: #5b666d; }
-.cell .die .pip { -fx-fill: white; }
-.cell .die.yellow .pip { -fx-fill: -ink; }
+.cell { -fx-background-color: #2b3641; -fx-border-color: #0c1014; }
+.cell.value { -fx-background-color: #46535f; }
+.cell .pip { -fx-fill: #dfe5ea; }
+.cell .die .pip { -fx-fill: -mark; }
 .cell > .sign { -fx-font-weight: bold; }
-.cell.red { -fx-background-color: #ecaaa3; }
-.cell.yellow { -fx-background-color: #f8e29b; }
-.cell.green { -fx-background-color: #a4d3b8; }
-.cell.blue { -fx-background-color: #a6c5e8; }
-.cell.purple { -fx-background-color: #cdb2dd; }
-.cell.marked { -fx-background-color: #cfe5e9; -fx-border-color: -accent; -fx-border-width: 2; }
-.cell.selectable { -fx-border-color: -ink; -fx-border-width: 3; }
-.cell.selectable:hover, .cell.selectable:focus-visible { -fx-border-color: -accent; -fx-border-width: 4; }
+.cell.red { -fx-background-color: #7d332b; }
+.cell.yellow { -fx-background-color: #7b6118; }
+.cell.green { -fx-background-color: #1f5c3c; }
+.cell.blue { -fx-background-color: #234c80; }
+.cell.purple { -fx-background-color: #573671; }
+.cell.marked { -fx-background-color: -mine; -fx-border-color: -accent; -fx-border-width: 2; }
+.cell.selectable { -fx-border-color: -play; -fx-border-width: 3; }
+.cell.selectable:hover, .cell.selectable:focus-visible { -fx-border-color: -ink; -fx-border-width: 4; }
 
-.card.red > * > .color-badge { -fx-background-color: -dice-red; -fx-text-fill: white; }
-.card.yellow > * > .color-badge { -fx-background-color: -dice-yellow; }
-.card.green > * > .color-badge { -fx-background-color: -dice-green; -fx-text-fill: white; }
-.card.blue > * > .color-badge { -fx-background-color: -dice-blue; -fx-text-fill: white; }
-.card.purple > * > .color-badge { -fx-background-color: -dice-purple; -fx-text-fill: white; }
+.card.red .color-badge { -fx-background-color: -dice-red; -fx-text-fill: white; }
+.card.yellow .color-badge { -fx-background-color: -dice-yellow; -fx-text-fill: -dark; }
+.card.green .color-badge { -fx-background-color: -dice-green; -fx-text-fill: white; }
+.card.blue .color-badge { -fx-background-color: -dice-blue; -fx-text-fill: white; }
+.card.purple .color-badge { -fx-background-color: -dice-purple; -fx-text-fill: white; }
+
+/* A shade for each value, from the lightest of the 1 to the darkest of the 6; the dots have the color that is read better. */
+.die.red.v1 { -face: #fe8b7f; -mark: #14181c; }
+.die.red.v2 { -face: #ff655a; -mark: #14181c; }
+.die.red.v3 { -face: #e95048; -mark: #14181c; }
+.die.red.v4 { -face: #d33b36; -mark: #ffffff; }
+.die.red.v5 { -face: #be2323; -mark: #ffffff; }
+.die.red.v6 { -face: #a70311; -mark: #ffffff; }
+.die.yellow.v1 { -face: #ffeab1; -mark: #14181c; }
+.die.yellow.v2 { -face: #ffd96e; -mark: #14181c; }
+.die.yellow.v3 { -face: #f9c81a; -mark: #14181c; }
+.die.yellow.v4 { -face: #e9ba08; -mark: #14181c; }
+.die.yellow.v5 { -face: #d9ac01; -mark: #14181c; }
+.die.yellow.v6 { -face: #c89f07; -mark: #14181c; }
+.die.green.v1 { -face: #65e99c; -mark: #14181c; }
+.die.green.v2 { -face: #48cf84; -mark: #14181c; }
+.die.green.v3 { -face: #25b76d; -mark: #14181c; }
+.die.green.v4 { -face: #069d5a; -mark: #14181c; }
+.die.green.v5 { -face: #02834a; -mark: #ffffff; }
+.die.green.v6 { -face: #056a3b; -mark: #ffffff; }
+.die.blue.v1 { -face: #8ebdfe; -mark: #14181c; }
+.die.blue.v2 { -face: #66a6fe; -mark: #14181c; }
+.die.blue.v3 { -face: #438ef4; -mark: #14181c; }
+.die.blue.v4 { -face: #2c78dc; -mark: #ffffff; }
+.die.blue.v5 { -face: #1162c4; -mark: #ffffff; }
+.die.blue.v6 { -face: #004ea6; -mark: #ffffff; }
+.die.purple.v1 { -face: #d3a1ff; -mark: #14181c; }
+.die.purple.v2 { -face: #c380f9; -mark: #14181c; }
+.die.purple.v3 { -face: #ab69df; -mark: #14181c; }
+.die.purple.v4 { -face: #9452c6; -mark: #ffffff; }
+.die.purple.v5 { -face: #7e3aae; -mark: #ffffff; }
+.die.purple.v6 { -face: #682196; -mark: #ffffff; }
+
+/* Pictures of the cards */
+.die.none { -face: #dfe5ea; -mark: #14181c; }
+.place > .face { -fx-fill: #2b3641; -fx-stroke: -ink-muted; -fx-stroke-width: 1; }
+.place.blue > .face { -fx-fill: #234c80; }
+.place .pip { -fx-fill: #dfe5ea; }
+.stroke > .face { -fx-fill: transparent; -fx-stroke: -ink; -fx-stroke-width: 2.5; -fx-stroke-line-cap: round; -fx-stroke-line-join: round; }
