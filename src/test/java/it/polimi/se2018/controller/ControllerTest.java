@@ -6,6 +6,7 @@ import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.update_game.UpdateCurrentPoint;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.update_game.UpdateStatPodium;
 import it.polimi.se2018.list_event.event_received_by_server.event_for_game.event_controller.ControllerEndTurn;
+import it.polimi.se2018.model.dice.Dice;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -95,9 +96,10 @@ class ControllerTest {
         table.answer(0, 0);
         table.interrupt(0);
         table.assertLast(0, MessageOk.class);
-        assertEquals(1, table.board.getPlayer(0).getHandDice().size());
+        assertEquals(5, table.board.getDicePool().size());
         table.placeDie(0);
-        table.assertLast(0, SelectCellOfWindow.class);
+        table.assertLast(0, SelectDiceFromDraftPool.class);
+        table.answer(0, 0);
         table.endTurn(0);
         assertEquals(5, table.board.getDicePool().size());
         assertTrue(table.board.getPlayer(0).getHandDice().isEmpty());
@@ -204,9 +206,38 @@ class ControllerTest {
         table.assertLast(1, StartPlayerTurn.class);
         table.assertLast(0, WaitYourTurn.class);
         assertEquals(90, table.lastCountdown(0));
-        assertEquals(1, table.board.getPlayer(1).getHandDice().size());
+        assertTrue(table.board.getPlayer(1).getHandDice().isEmpty());
         table.placeDie(1);
-        table.assertLast(1, SelectCellOfWindow.class);
+        table.assertLast(1, SelectDiceFromDraftPool.class);
+    }
+
+    @Test
+    void anotherDieCanBeTakenInsteadOfTheOneInHand() {
+        Table table = Table.playing(2, HAMMER);
+        List<Dice> pool = List.copyOf(table.board.getDicePool());
+        table.takeDie(0, 1);
+        table.assertLast(0, SelectCellOfWindow.class);
+        assertSame(pool.get(1), table.board.getPlayer(0).getHandDice().getFirst());
+        // the pool is now without the die in hand
+        table.takeDie(0, 1);
+        assertSame(pool.get(2), table.board.getPlayer(0).getHandDice().getFirst());
+        table.interrupt(0);
+        assertEquals(pool, table.board.getDicePool());
+        table.takeDie(0, 9);
+        assertInstanceOf(MessageError.class, table.last(0));
+        assertEquals(pool, table.board.getDicePool());
+    }
+
+    @Test
+    void afterPlacingADieThereIsNoOtherToTake() {
+        Table table = Table.playing(2, HAMMER);
+        assertFalse(table.options(0).getDice().isEmpty());
+        table.takeDie(0, 0);
+        assertEquals(TurnOptions.Stop.UNDO, table.options(0).getStop());
+        assertFalse(table.options(0).getDice().isEmpty());
+        placeSomewhere(table, 0);
+        assertTrue(table.options(0).getDice().isEmpty());
+        assertEquals(TurnOptions.Stop.NONE, table.options(0).getStop());
     }
 
     @Test

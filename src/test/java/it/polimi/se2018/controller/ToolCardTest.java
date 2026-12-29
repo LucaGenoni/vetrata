@@ -2,6 +2,7 @@ package it.polimi.se2018.controller;
 
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_controller.MessageError;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_controller.MessageOk;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_controller.TurnOptions;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_input.*;
 import it.polimi.se2018.model.Player;
 import it.polimi.se2018.model.Windows;
@@ -189,11 +190,19 @@ class ToolCardTest {
         assertEquals(1, table.board.getToolCard()[0].getFavorToken());
         while (player.isFirstTurn()) table.endTurn(table.current());
         goToTurnOfPlayer0();
-        table.placeDie(0);
-        table.answer(0, 0);
+        table.takeDie(0, 0);
+        table.useTool(0, 0);
+        table.assertLast(0, MessageOk.class);
+        assertTrue(player.getHandDice().isEmpty(), "The die was not placed yet, so it is rolled with the others");
+
+        start(6);
+        table.endTurn(0);
+        table.endTurn(1);
+        table.endTurn(1);
+        table.takeDie(0, 0);
+        ControllerTest.placeSomewhere(table, 0);
         table.useTool(0, 0);
         assertRefused();
-        table.endTurn(0);
 
         start(6);
         table.endTurn(0);
@@ -214,10 +223,14 @@ class ToolCardTest {
         table.answer(0, 0);
         table.useTool(0, 0);
         assertRefused();
-        table.placeDie(0);
+        table.takeDie(0, 0);
         table.answer(0, 0, 0);
         table.useTool(0, 0);
         table.assertLast(0, SelectDiceFromDraftPool.class);
+        table.interrupt(0);
+        assertEquals("R1", cell(0, 0));
+        assertTrue(player.isHasPlaceANewDice());
+        table.useTool(0, 0);
         table.answer(0, 0);
         table.answer(0, 0, 1);
         assertEquals(List.of("R1", "G2"), List.of(cell(0, 0), cell(0, 1)));
@@ -321,12 +334,108 @@ class ToolCardTest {
         int tokens = player.getFavorToken();
         table.useTool(0, 0);
         assertEquals(tokens - 1, player.getFavorToken());
+        table.answer(0, 0);
+        ControllerTest.placeSomewhere(table, 0);
         table.useTool(0, 0);
         assertRefused();
         table.endTurn(0);
         int others = table.board.getPlayer(1).getFavorToken();
         table.useTool(1, 0);
         assertEquals(others - 2, table.board.getPlayer(1).getFavorToken());
+    }
+
+    /**
+     * The player has the die, the tokens and the card as before.
+     */
+    private void assertGoesBack(int card, Runnable move) {
+        start(card, "R1 G2 .. .. ..", ".. .. .. .. ..", ".. .. .. .. ..", ".. .. .. .. ..");
+        finishRound();
+        goToTurnOfPlayer0();
+        setPool("R3", "B4", "G5");
+        table.board.getRoundTrack()[0].clear();
+        table.board.getRoundTrack()[0].add(Windows.dice("G6"));
+        int tokens = player.getFavorToken();
+        table.useTool(0, 0);
+        move.run();
+        assertEquals(TurnOptions.Stop.UNDO, table.options(0).getStop());
+        table.interrupt(0);
+        table.assertLast(0, MessageOk.class);
+        assertEquals(tokens, player.getFavorToken());
+        assertEquals(1, table.board.getToolCard()[0].getFavorToken());
+        assertFalse(player.isHasUsedToolCard());
+        assertTrue(player.getHandDice().isEmpty());
+        assertEquals(List.of("R3", "B4", "G5"), table.board.getDicePool().stream().map(ToolCardTest::text).toList());
+        assertEquals("G6", text(table.board.getRoundTrack()[0].getFirst()));
+        assertEquals(List.of("R1", "G2"), List.of(cell(0, 0), cell(0, 1)));
+        assertEquals("", table.options(0).getCardProblems()[0]);
+    }
+
+    @Test
+    void aCardLeftHalfwayGoesBack() {
+        assertGoesBack(0, () -> {
+        });
+        assertGoesBack(0, () -> {
+            table.answer(0, 1);
+            table.answer(0, 1);
+        });
+        assertGoesBack(3, () -> {
+            table.answer(0, 0, 0);
+            table.answer(0, 1, 0);
+            table.answer(0, 0, 1);
+        });
+        assertGoesBack(4, () -> {
+            table.answer(0, 2);
+            table.answer(0, 0, 0);
+        });
+        assertGoesBack(9, () -> table.answer(0, 1));
+        assertGoesBack(11, () -> {
+            table.answer(0, 0, 0);
+            table.answer(0, 0, 1);
+        });
+    }
+
+    @Test
+    void aDieAlreadyRolledStaysInHand() {
+        start(5);
+        int tokens = player.getFavorToken();
+        table.useTool(0, 0);
+        table.answer(0, 0);
+        assertEquals(TurnOptions.Stop.NONE, table.options(0).getStop());
+        table.interrupt(0);
+        assertEquals(1, player.getHandDice().size());
+        assertEquals(tokens - 1, player.getFavorToken());
+        assertTrue(player.isHasUsedToolCard());
+    }
+
+    @Test
+    void theOptionalPartOfACardCanBeLeft() {
+        startColorCutter();
+        assertEquals(TurnOptions.Stop.ENOUGH, table.options(0).getStop());
+        assertEquals(0, table.options(0).getCardInUse());
+        table.interrupt(0);
+        assertTrue(player.isHasUsedToolCard());
+        assertEquals("R1", cell(0, 2));
+    }
+
+    @Test
+    void theDraftedDieGoesBackWithTheCardThatUsesIt() {
+        start(0);
+        setPool("R3", "B4");
+        table.takeDie(0, 1);
+        table.useTool(0, 0);
+        table.assertLast(0, SelectIncrementOrDecreaseDice.class);
+        table.answer(0, 1);
+        table.interrupt(0);
+        assertEquals(List.of("R3", "B4"), table.board.getDicePool().stream().map(ToolCardTest::text).toList());
+        assertTrue(player.getHandDice().isEmpty());
+    }
+
+    @Test
+    void saysWhyACardCannotBeUsed() {
+        start(4);
+        assertTrue(table.options(0).getCardProblems()[0].contains("vuoto"));
+        table.useTool(0, 0);
+        assertRefused();
     }
 
     @Test

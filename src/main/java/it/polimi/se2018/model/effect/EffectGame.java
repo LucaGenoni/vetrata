@@ -35,16 +35,22 @@ public abstract class EffectGame {
     abstract void apply(GameBoard gameBoard, int idPlayer, int[] infoMove) throws GameException;
 
     /**
-     * Undoes the effect, when the move that contains it is interrupted. By default there is nothing to do: a die taken
-     * from the draft pool goes back there by itself at the end of the turn.
+     * Undoes the effect, when the move that contains it is interrupted.
      */
     public void undo(GameBoard gameBoard, int idPlayer) throws GameException {
     }
 
     /**
+     * @return true if the effect shows something new, as a roll: after it the move can't go back.
+     */
+    public boolean isFinal() {
+        return false;
+    }
+
+    /**
      * @return the request for the player, null if the effect doesn't need an answer.
      */
-    public EventClient eventViewToAsk() {
+    public EventClient eventViewToAsk(GameBoard gameBoard, int idPlayer) {
         return null;
     }
 }

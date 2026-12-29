@@ -9,6 +9,7 @@ import javafx.scene.input.KeyCode;
 final class Clickable {
 
     private static final String STYLE = "selectable";
+    private static final String OUT = "out";
 
     private Clickable() {
     }
@@ -28,6 +29,14 @@ final class Clickable {
         node.setFocusTraversable(false);
         node.setOnMouseClicked(null);
         node.setOnKeyPressed(null);
+    }
+
+    /**
+     * Fades what the player can't choose in the turn, so that the rest stands out.
+     */
+    static void fade(Node node, boolean out) {
+        node.getStyleClass().remove(OUT);
+        if (out) node.getStyleClass().add(OUT);
     }
 
     static void set(Node node, boolean enabled, Runnable action) {

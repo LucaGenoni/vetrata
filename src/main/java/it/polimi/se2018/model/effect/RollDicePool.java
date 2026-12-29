@@ -16,4 +16,9 @@ public class RollDicePool extends EffectGame {
     void apply(GameBoard gameBoard, int idPlayer, int[] infoMove) throws GameException {
         gameBoard.rollDicePool(idPlayer);
     }
+
+    @Override
+    public boolean isFinal() {
+        return true;
+    }
 }

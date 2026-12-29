@@ -424,6 +424,13 @@ public class CliController implements UIInterface, ViewVisitor, ViewControllerVi
         ask(this::turnMenu);
     }
 
+    /**
+     * The menus of the terminal ask for the move first: what can't be done is explained by the error.
+     */
+    @Override
+    public void visit(TurnOptions event) {
+    }
+
     @Override
     public void visit(MoveTimeoutExpired event) {
         cancelQuestion();

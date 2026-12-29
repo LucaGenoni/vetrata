@@ -73,6 +73,11 @@
 .card.selectable { -fx-border-color: -accent; -fx-border-width: 2; -fx-padding: 5 9 5 9; }
 .card.selectable:hover, .card.selectable:focus-visible { -fx-background-color: #e3eef0; }
 
+.card.in-use { -fx-border-color: -accent; -fx-border-width: 3; -fx-padding: 4 8 4 8; -fx-background-color: #e3eef0; }
+.label.card-status { -fx-font-size: 12px; -fx-font-weight: bold; }
+.label.card-status.usable, .label.card-status.in-use { -fx-text-fill: -accent; }
+.label.card-status.unusable { -fx-text-fill: -ink-muted; -fx-font-weight: normal; }
+
 /* Controls */
 .button {
     -fx-background-color: -surface;
@@ -120,6 +125,7 @@
 .die > .sign { -fx-text-fill: white; -fx-font-weight: bold; }
 .die.yellow .pip { -fx-fill: -ink; }
 .die.yellow > .sign { -fx-text-fill: -ink; }
+.die.out, .cell.out { -fx-opacity: 0.35; }
 .die.selectable > .face { -fx-stroke: -ink; -fx-stroke-width: 2; }
 .die.selectable:hover > .face, .die.selectable:focus-visible > .face { -fx-stroke-width: 4; }
 
@@ -136,7 +142,7 @@
 .cell.blue { -fx-background-color: #a6c5e8; }
 .cell.purple { -fx-background-color: #cdb2dd; }
 .cell.marked { -fx-background-color: #cfe5e9; -fx-border-color: -accent; -fx-border-width: 2; }
-.cell.selectable { -fx-border-color: -ink; -fx-border-width: 2; }
+.cell.selectable { -fx-border-color: -ink; -fx-border-width: 3; }
 .cell.selectable:hover, .cell.selectable:focus-visible { -fx-border-color: -accent; -fx-border-width: 4; }
 
 .card.red > * > .color-badge { -fx-background-color: -dice-red; -fx-text-fill: white; }

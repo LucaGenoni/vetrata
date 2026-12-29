@@ -18,13 +18,17 @@ import it.polimi.se2018.model.Player;
 import it.polimi.se2018.model.UpdaterView;
 import it.polimi.se2018.model.card.ToolCard;
 import it.polimi.se2018.model.card.window_pattern_card.WindowPatternCard;
+import it.polimi.se2018.model.dice.Dice;
+import it.polimi.se2018.model.dice.DiceStack;
 import it.polimi.se2018.model.effect.DrawDice;
 import it.polimi.se2018.model.effect.EffectGame;
 import it.polimi.se2018.model.effect.InsertDice;
+import it.polimi.se2018.model.effect.UseToolCard;
 import it.polimi.se2018.utils.Timer;
 
 import java.time.Duration;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Queue;
@@ -40,6 +44,8 @@ import java.util.stream.IntStream;
  * @author Luca Genoni
  */
 public class Controller implements ControllerVisitor {
+    private static final InsertDice PLACE = new InsertDice(true, true, true);
+
     private final GameBoard gameBoard;
     private final UpdaterView updaterView;
     private final GameListener listener;
@@ -53,6 +59,7 @@ public class Controller implements ControllerVisitor {
     private boolean paused;
     private int turnCounter;
     private Move move;
+    private TurnOptions options;
 
     /**
      * @param names     names of the players.
@@ -142,11 +149,7 @@ public class Controller implements ControllerVisitor {
 
     private void pause() {
         paused = true;
-        try {
-            stopMove();
-        } catch (GameException ex) {
-            throw new IllegalStateException(ex);
-        }
+        stopMove();
         startTimer(times.comeBack(), this::winBecauseOfDisconnection);
         sendToAll(i -> new GamePaused());
     }
@@ -264,6 +267,7 @@ public class Controller implements ControllerVisitor {
         }
         startTimer(times.turn(), this::turnExpired);
         for (int i = 0; i < numberOfPlayers; i++) if (i != current) send(i, new WaitYourTurn(current));
+        sendOptions();
         send(current, new StartPlayerTurn(turnCounter));
     }
 
@@ -273,8 +277,8 @@ public class Controller implements ControllerVisitor {
     }
 
     private void endTurn() {
+        stopMove();
         try {
-            stopMove();
             gameBoard.nextPlayer(gameBoard.getIndexCurrentPlayer());
         } catch (GameException ex) {
             throw new IllegalStateException(ex);
@@ -318,19 +322,23 @@ public class Controller implements ControllerVisitor {
 
     // ---- moves
 
+    /**
+     * If another move is in progress it goes back first: the player has changed his mind.
+     */
     @Override
     public void visit(ControllerMoveDrawAndPlaceDie event) {
         int index = event.getPlayerId();
         if (!isInTurn(event)) return;
         try {
+            Dice chosen = event.isDieChosen() ? gameBoard.getDicePool().getDice(event.getDie()) : null;
             stopMove();
             Player player = gameBoard.getPlayer(index);
             if (player.isHasPlaceANewDice()) throw new AlreadyPlaceANewDiceException();
-            EffectGame place = new InsertDice(true, true, true);
-            List<EffectGame> effects = player.isHasDrawNewDice() ? List.of(place) : List.of(new DrawDice(), place);
-            startMove(index, effects, false);
+            List<EffectGame> effects = player.isHasDrawNewDice() ? List.of(PLACE)
+                    : List.of(chosen == null ? new DrawDice() : new DrawDice(chosen), PLACE);
+            startMove(new Move(gameBoard, index, TurnOptions.NO_CARD, effects, false));
         } catch (GameException ex) {
-            sendError(index, ex, true);
+            refuseMove(index, ex);
         }
     }
 
@@ -338,25 +346,34 @@ public class Controller implements ControllerVisitor {
     public void visit(ControllerMoveUseToolCard event) {
         int index = event.getPlayerId();
         if (!isInTurn(event)) return;
-        try {
-            stopMove();
-            if (gameBoard.getPlayer(index).isHasUsedToolCard()) throw new AlreadyUseToolCardException();
-            send(index, new SelectToolCard());
-        } catch (GameException ex) {
-            sendError(index, ex, true);
+        stopMove();
+        if (gameBoard.getPlayer(index).isHasUsedToolCard()) {
+            refuseMove(index, new AlreadyUseToolCardException());
+            return;
         }
+        sendOptions();
+        send(index, new SelectToolCard());
     }
 
+    /**
+     * A die already drafted stays in hand if the card works on it.
+     */
     @Override
     public void visit(ControllerSelectToolCard event) {
         int index = event.getPlayerId();
         if (!isInTurn(event)) return;
+        int position = event.getIndexToolCard();
         try {
-            stopMove();
-            ToolCard card = gameBoard.useToolCard(index, event.getIndexToolCard());
-            startMove(index, card.createEffects(gameBoard.getPlayer(index)), card.isRepeatable());
+            ToolCard card = gameBoard.getToolCard(position);
+            boolean keepsDie = move != null && move.getCard() == TurnOptions.NO_CARD && card.usesDraftedDie();
+            if (!keepsDie) stopMove();
+            List<EffectGame> effects = new ArrayList<>(List.of(new UseToolCard(position)));
+            effects.addAll(card.createEffects(gameBoard.getPlayer(index)));
+            Move next = new Move(gameBoard, index, position, effects, card.isRepeatable());
+            if (keepsDie) next.continueFrom(move);
+            startMove(next);
         } catch (GameException ex) {
-            sendError(index, ex, true);
+            refuseMove(index, ex);
         }
     }
 
@@ -382,38 +399,77 @@ public class Controller implements ControllerVisitor {
     public void visit(ControllerUndoDiceInsert event) {
         int index = event.getPlayerId();
         if (!isInTurn(event)) return;
-        try {
-            stopMove();
-            send(index, new MessageOk("Mossa interrotta", true));
-        } catch (GameException ex) {
-            sendError(index, ex, true);
-        }
+        boolean undone = move == null || move.getStop() == TurnOptions.Stop.UNDO;
+        stopMove();
+        sendOptions();
+        send(index, new MessageOk(undone ? "Mossa annullata: è tornato tutto come prima" : "Mossa interrotta", true));
     }
 
-    private void startMove(int player, List<EffectGame> effects, boolean keepsPlacedDice) {
-        move = new Move(gameBoard, player, effects, keepsPlacedDice);
-        continueMove(player);
+    private void startMove(Move newMove) {
+        move = newMove;
+        continueMove(gameBoard.getIndexCurrentPlayer());
     }
 
     private void continueMove(int player) {
         try {
             EventClient request = move.advance();
-            if (request != null) {
-                send(player, request);
-                return;
-            }
-            move = null;
-            send(player, new MessageOk("Mossa conclusa", true));
+            if (request == null) move = null;
+            sendOptions();
+            send(player, request == null ? new MessageOk("Mossa conclusa", true) : request);
         } catch (GameException ex) {
-            move = null;
-            sendError(player, ex, true);
+            refuseMove(player, ex);
         }
     }
 
-    private void stopMove() throws GameException {
+    /**
+     * The move can't go on, the player has to choose another one.
+     */
+    private void refuseMove(int player, GameException ex) {
+        stopMove();
+        sendOptions();
+        sendError(player, ex, true);
+    }
+
+    private void stopMove() {
         if (move == null) return;
         Move stopped = move;
         move = null;
-        stopped.undo();
+        try {
+            stopped.undo();
+        } catch (GameException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    // ---- what the player can do
+
+    /**
+     * Tells the current player what can be done. While a die is being placed the choices are the ones of before,
+     * because the die can still go back.
+     */
+    private void sendOptions() {
+        int player = gameBoard.getIndexCurrentPlayer();
+        if (move == null) options = findOptions(player);
+        send(player, move == null ? options : options.during(move.getCard(), move.getStop()));
+    }
+
+    private TurnOptions findOptions(int index) {
+        Player player = gameBoard.getPlayer(index);
+        DiceStack dice = new DiceStack();
+        if (!player.isHasDrawNewDice()) {
+            gameBoard.getDicePool().stream().filter(die -> PLACE.fits(player, die)).map(Dice::copy).forEach(dice::add);
+        }
+        String[] problems = IntStream.range(0, gameBoard.getToolCard().length)
+                .mapToObj(card -> problemOf(index, card)).toArray(String[]::new);
+        return new TurnOptions(dice, problems, TurnOptions.NO_CARD, TurnOptions.Stop.NONE);
+    }
+
+    private String problemOf(int player, int card) {
+        try {
+            gameBoard.checkToolCard(player, card);
+            return "";
+        } catch (GameException ex) {
+            return ex.getMessage();
+        }
     }
 }

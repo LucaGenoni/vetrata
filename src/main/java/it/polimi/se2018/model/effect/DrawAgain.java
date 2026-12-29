@@ -16,4 +16,9 @@ public class DrawAgain extends EffectGame {
     void apply(GameBoard gameBoard, int idPlayer, int[] infoMove) throws GameException {
         gameBoard.drawAgainAndSkipSecondTurn(idPlayer);
     }
+
+    @Override
+    public void undo(GameBoard gameBoard, int idPlayer) throws GameException {
+        gameBoard.undoDrawAgain(idPlayer);
+    }
 }

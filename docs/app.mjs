@@ -599,10 +599,9 @@ let blockedUntil = 0;
 
 /**
  * One action at a time: a double touch must not answer the next request too.
- * @param own true if the page answers by itself.
  */
-function act(action, own = false) {
-  if (!own && Date.now() < blockedUntil) return;
+function act(action) {
+  if (Date.now() < blockedUntil) return;
   blockedUntil = Date.now() + 250;
   alertLine.textContent = "";
   const signed = { ...action, turnId: lastView.turnId }; // a late move must not count in the next turn

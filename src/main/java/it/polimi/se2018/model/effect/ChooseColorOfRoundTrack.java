@@ -27,7 +27,7 @@ public class ChooseColorOfRoundTrack extends EffectGame {
     }
 
     @Override
-    public EventClient eventViewToAsk() {
+    public EventClient eventViewToAsk(GameBoard gameBoard, int idPlayer) {
         return new SelectDiceFromRoundTrack();
     }
 }

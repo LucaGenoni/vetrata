@@ -30,7 +30,9 @@ class DraftPool extends VBox {
         for (Die die : state.getDraftPool()) {
             DieView view = new DieView(die, DieView.LARGE);
             int index = dice.getChildren().size();
-            Clickable.set(view, state.getRequest() == Request.DRAFT_DIE, () -> actions.answer(index));
+            boolean selectable = state.canTakeDie(die);
+            Clickable.set(view, selectable, () -> actions.takeDie(index));
+            Clickable.fade(view, !selectable && state.isMyTurn() && state.getRequest() != Request.NONE);
             dice.getChildren().add(view);
         }
     }

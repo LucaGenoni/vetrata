@@ -66,15 +66,19 @@ public class ToolCard implements Serializable {
         return favorToken;
     }
 
-    /**
-     * For the views, that receive the new cost with an event.
-     */
     public void setFavorToken(int favorToken) {
         this.favorToken = favorToken;
     }
 
     public boolean isRepeatable() {
         return repeatable;
+    }
+
+    /**
+     * @return true if the card can be used on a die just drafted.
+     */
+    public boolean usesDraftedDie() {
+        return requirement.draft() == ToolRequirement.Draft.USES_DRAFTED_DIE;
     }
 
     /**
@@ -89,9 +93,7 @@ public class ToolCard implements Serializable {
      */
     public List<EffectGame> createEffects(Player player) {
         List<EffectGame> steps = effects.get();
-        boolean alreadyDrafted = requirement.draft() == ToolRequirement.Draft.USES_DRAFTED_DIE
-                && !player.getHandDice().isEmpty();
-        return alreadyDrafted ? steps.subList(1, steps.size()) : steps;
+        return usesDraftedDie() && !player.getHandDice().isEmpty() ? steps.subList(1, steps.size()) : steps;
     }
 
     /**

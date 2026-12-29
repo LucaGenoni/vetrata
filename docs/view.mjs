@@ -3,11 +3,11 @@ import { colorName, count, dieFace, dieLabel, dieView, windowGrid } from "./piec
 import { openGuide } from "./guide.mjs";
 
 const LAST_SECONDS = 10;
-const IN_PROGRESS = ["TOOL_CARD", "DRAFT_DIE", "CELL", "TRACK_DIE", "VALUE", "STEP"];
+const IN_PROGRESS = ["DRAFT_DIE", "CELL", "TRACK_DIE", "VALUE", "STEP"];
 const TABS = { opponents: "Avversari", tools: "Carte", objectives: "Obiettivi", track: "Round", more: "Altro" };
 
 /** The panel that holds what has to be chosen. */
-const PANEL_OF = { TOOL_CARD: "tools", TRACK_DIE: "track" };
+const PANEL_OF = { TRACK_DIE: "track" };
 
 const heading = (text) => el("h2", { class: "heading" }, text);
 const isWide = () => matchMedia("(min-width: 700px)").matches;
@@ -28,7 +28,6 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
   let opened = false;      // the panel was opened by a request, so it closes with it
   let unseen = false;
   let lookingAtTable = false;
-  let wanted = null;       // a die touched before pressing "Piazza un dado"
   let drawn = new Map();
 
   const status = el("section", { class: "status", "aria-label": "Turno" });
@@ -45,7 +44,11 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
   const page = el("div", { class: "page" });
 
   board.addEventListener("keydown", moveWithArrows);
-  board.addEventListener("keydown", (event) => { if (event.key === "Escape" && panel) show(""); });
+  board.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    if (panel) show("");
+    else if (view?.choices.stop) act({ type: "cancel" });
+  });
 
   // ---- drawing
 
@@ -72,7 +75,6 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
     const hadFocus = root.contains(document.activeElement);
     render();
     if (hadFocus && !root.contains(document.activeElement)) focusChoice();
-    answerWanted();
   }
 
   function render() {
@@ -93,7 +95,7 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
   function renderStatus() {
     const playing = view.players[view.me]?.playing;
     const { text, kind } = view.notice ?? {};
-    const shown = text || (nothingToPick() ? "Non c'è niente da scegliere: annulla la mossa." : news);
+    const shown = text || news;
     status.className = `status${playing ? " mine-turn" : ""}`;
     draw(status, [view.phase, view.round, view.rounds, playing, view.prompt, shown, kind], () => [
       view.phase === "play" && el("p", { class: "round" },
@@ -146,17 +148,18 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
       label: `La tua vetrata, ${me.window.name}`,
       onPick: request === "CELL" ? (row, column) => act({ type: "answer", info: [row, column] }) : null,
     }));
-    const canTake = request === "DRAFT_DIE" || (request === "MOVE" && !me.hand.length);
-    draw(parts.reserve, [view.draftPool, request, me.hand.length], () => [
+    const { choices } = view;
+    const choosing = me.playing && request !== "NONE";
+    draw(parts.reserve, [view.draftPool, request, choices.dice, choosing], () => [
       heading("Riserva"),
-      el("div", { class: "dice" }, view.draftPool.map((die, index) => (canTake
-        ? pickDie(die, request === "DRAFT_DIE", `draft-${index}`, () => take(index))
-        : dieView(die)))),
+      el("div", { class: "dice" }, view.draftPool.map((die, index) => (choices.dice[index]
+        ? pickDie(die, request !== "CELL", `draft-${index}`, () => take(index))
+        : dieView(die, false, choosing)))),
       !view.draftPool.length && el("p", { class: "muted" }, "La riserva è vuota."),
     ]);
-    draw(parts.actions, [request, me.playing, me.hand.length, view.phase, Boolean(view.podium), nothingToPick()], actions);
+    draw(parts.actions, [request, me.playing, me.hand[0]?.value, view.phase, Boolean(view.podium), choices.stop, choices.onlyPass], actions);
     draw(parts.opponents, [view.players, [...marks].map(([player, cells]) => [player, ...cells])], opponents);
-    draw(parts.tools, [view.toolCards, request], () => [heading("Carte strumento"), toolList(request === "TOOL_CARD")]);
+    draw(parts.tools, [view.toolCards, choices.cards], () => [heading("Carte strumento"), toolList(true)]);
     draw(parts.objectives, view.objectives, () => [heading("Obiettivi"), objectiveList()]);
     draw(parts.track, [view.roundTrack, view.round, view.turn, view.turns, view.phase, request], track);
     draw(parts.more, view.phase, () => [
@@ -174,29 +177,8 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
       "data-key": key, "data-pick": strong, onclick }, dieFace(die));
   }
 
-  /** Touching a die is a shorter way to say "place a die, this one". */
   function take(index) {
-    if (view.request === "DRAFT_DIE") {
-      act({ type: "answer", info: [index] });
-      return;
-    }
-    wanted = { index, die: JSON.stringify(view.draftPool[index]), until: Date.now() + 3000 };
-    act({ type: "place" });
-  }
-
-  function answerWanted() {
-    if (!wanted || view.request === "NONE") return;
-    const { index, die, until } = wanted;
-    if (view.request === "MOVE" && view.notice?.kind !== "error" && Date.now() < until) return;
-    wanted = null;
-    if (view.request === "DRAFT_DIE" && Date.now() < until && JSON.stringify(view.draftPool[index]) === die) {
-      setTimeout(() => act({ type: "answer", info: [index] }, true));
-    }
-  }
-
-  /** The window has no cell for this request: the only way out is to cancel. */
-  function nothingToPick() {
-    return view.request === "CELL" && !view.players[view.me].window?.rows.flat().some((cell) => cell.selectable);
+    act(view.request === "DRAFT_DIE" ? { type: "answer", info: [index] } : { type: "place", index });
   }
 
   function actions() {
@@ -208,24 +190,15 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
     }
     const answer = (text, value, props) => button(text, () => act({ type: "answer", info: [value] }),
       { class: "primary", "data-key": `answer-${value}`, "data-pick": true, ...props });
-    const pass = button("Passa il turno", () => act({ type: "endTurn" }), { "data-key": "pass", disabled: !me.playing });
-    if (IN_PROGRESS.includes(request)) {
-      return [
-        request === "VALUE" && el("div", { class: "answers", role: "group", "aria-label": "Valore del dado" },
-          [1, 2, 3, 4, 5, 6].map((value) => answer(String(value), value))),
-        request === "STEP" && el("div", { class: "answers" },
-          answer("Diminuisci di 1", -1, { disabled: me.hand[0]?.value === 1 }),
-          answer("Aumenta di 1", 1, { disabled: me.hand[0]?.value === 6 })),
-        button("Annulla", () => act({ type: "cancel" }), {
-          "data-key": "cancel", class: nothingToPick() ? "primary" : null, "data-pick": nothingToPick() }), pass,
-      ];
-    }
-    const canMove = request === "MOVE";
     return [
-      button(me.hand.length ? "Piazza il dado in mano" : "Piazza un dado", () => act({ type: "place" }),
-        { class: "primary", "data-key": "place", "data-pick": canMove, disabled: !canMove }),
-      button("Usa una carta", () => act({ type: "tool" }), { "data-key": "tool", disabled: !canMove }),
-      pass,
+      request === "VALUE" && el("div", { class: "answers", role: "group", "aria-label": "Valore del dado" },
+        [1, 2, 3, 4, 5, 6].map((value) => answer(String(value), value))),
+      request === "STEP" && el("div", { class: "answers" },
+        answer("Diminuisci di 1", -1, { disabled: me.hand[0]?.value === 1 }),
+        answer("Aumenta di 1", 1, { disabled: me.hand[0]?.value === 6 })),
+      view.choices.stop && button(view.choices.stop, () => act({ type: "cancel" }), { "data-key": "cancel" }),
+      button("Passa il turno", () => act({ type: "endTurn" }), {
+        "data-key": "pass", disabled: !me.playing, class: view.choices.onlyPass ? "primary" : null }),
     ];
   }
 
@@ -240,14 +213,16 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
       player.window && windowGrid(player.window, { label: `Vetrata di ${player.name}`, small: true, marks: marks.get(index) }))))];
   }
 
-  function toolList(canChoose = false) {
+  function toolList(inTurn = false) {
     return el("ul", { class: "card-list tool-list" }, view.toolCards.map((card, index) => {
       const content = [el("span", { class: "card-name" }, card.name), el("span", { class: "card-badge" }, `Costo ${card.cost}`),
         el("span", { class: "card-text" }, card.description)];
-      return el("li", {}, canChoose
-        ? el("button", { type: "button", class: "card pick", "data-key": `tool-${index}`, "data-pick": true,
+      const { usable, inUse, problem } = view.choices.cards[index] ?? {};
+      if (inTurn) content.push(el("span", { class: "card-status" }, inUse ? "La stai usando" : usable ? "Puoi usarla" : problem));
+      return el("li", {}, inTurn && usable
+        ? el("button", { type: "button", class: "card pick", "data-key": `tool-${index}`,
           onclick: () => act({ type: "toolCard", index }) }, content)
-        : el("div", { class: "card" }, content));
+        : el("div", { class: `card${inUse ? " in-use" : ""}` }, content));
     }));
   }
 
@@ -298,10 +273,11 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
   function renderPanel() {
     board.dataset.panel = panel;
     board.dataset.cover = { DRAFT_DIE: "window", CELL: "reserve" }[view.request] ?? "all";
-    draw(parts.tabs, [panel, unseen], () => Object.entries(TABS).map(([name, text]) => el("button", {
+    const usable = view.choices.cards.filter((card) => card.usable).length;
+    draw(parts.tabs, [panel, unseen, usable], () => Object.entries(TABS).map(([name, text]) => el("button", {
       type: "button", "data-key": `tab-${name}`, "aria-expanded": String(panel === name), "aria-controls": `part-${name}`,
       onclick: () => show(panel === name ? "" : name),
-    }, text, name === "opponents" && unseen && el("span", { class: "dot" }, el("span", { class: "visually-hidden" }, " (novità)")))));
+    }, name === "tools" && usable ? `${text} (${usable})` : text, name === "opponents" && unseen && el("span", { class: "dot" }, el("span", { class: "visually-hidden" }, " (novità)")))));
     const needed = PANEL_OF[view.request];
     if (needed && isWide()) requestAnimationFrame(() => parts[needed].scrollIntoView({ block: "nearest" }));
   }

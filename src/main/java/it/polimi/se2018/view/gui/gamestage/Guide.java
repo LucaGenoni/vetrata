@@ -165,7 +165,7 @@ public class Guide extends StackPane {
      */
     private static Node example(List<List<CellState>> rows, boolean markFree) {
         WindowView view = new WindowView(WindowView.MEDIUM).withoutHeader();
-        view.update(new WindowState("", 0, rows), _ -> false);
+        view.update(new WindowState("", 0, rows), (_, _) -> false);
         if (markFree) for (int index : new int[]{0, 2, 5, 6, 7}) view.mark(index);
         return view;
     }

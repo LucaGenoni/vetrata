@@ -271,13 +271,9 @@ public class ControllerGUI extends StateUpdater implements UIInterface, PlayerAc
     }
 
     @Override
-    public void placeDie() {
-        move(new ControllerMoveDrawAndPlaceDie());
-    }
-
-    @Override
-    public void useToolCard() {
-        move(new ControllerMoveUseToolCard());
+    public void takeDie(int index) {
+        if (state.getRequest() == Request.DRAFT_DIE) answer(index);
+        else move(new ControllerMoveDrawAndPlaceDie(index));
     }
 
     @Override
@@ -295,16 +291,12 @@ public class ControllerGUI extends StateUpdater implements UIInterface, PlayerAc
     }
 
     /**
-     * While the player is choosing a tool card the server has not started any move yet.
+     * Does nothing if there is no move to stop, because the key works at any moment.
      */
     @Override
     public void cancelMove() {
-        if (state.getRequest() == Request.TOOL_CARD) {
-            state.ask(Request.MOVE);
-            refresh();
-        } else {
-            move(new ControllerUndoDiceInsert());
-        }
+        boolean covered = root.getChildren().size() > 1;
+        if (inGame && !covered && !state.getStopText().isEmpty()) move(new ControllerUndoDiceInsert());
     }
 
     @Override

@@ -35,6 +35,6 @@ class OpponentPanel extends VBox {
         if (!state.isOnline(index)) facts.getChildren().add(Texts.badge("Assente", "offline"));
         else if (state.isPlaying(index)) facts.getChildren().add(Texts.badge("Di turno", "turn"));
         for (Die die : player.hand()) facts.getChildren().add(new DieView(die, 26));
-        window.update(player.window(), cell -> false);
+        window.update(player.window(), (_, _) -> false);
     }
 }

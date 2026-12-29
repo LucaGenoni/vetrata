@@ -1,11 +1,9 @@
 package it.polimi.se2018.model.card;
 
 import it.polimi.se2018.exception.GameException;
-import it.polimi.se2018.exception.gameboard_exception.NoDiceException;
 import it.polimi.se2018.exception.gameboard_exception.player_state_exception.AlreadyDrawANewDiceException;
 import it.polimi.se2018.exception.gameboard_exception.player_state_exception.AlreadyPlaceANewDiceException;
 import it.polimi.se2018.exception.gameboard_exception.tool_exception.DiceInHandToolException;
-import it.polimi.se2018.exception.gameboard_exception.tool_exception.FlowTurnException;
 import it.polimi.se2018.model.Player;
 
 /**
@@ -40,10 +38,11 @@ record ToolRequirement(int minDiceInWindow, boolean usesRoundTrack, Turn turn, D
     }
 
     void check(int round, Player player) throws GameException {
-        if (usesRoundTrack && round == 0) throw new NoDiceException();
-        if (turn == Turn.FIRST && !player.isFirstTurn()) throw new FlowTurnException();
-        if (turn == Turn.SECOND && player.isFirstTurn()) throw new FlowTurnException();
-        if (player.getPlayerWindowPattern().getNumberOfCellWithDice() < minDiceInWindow) throw new NoDiceException();
+        if (usesRoundTrack && round == 0) throw new GameException("Il tracciato dei round è ancora vuoto");
+        if (turn == Turn.FIRST && !player.isFirstTurn()) throw new GameException("Si usa solo nel primo turno del round");
+        if (turn == Turn.SECOND && player.isFirstTurn()) throw new GameException("Si usa solo nel secondo turno del round");
+        if (player.getPlayerWindowPattern().getNumberOfCellWithDice() < minDiceInWindow)
+            throw new GameException(minDiceInWindow == 1 ? "Serve un dado nella vetrata" : "Servono due dadi nella vetrata");
         checkDraft(player);
     }
 

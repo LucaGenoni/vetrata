@@ -96,7 +96,7 @@ class TestCliController {
     @Test
     void cellIsSentFromZero() throws Exception {
         startGame();
-        view.showEventView(new SelectCellOfWindow());
+        view.showEventView(new SelectCellOfWindow(new boolean[4][5]));
         answer("Riga", "1");
         answer("Colonna", "5");
         ControllerInfoEffect packet = sent(ControllerInfoEffect.class);
@@ -128,7 +128,7 @@ class TestCliController {
         view.showEventView(new SelectValueDice());
         answer("quale valore", "0");
         sent(ControllerUndoDiceInsert.class);
-        view.showEventView(new SelectCellOfWindow());
+        view.showEventView(new SelectCellOfWindow(new boolean[4][5]));
         answer("Riga", "2");
         answer("Colonna", "0");
         sent(ControllerUndoDiceInsert.class);

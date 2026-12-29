@@ -1,5 +1,6 @@
 package it.polimi.se2018.view.gui.state;
 
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_controller.TurnOptions;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.ViewModelVisitor;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.notify_connection.UpdatePlayerConnectionDuringGame;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.notify_connection.UpdatePlayerConnectionSetUp;
@@ -10,6 +11,7 @@ import it.polimi.se2018.model.dice.DiceStack;
 import java.util.concurrent.TimeUnit;
 import java.util.*;
 import java.util.function.UnaryOperator;
+import java.util.stream.IntStream;
 
 /**
  * All that this client knows about the game, without any JavaFX: the scene is drawn from here.
@@ -41,6 +43,11 @@ public class GameState implements ViewModelVisitor {
     private boolean myTurn;
     private int currentPlayer = -1;
     private Request request = Request.NONE;
+    private boolean[][] cells = {};
+    private Set<Die> placeableDice = Set.of();
+    private List<String> cardProblems = List.of();
+    private int cardInUse = TurnOptions.NO_CARD;
+    private TurnOptions.Stop stop = TurnOptions.Stop.NONE;
     private Notice notice = Notice.NOTHING;
 
     //------------------------------------------------------------------------------------------------------------------
@@ -120,6 +127,21 @@ public class GameState implements ViewModelVisitor {
     public void ask(Request newRequest) {
         paused = false;
         request = newRequest;
+    }
+
+    /**
+     * @param selectable for each cell of the window of the player, true if it can be chosen.
+     */
+    public void askCell(boolean[][] selectable) {
+        ask(Request.CELL);
+        cells = selectable;
+    }
+
+    public void setOptions(TurnOptions options) {
+        placeableDice = Set.copyOf(Die.listOf(options.getDice()));
+        cardProblems = List.of(options.getCardProblems());
+        cardInUse = options.getCardInUse();
+        stop = options.getStop();
     }
 
     /**
@@ -304,15 +326,19 @@ public class GameState implements ViewModelVisitor {
     }
 
     private String turnPrompt() {
+        if (cardInUse != TurnOptions.NO_CARD && request.isMoveInProgress()) {
+            String step = stepPrompt();
+            return toolCards.get(cardInUse).name() + ": " + step.substring(0, 1).toLowerCase(Locale.ROOT) + step.substring(1);
+        }
+        return stepPrompt();
+    }
+
+    private String stepPrompt() {
         return switch (request) {
-            case MOVE -> me().hand().isEmpty()
-                    ? "Tocca a te: piazza un dado, usa una carta strumento o passa il turno."
-                    : "Tocca a te: hai un dado in mano da piazzare.";
+            case MOVE -> movePrompt();
             case TOOL_CARD -> "Scegli la carta strumento da usare.";
             case DRAFT_DIE -> "Scegli un dado della riserva.";
-            case CELL -> me().hand().isEmpty()
-                    ? "Scegli nella tua vetrata il dado da spostare."
-                    : "Scegli la casella in cui piazzare il dado che hai in mano.";
+            case CELL -> cellPrompt();
             case TRACK_DIE -> "Scegli un dado del tracciato dei round.";
             case VALUE -> "Scegli il valore del dado che hai in mano.";
             case STEP -> "Aumenta o diminuisci di 1 il dado che hai in mano.";
@@ -320,11 +346,76 @@ public class GameState implements ViewModelVisitor {
         };
     }
 
+    private String movePrompt() {
+        boolean cards = IntStream.range(0, toolCards.size()).anyMatch(this::canUseCard);
+        if (!placeableDice.isEmpty()) return cards ? "Tocca a te: scegli un dado o una carta strumento."
+                : "Tocca a te: scegli un dado della riserva.";
+        return cards ? "Tocca a te: puoi usare una carta strumento o passare il turno."
+                : "Tocca a te: non ci sono altre mosse, passa il turno.";
+    }
+
+    private String cellPrompt() {
+        boolean emptyHand = me().hand().isEmpty();
+        if (Arrays.stream(cells).anyMatch(row -> IntStream.range(0, row.length).anyMatch(i -> row[i])))
+            return emptyHand ? "Scegli nella tua vetrata il dado da spostare." : "Scegli la casella in cui piazzare il dado.";
+        if (emptyHand) return "Nella tua vetrata non ci sono dadi da spostare.";
+        return stop == TurnOptions.Stop.NONE
+                ? "Il dado non entra in nessuna casella. Se passi il turno torna nella riserva."
+                : "Il dado non entra in nessuna casella.";
+    }
+
+    //------------------------------------------------------------------------------------------------------------------
+    // WHAT THE PLAYER CAN CHOOSE
+    //------------------------------------------------------------------------------------------------------------------
+
+    public boolean canChooseCell(int row, int column) {
+        return request == Request.CELL && row < cells.length && column < cells[row].length && cells[row][column];
+    }
+
     /**
-     * @return true if the request of the server can be answered with this cell of the window of the player.
+     * While a die is being placed another one can be taken: the first goes back.
      */
-    public boolean isSelectable(CellState cell) {
-        return request == Request.CELL && me().hand().isEmpty() == (cell.die() != null);
+    public boolean canTakeDie(Die die) {
+        return request == Request.DRAFT_DIE || isChoosingMove() && placeableDice.contains(die);
+    }
+
+    public boolean canUseCard(int card) {
+        return (isChoosingMove() || request == Request.TOOL_CARD) && getCardProblem(card).isEmpty();
+    }
+
+    private boolean isChoosingMove() {
+        return request == Request.MOVE || request == Request.CELL && cardInUse == TurnOptions.NO_CARD;
+    }
+
+    /**
+     * @return why the card can't be used in this turn, empty if it can or if it is not the turn of the player.
+     */
+    public String getCardProblem(int card) {
+        return myTurn && card < cardProblems.size() ? cardProblems.get(card) : "";
+    }
+
+    public boolean isCardInUse(int card) {
+        return myTurn && card == cardInUse;
+    }
+
+    /**
+     * @return true if passing is the only thing left to do.
+     */
+    public boolean hasOnlyToPass() {
+        return request == Request.MOVE && placeableDice.isEmpty()
+                && IntStream.range(0, toolCards.size()).noneMatch(this::canUseCard);
+    }
+
+    /**
+     * @return what stopping the move does, empty if there is nothing to stop.
+     */
+    public String getStopText() {
+        if (!request.isMoveInProgress()) return "";
+        return switch (stop) {
+            case NONE -> "";
+            case ENOUGH -> "Basta così";
+            case UNDO -> cardInUse == TurnOptions.NO_CARD ? "Rimetti il dado nella riserva" : "Annulla la carta";
+        };
     }
 
     /**

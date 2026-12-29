@@ -50,7 +50,7 @@ the game board to the players, Factory for the dice and the clients.
 
 ## Tests
 
-`mvn test` runs 312 tests in about 40 seconds. One of them plays 300 random games, with right and wrong moves, and
+`mvn test` runs 319 tests in about 40 seconds. One of them plays 300 random games, with right and wrong moves, and
 after each move checks that no die is lost, that dice with the same color or value never touch, and that every client
 sees the same game as the server. The points are counted a second time in another way. Another test plays two games at
 the same time through RMI and sockets, and another one mixes them with two web pages. `scripts/web-test.mjs` plays

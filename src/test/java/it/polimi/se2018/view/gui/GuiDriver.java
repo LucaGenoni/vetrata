@@ -176,7 +176,6 @@ class GuiDriver {
      * Uses the card with this name, that must be on the table.
      */
     void useToolCard(String name) {
-        press("Usa una carta strumento");
         await(() -> count(".card.selectable") > 0);
         onFx(() -> {
             selected(".card.selectable").filter(card -> hasText(card, name)).findFirst().orElseThrow()

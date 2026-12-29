@@ -1,6 +1,7 @@
 package it.polimi.se2018.view.gui;
 
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.Countdown;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_controller.MessageError;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_input.SelectIncrementOrDecreaseDice;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_input.SelectValueDice;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.notify_connection.UpdatePlayerConnectionDuringGame;
@@ -167,12 +168,10 @@ class GuiGallery {
 
     private void requests() {
         GuiDriver first = players.getFirst();
-        first.press("Piazza un dado");
-        first.awaitText("Scegli un dado della riserva");
-        picture(first, "08-scelta-dado");
         first.click(".die.selectable", 0);
         first.awaitText("Scegli la casella");
-        first.click(".cell.selectable", 7);
+        picture(first, "08-scelta-casella");
+        server.deliver(0, new MessageError("Il dado deve toccare un altro dado, anche in diagonale", false));
         GuiDriver.await(() -> first.count(".notice.error") == 1);
         picture(first, "09-mossa-rifiutata");
         server.deliver(0, new SelectValueDice());
@@ -181,12 +180,11 @@ class GuiGallery {
         server.deliver(0, new SelectIncrementOrDecreaseDice());
         first.awaitText("Aumenta o diminuisci");
         picture(first, "11-aumenta-o-diminuisci");
-        first.press("Annulla");
-        first.awaitText("hai un dado in mano");
-        first.press("Usa una carta strumento");
-        first.awaitText("Scegli la carta strumento");
-        picture(first, "12-scelta-carta");
-        first.press("Annulla");
+        first.press("Rimetti il dado nella riserva");
+        first.awaitText("è tornato tutto come prima");
+        first.click(".card.selectable", 0);
+        first.awaitText("La stai usando");
+        picture(first, "12-carta-in-uso");
         server.expireTurn();
         first.awaitText("scaduto");
         server.deliver(0, new UpdatePlayerConnectionDuringGame(NAMES[2], false));

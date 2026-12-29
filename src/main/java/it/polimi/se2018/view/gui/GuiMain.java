@@ -8,6 +8,8 @@ import it.polimi.se2018.network.server.room.RoomSettings;
 import javafx.application.Application;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.stage.Stage;
 
 import java.util.Objects;
@@ -38,7 +40,11 @@ public class GuiMain extends Application {
         controllerGUI = new ControllerGUI(factory::createClient, new ServerFinder(), hosted,
                 getHostServices()::showDocument);
         stage.setTitle("Vetrata");
-        stage.setScene(createScene(controllerGUI.getRoot()));
+        Scene scene = createScene(controllerGUI.getRoot());
+        scene.addEventHandler(KeyEvent.KEY_PRESSED, event -> {
+            if (event.getCode() == KeyCode.ESCAPE) controllerGUI.cancelMove();
+        });
+        stage.setScene(scene);
         stage.setOnCloseRequest(event -> {
             event.consume();
             controllerGUI.closeWindow(stage::close);

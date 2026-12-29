@@ -5,6 +5,7 @@ import it.polimi.se2018.list_event.event_received_by_server.event_for_game.Event
 import it.polimi.se2018.list_event.event_received_by_server.event_for_game.event_controller.*;
 import it.polimi.se2018.list_event.event_received_by_view.EventClient;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_controller.MessageError;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_controller.TurnOptions;
 import it.polimi.se2018.model.GameBoard;
 import it.polimi.se2018.model.card.Deck;
 import it.polimi.se2018.model.card.ToolCard;
@@ -109,6 +110,15 @@ class Table implements GameListener {
 
     void placeDie(int player) {
         send(player, new ControllerMoveDrawAndPlaceDie());
+    }
+
+    void takeDie(int player, int index) {
+        send(player, new ControllerMoveDrawAndPlaceDie(index));
+    }
+
+    TurnOptions options(int player) {
+        return received.get(player).stream().filter(TurnOptions.class::isInstance).map(TurnOptions.class::cast)
+                .reduce((_, next) -> next).orElseThrow();
     }
 
     void useTool(int player, int index) {

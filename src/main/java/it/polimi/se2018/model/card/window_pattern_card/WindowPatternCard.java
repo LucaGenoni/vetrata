@@ -98,6 +98,38 @@ public class WindowPatternCard implements Serializable {
     }
 
     /**
+     * @return true if {@link #insertDice(int, int, Dice, boolean, boolean, boolean)} would place the die.
+     */
+    public boolean accepts(int line, int column, Dice dice, boolean adjacentRestriction, boolean colorRestriction,
+                           boolean valueRestriction) {
+        try {
+            copy().insertDice(line, column, dice, adjacentRestriction, colorRestriction, valueRestriction);
+            return true;
+        } catch (WindowRestriction _) {
+            return false;
+        }
+    }
+
+    /**
+     * A condition on the position of a cell.
+     */
+    public interface CellCondition {
+        boolean test(int line, int column);
+    }
+
+    /**
+     * @return for each cell, if it respects the condition.
+     */
+    public boolean[][] cellsWhere(CellCondition condition) {
+        boolean[][] cells = new boolean[matrix.length][];
+        for (int line = 0; line < matrix.length; line++) {
+            cells[line] = new boolean[matrix[line].length];
+            for (int column = 0; column < matrix[line].length; column++) cells[line][column] = condition.test(line, column);
+        }
+        return cells;
+    }
+
+    /**
      * Puts back a die removed from this cell, without checks on the restrictions.
      */
     public void putBackDice(int line, int column, Dice dice) throws WindowRestriction {

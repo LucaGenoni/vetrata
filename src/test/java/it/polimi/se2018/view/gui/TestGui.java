@@ -144,18 +144,20 @@ class TestGui {
     @Test
     void aToolCardCanBeUsedOrLeft() {
         GuiDriver ada = startGameWith("Pinza Sgrossatrice").getFirst();
-        ada.press("Usa una carta strumento");
-        GuiDriver.await(() -> ada.count(".card.selectable") == 3);
-        ada.press("Annulla");
-        GuiDriver.await(() -> ada.count(".card.selectable") == 0);
+        ada.useToolCard("Pinza Sgrossatrice");
+        ada.awaitText("La stai usando");
+        assertTrue(ada.shows("Costo 2"));
+        assertEquals(0, ada.count(".card.selectable"));
+        assertClean(ada);
+        ada.press("Annulla la carta");
+        ada.awaitText("è tornato tutto come prima");
+        assertFalse(ada.shows("Costo 2"));
 
         ada.useToolCard("Pinza Sgrossatrice");
         ada.click(".die.selectable", 0);
-        ada.press("Aumenta di 1");
-        GuiDriver.await(() -> ada.count(".cell.selectable") > 0 || ada.count(".notice.error") == 1);
-        if (ada.count(".cell.selectable") == 0) ada.press("Diminuisci di 1");
+        GuiDriver.await(() -> ada.hasButton("Aumenta di 1") || ada.hasButton("Diminuisci di 1"));
+        ada.press(ada.hasButton("Aumenta di 1") ? "Aumenta di 1" : "Diminuisci di 1");
         AutoPlayer.place(ada);
-        ada.awaitText("Mossa conclusa");
         assertTrue(ada.shows("Costo 2"));
         assertClean(ada);
     }
@@ -165,7 +167,8 @@ class TestGui {
         GuiDriver ada = startGameWith("Diluente per Pasta Salda").getFirst();
         ada.useToolCard("Diluente per Pasta Salda");
         ada.click(".die.selectable", 0);
-        ada.awaitText("Scegli il valore");
+        ada.awaitText("scegli il valore");
+        assertFalse(ada.hasButton("Annulla la carta"), "The new die has been seen");
         assertClean(ada);
         ada.press("6");
         AutoPlayer.place(ada);
@@ -181,9 +184,9 @@ class TestGui {
         bea.awaitText("Punti provvisori");
         bea.useToolCard("Taglierina Circolare");
         bea.click(".die.selectable", 0);
-        bea.awaitText("Scegli un dado del tracciato");
+        bea.awaitText("scegli un dado del tracciato");
         bea.click(".die.selectable", 4);
-        bea.awaitText("Scegli la casella");
+        bea.awaitText("scegli la casella");
         assertClean(bea);
     }
 
@@ -331,36 +334,38 @@ class TestGui {
         bea.awaitText("Tocca a Ada");
         assertFalse(bea.hasButton("Passa il turno"));
 
-        rejectedMove(ada);
+        changesDie(ada);
         cancel(ada);
         timeOver(ada, bea);
         playToTheEnd(ada, bea);
     }
 
-    private void rejectedMove(GuiDriver ada) {
-        ada.press("Piazza un dado");
-        ada.click(".die.selectable", 0);
-        GuiDriver.await(() -> ada.count(".cell.selectable") == 20);
-        ada.click(".cell.selectable", 7); //the first die goes on the border
-        GuiDriver.await(() -> ada.count(".notice.error") == 1 && ada.count(".cell.selectable") == 20);
+    private void changesDie(GuiDriver ada) {
+        int dice = ada.count(".die.selectable");
+        for (int i = 0; i < 2; i++) {
+            ada.click(".die.selectable", 1);
+            GuiDriver.await(() -> ada.count(".cell.selectable") > 0);
+        }
+        assertTrue(ada.count(".cell.selectable") <= 14, "The first die goes on the edge");
+        assertEquals(dice - 1, ada.count(".die.selectable"));
         assertClean(ada);
     }
 
     private void cancel(GuiDriver ada) {
-        ada.press("Annulla");
-        ada.awaitText("Mossa interrotta");
+        ada.press("Rimetti il dado nella riserva");
+        ada.awaitText("è tornato tutto come prima");
         assertEquals(0, ada.count(".cell.selectable"));
-        assertTrue(ada.hasButton("Piazza il dado in mano"));
+        assertTrue(ada.shows("Nessuno"), "No die in hand");
     }
 
     private void timeOver(GuiDriver ada, GuiDriver bea) {
-        ada.press("Piazza il dado in mano");
-        GuiDriver.await(() -> ada.count(".cell.selectable") == 20);
+        ada.click(".die.selectable", 0);
+        GuiDriver.await(() -> ada.count(".cell.selectable") > 0);
         server.expireTurn();
         ada.awaitText("Il tempo a disposizione è scaduto");
         bea.awaitText("Tocca a te");
         assertEquals(0, ada.count(".cell.selectable"));
-        assertFalse(ada.hasButton("Annulla"));
+        assertFalse(ada.hasButton("Rimetti il dado nella riserva"));
         assertFalse(ada.hasButton("Passa il turno"));
         assertClean(ada);
     }

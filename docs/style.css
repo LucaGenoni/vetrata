@@ -98,7 +98,9 @@ svg text { font-family: var(--sans); font-weight: 600; }
 /* What can be chosen has a thick frame, whatever its color. */
 .pick { cursor: pointer; }
 .cell.pick { border: 3px solid var(--ink); }
+.window:has(.pick) .cell:not(.pick, .full) { opacity: .4; }
 .die-box.pick { outline: 3px solid var(--ink); }
+.die-box.out { opacity: .35; }
 .cell.pick:hover, .die-box.pick:hover { outline: 3px solid var(--accent); outline-offset: 0; }
 .cell:focus-visible, .die-box:focus-visible { outline: 4px solid var(--accent); outline-offset: 1px; z-index: 1; }
 
@@ -133,6 +135,9 @@ button.card:hover { background: var(--accent-soft); }
 .card-name { font-weight: 600; }
 .card-badge { color: var(--muted); white-space: nowrap; }
 .card-text { grid-column: 1 / -1; font-size: .9375rem; white-space: pre-line; }
+.card.in-use { padding: .5rem; background: var(--accent-soft); border: 3px solid var(--accent); }
+.card-status { grid-column: 1 / -1; min-height: 1.35em; color: var(--muted); font-size: .875rem; }
+button.card .card-status, .in-use .card-status { color: var(--accent); font-weight: 600; }
 .secret { align-self: start; padding: 0 .375rem; color: #fff; }
 .secret.red { background: var(--red); }
 .secret.yellow { background: var(--yellow); color: var(--ink); }

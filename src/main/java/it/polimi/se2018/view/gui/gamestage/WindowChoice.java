@@ -67,7 +67,7 @@ public class WindowChoice extends VBox {
         for (int i = 0; i < choices.size(); i++) {
             int index = i;
             WindowView view = new WindowView(WindowView.MEDIUM);
-            view.update(choices.get(i), cell -> false);
+            view.update(choices.get(i), (_, _) -> false);
             view.getStyleClass().add("card");
             if (isChosen(choices.get(i), state)) view.getStyleClass().add("chosen");
             Clickable.set(view, state.getRequest() == Request.WINDOW, () -> actions.chooseWindow(index));

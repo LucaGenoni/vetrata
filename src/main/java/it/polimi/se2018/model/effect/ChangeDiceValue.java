@@ -22,4 +22,14 @@ public class ChangeDiceValue extends EffectGame {
         if (roll) gameBoard.rollDiceInHand(idPlayer);
         else gameBoard.oppositeFaceDice(idPlayer);
     }
+
+    @Override
+    public void undo(GameBoard gameBoard, int idPlayer) throws GameException {
+        gameBoard.oppositeFaceDice(idPlayer);
+    }
+
+    @Override
+    public boolean isFinal() {
+        return roll;
+    }
 }

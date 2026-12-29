@@ -3,6 +3,7 @@ package it.polimi.se2018.view.gui.gamestage;
 import it.polimi.se2018.view.gui.PlayerActions;
 import it.polimi.se2018.view.gui.state.GameState;
 import it.polimi.se2018.view.gui.state.PlayerState;
+import it.polimi.se2018.view.gui.state.Request;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
@@ -38,6 +39,6 @@ class MyPanel extends HBox {
         points.setText("Punti provvisori: " + state.getPoints().orElse(0));
         if (me.hand().isEmpty()) hand.getChildren().setAll(Texts.label("Nessuno", "muted"));
         else hand.getChildren().setAll(me.hand().stream().map(die -> new DieView(die, DieView.LARGE)).toList());
-        window.update(me.window(), state::isSelectable);
+        window.update(me.window(), state::canChooseCell, state.getRequest() == Request.CELL);
     }
 }

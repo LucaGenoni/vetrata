@@ -52,7 +52,8 @@ public final class ActionReader {
                 event.setSelectedIndex(number(action.get("index")));
                 yield event;
             }
-            case "place" -> new ControllerMoveDrawAndPlaceDie();
+            case "place" -> action.get("index") == null ? new ControllerMoveDrawAndPlaceDie()
+                    : new ControllerMoveDrawAndPlaceDie(number(action.get("index")));
             case "tool" -> new ControllerMoveUseToolCard();
             case "toolCard" -> {
                 ControllerSelectToolCard event = new ControllerSelectToolCard();

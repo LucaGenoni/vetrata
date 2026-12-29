@@ -1,5 +1,6 @@
 package it.polimi.se2018.web;
 
+import it.polimi.se2018.model.card.window_pattern_card.WindowPatternCard;
 import it.polimi.se2018.model.dice.DiceColor;
 import it.polimi.se2018.network.server.room.RoomSettings;
 import it.polimi.se2018.view.gui.state.*;
@@ -9,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 /**
  * Writes in JSON what a player sees, for the page that draws it.
@@ -33,11 +35,12 @@ public record ViewWriter(GameState state, boolean dealt, Integer secondsLeft) {
         view.put("rounds", state.getNumberOfRounds());
         view.put("turn", state.getTurn());
         view.put("turns", state.getNumberOfTurns());
-        view.put("windows", state.getWindowChoices().stream().map(window -> window(window, false)).toList());
+        view.put("windows", state.getWindowChoices().stream().map(window -> window(window, (_, _) -> false)).toList());
         view.put("toolCards", state.getToolCards().stream().map(card -> card(card, "cost")).toList());
         view.put("objectives", state.getObjectives().stream().map(ViewWriter::objective).toList());
         view.put("draftPool", dice(state.getDraftPool()));
         view.put("roundTrack", state.getRoundTrack().stream().map(ViewWriter::dice).toList());
+        view.put("choices", choices());
         view.put("points", state.getPoints().isPresent() ? state.getPoints().getAsInt() : null);
         view.put("podium", podium());
         return JsonWriter.write(view);
@@ -64,27 +67,49 @@ public record ViewWriter(GameState state, boolean dealt, Integer secondsLeft) {
             json.put("online", state.isOnline(index));
             json.put("playing", state.isPlaying(index));
             json.put("tokens", player.tokens());
-            json.put("window", player.window() == null ? null : window(player.window(), index == state.getMe()));
+            json.put("window", player.window() == null ? null : window(player.window(), index == state.getMe() ? state::canChooseCell : (_, _) -> false));
             json.put("hand", dice(player.hand()));
             players.add(json);
         }
         return players;
     }
 
-    private Map<String, Object> window(WindowState window, boolean mine) {
+    /**
+     * What this player can do now, the rest of the view is the same for all.
+     */
+    private Map<String, Object> choices() {
         Map<String, Object> json = new LinkedHashMap<>();
-        json.put("name", window.name());
-        json.put("difficulty", window.difficulty());
-        json.put("rows", window.rows().stream().map(row -> row.stream().map(cell -> cell(cell, mine)).toList()).toList());
+        json.put("dice", state.getDraftPool().stream().map(state::canTakeDie).toList());
+        List<Map<String, Object>> cards = new ArrayList<>();
+        for (int i = 0; i < state.getToolCards().size(); i++) {
+            cards.add(Map.of("usable", state.canUseCard(i), "inUse", state.isCardInUse(i), "problem", state.getCardProblem(i)));
+        }
+        json.put("cards", cards);
+        json.put("stop", state.getStopText());
+        json.put("onlyPass", state.hasOnlyToPass());
         return json;
     }
 
-    private Map<String, Object> cell(CellState cell, boolean mine) {
+    private Map<String, Object> window(WindowState window, WindowPatternCard.CellCondition selectable) {
+        Map<String, Object> json = new LinkedHashMap<>();
+        json.put("name", window.name());
+        json.put("difficulty", window.difficulty());
+        List<List<Map<String, Object>>> rows = new ArrayList<>();
+        for (List<CellState> cells : window.rows()) {
+            int row = rows.size();
+            rows.add(IntStream.range(0, cells.size())
+                    .mapToObj(column -> cell(cells.get(column), selectable.test(row, column))).toList());
+        }
+        json.put("rows", rows);
+        return json;
+    }
+
+    private static Map<String, Object> cell(CellState cell, boolean selectable) {
         Map<String, Object> json = new LinkedHashMap<>();
         json.put("die", cell.die() == null ? null : die(cell.die()));
         json.put("value", cell.value());
         json.put("color", name(cell.color()));
-        json.put("selectable", mine && state.isSelectable(cell));
+        json.put("selectable", selectable);
         return json;
     }
 

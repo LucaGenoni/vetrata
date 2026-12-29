@@ -7,6 +7,7 @@ import it.polimi.se2018.exception.gameboard_exception.WindowPatternAlreadyTakenE
 import it.polimi.se2018.exception.gameboard_exception.player_state_exception.AlreadyDrawANewDiceException;
 import it.polimi.se2018.exception.gameboard_exception.player_state_exception.AlreadyUseToolCardException;
 import it.polimi.se2018.exception.gameboard_exception.tool_exception.ColorNotRightException;
+import it.polimi.se2018.exception.gameboard_exception.tool_exception.NoEnoughTokenException;
 import it.polimi.se2018.exception.gameboard_exception.tool_exception.RoundTrackIndexException;
 import it.polimi.se2018.model.card.Deck;
 import it.polimi.se2018.model.card.ToolCard;
@@ -263,22 +264,58 @@ public class GameBoard {
     }
 
     /**
-     * Pays the tool card, its effects are up to the caller.
-     *
-     * @return the card.
+     * Puts the die just drafted back in its place.
      */
-    public ToolCard useToolCard(int indexPlayer, int indexOfToolInGame) throws GameException {
-        Player current = checkState(indexPlayer);
+    public void putBackDraftedDice(int indexPlayer, int indexDicePool) throws GameException {
+        dicePool.add(indexDicePool, checkState(indexPlayer).undoDraw());
+        updaterView.updatePlayerHand(indexPlayer);
+        updaterView.updateDicePool();
+    }
+
+    public ToolCard getToolCard(int indexOfToolInGame) throws GameException {
         if (indexOfToolInGame < 0 || indexOfToolInGame >= toolCard.length)
             throw new GameException("Questa carta strumento non esiste");
+        return toolCard[indexOfToolInGame];
+    }
+
+    /**
+     * @throws GameException if the player can't use the card now, with the reason.
+     */
+    public void checkToolCard(int indexPlayer, int indexOfToolInGame) throws GameException {
+        Player current = checkState(indexPlayer);
+        ToolCard card = getToolCard(indexOfToolInGame);
         if (current.isHasUsedToolCard()) throw new AlreadyUseToolCardException();
-        ToolCard card = toolCard[indexOfToolInGame];
         card.checkUsabilityToolCard(currentRound, current);
-        current.useToolCard(card.getFavorToken());
+        if (card.getFavorToken() > current.getFavorToken()) throw new NoEnoughTokenException();
+    }
+
+    /**
+     * Pays the tool card, its effects are up to the caller.
+     *
+     * @return the tokens paid.
+     */
+    public int useToolCard(int indexPlayer, int indexOfToolInGame) throws GameException {
+        checkToolCard(indexPlayer, indexOfToolInGame);
+        ToolCard card = getToolCard(indexOfToolInGame);
+        int cost = card.getFavorToken();
+        player[indexPlayer].useToolCard(cost);
         card.incrementUsage();
+        updateTokens(indexPlayer, indexOfToolInGame);
+        return cost;
+    }
+
+    /**
+     * The card has not been used after all: the player has the tokens again and it costs as before.
+     */
+    public void giveBackToolCard(int indexPlayer, int indexOfToolInGame, int cost) throws GameException {
+        checkState(indexPlayer).giveBackToolCard(cost);
+        getToolCard(indexOfToolInGame).setFavorToken(cost);
+        updateTokens(indexPlayer, indexOfToolInGame);
+    }
+
+    private void updateTokens(int indexPlayer, int indexOfToolInGame) {
         updaterView.updatePlayerToken(indexPlayer);
         updaterView.updateToolCardCost(indexOfToolInGame);
-        return card;
     }
 
     /**
@@ -362,5 +399,9 @@ public class GameBoard {
 
     public void drawAgainAndSkipSecondTurn(int indexPlayer) throws GameException {
         checkState(indexPlayer).drawAgainAndSkipSecondTurn();
+    }
+
+    public void undoDrawAgain(int indexPlayer) throws GameException {
+        checkState(indexPlayer).undoDrawAgain();
     }
 }

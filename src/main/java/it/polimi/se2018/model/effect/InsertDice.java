@@ -4,6 +4,11 @@ import it.polimi.se2018.exception.GameException;
 import it.polimi.se2018.list_event.event_received_by_view.EventClient;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_input.SelectCellOfWindow;
 import it.polimi.se2018.model.GameBoard;
+import it.polimi.se2018.model.Player;
+import it.polimi.se2018.model.dice.Dice;
+
+import java.util.Arrays;
+import java.util.stream.IntStream;
 
 /**
  * Places the die in hand in the window. The die is either the one drafted in this turn or one moved from another cell.
@@ -59,7 +64,22 @@ public class InsertDice extends EffectGame {
     }
 
     @Override
-    public EventClient eventViewToAsk() {
-        return new SelectCellOfWindow();
+    public EventClient eventViewToAsk(GameBoard gameBoard, int idPlayer) {
+        Player player = gameBoard.getPlayer(idPlayer);
+        return new SelectCellOfWindow(player.getPlayerWindowPattern().cellsWhere(
+                (row, col) -> allows(player, player.getHandDice().getFirst(), row, col)));
+    }
+
+    /**
+     * @return true if there is a cell for the die.
+     */
+    public boolean fits(Player player, Dice dice) {
+        return Arrays.stream(player.getPlayerWindowPattern().cellsWhere((row, col) -> allows(player, dice, row, col)))
+                .anyMatch(cells -> IntStream.range(0, cells.length).anyMatch(i -> cells[i]));
+    }
+
+    private boolean allows(Player player, Dice dice, int row, int col) {
+        return (removal == null || !removal.isAt(row, col)) && player.getPlayerWindowPattern()
+                .accepts(row, col, dice, adjacentRestriction, colorRestriction, valueRestriction);
     }
 }

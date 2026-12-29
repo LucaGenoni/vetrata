@@ -37,8 +37,8 @@ export function dieFace(die, small = false) {
 }
 
 /** A die that is only shown. */
-export function dieView(die, small = false) {
-  return el("span", { class: "die-box", role: "img", "aria-label": dieLabel(die) }, dieFace(die, small));
+export function dieView(die, small = false, out = false) {
+  return el("span", { class: `die-box${out ? " out" : ""}`, role: "img", "aria-label": dieLabel(die) }, dieFace(die, small));
 }
 
 function restriction(cell, small) {

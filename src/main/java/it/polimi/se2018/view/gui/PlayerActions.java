@@ -43,9 +43,10 @@ public interface PlayerActions {
 
     void chooseWindow(int index);
 
-    void placeDie();
-
-    void useToolCard();
+    /**
+     * Chooses a die of the draft pool, for a new move or for the card in use.
+     */
+    void takeDie(int index);
 
     void selectToolCard(int index);
 

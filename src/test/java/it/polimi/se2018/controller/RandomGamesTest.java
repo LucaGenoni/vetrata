@@ -2,7 +2,7 @@ package it.polimi.se2018.controller;
 
 import it.polimi.se2018.list_event.event_received_by_server.event_for_game.event_controller.ControllerMoveUseToolCard;
 import it.polimi.se2018.list_event.event_received_by_view.EventClient;
-import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_controller.EndGame;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_controller.*;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_input.*;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.setup.*;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.update_game.*;
@@ -49,6 +49,7 @@ class RandomGamesTest {
         private final Mirror[] mirrors;
         private final boolean[] online;
         private final int[] read;
+        private String beforeTheMove;
 
         Game(long seed) {
             random = new Random(seed);
@@ -100,18 +101,46 @@ class RandomGamesTest {
         private void move(int player) {
             if (!online[player]) return;
             EventClient request = table.last(player);
+            if (player == table.current() && !board.isStopGame() && goesBack(player, request)) return;
             int choice = random.nextInt(100);
             if (choice < 4) table.endTurn(player);
             else if (choice < 7) table.interrupt(player);
-            else if (request instanceof SelectCellOfWindow) table.answer(player, random.nextInt(-1, 5), random.nextInt(-1, 6));
+            else if (request instanceof SelectCellOfWindow cells) chooseCell(player, cells.getCells());
             else if (request instanceof SelectDiceFromDraftPool) table.answer(player, random.nextInt(-1, 10));
             else if (request instanceof SelectDiceFromRoundTrack) table.answer(player, random.nextInt(-1, 10), random.nextInt(-1, 5));
             else if (request instanceof SelectIncrementOrDecreaseDice) table.answer(player, random.nextInt(-2, 3));
             else if (request instanceof SelectValueDice) table.answer(player, random.nextInt(0, 8));
             else if (request instanceof SelectToolCard) table.useTool(player, random.nextInt(-1, 4));
-            else if (choice < 50) table.placeDie(player);
+            else if (choice < 20) table.placeDie(player);
+            else if (choice < 50) table.takeDie(player, random.nextInt(-1, 10));
             else if (choice < 85) table.send(player, new ControllerMoveUseToolCard());
             else table.endTurn(player);
+        }
+
+        /**
+         * The cells shown as free are exactly the ones that the game accepts.
+         */
+        private void chooseCell(int player, boolean[][] cells) {
+            int row = random.nextInt(-1, 5);
+            int column = random.nextInt(-1, 6);
+            boolean allowed = row >= 0 && row < 4 && column >= 0 && column < 5 && cells[row][column];
+            long errors = table.count(player, MessageError.class);
+            table.answer(player, row, column);
+            assertEquals(allowed ? errors : errors + 1, table.count(player, MessageError.class));
+        }
+
+        /**
+         * A move that says it can go back leaves everything as it was before.
+         */
+        private boolean goesBack(int player, EventClient request) {
+            TurnOptions options = table.options(player);
+            boolean menu = request instanceof StartPlayerTurn || request instanceof MessageOk
+                    || request instanceof MessageError error && error.isShowMenuTurn();
+            if (menu) beforeTheMove = stateOf(board);
+            if (menu || options.getStop() != TurnOptions.Stop.UNDO || random.nextInt(20) != 0) return false;
+            table.interrupt(player);
+            assertEquals(beforeTheMove, stateOf(board));
+            return true;
         }
 
         private void check() throws ReflectiveOperationException {

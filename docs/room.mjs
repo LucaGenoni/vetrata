@@ -27,6 +27,8 @@ function knownFields(action) {
       return Array.isArray(action.info) && action.info.length > 0 && action.info.length <= 2 && action.info.every(isIndex)
         ? { type: "answer", info: [...action.info] } : null;
     case "place":
+      return action.index === undefined ? { type: "place" }
+        : isIndex(action.index) && action.index >= 0 ? { type: "place", index: action.index } : null;
     case "tool":
     case "cancel":
     case "endTurn":

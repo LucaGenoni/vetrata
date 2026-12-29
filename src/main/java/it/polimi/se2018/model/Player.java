@@ -134,12 +134,34 @@ public class Player {
         hasPlaceANewDice = false;
     }
 
+    /**
+     * The turn is again as after placing the first die.
+     */
+    void undoDrawAgain() {
+        skipSecondTurn = false;
+        hasDrawNewDice = true;
+        hasPlaceANewDice = true;
+    }
+
+    void giveBackToolCard(int cost) {
+        hasUsedToolCard = false;
+        favorToken += cost;
+    }
+
     // ---- dice in hand
 
     void drawDice(Dice dice) throws AlreadyDrawANewDiceException {
         if (hasDrawNewDice) throw new AlreadyDrawANewDiceException();
         handDice.addFirst(dice);
         hasDrawNewDice = true;
+    }
+
+    /**
+     * The player hasn't drafted yet.
+     */
+    Dice undoDraw() throws NoDiceInHandException {
+        hasDrawNewDice = false;
+        return removeDiceFromHand();
     }
 
     void addDiceToHand(Dice dice) {

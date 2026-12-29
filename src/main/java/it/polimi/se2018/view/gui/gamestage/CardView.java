@@ -13,6 +13,10 @@ import java.util.Locale;
  */
 final class CardView extends VBox {
 
+    private static final String IN_USE = "in-use";
+
+    private final Label status = Texts.label("", "card-status");
+
     private CardView(CardState card, Label badge) {
         super(2);
         getStyleClass().add("card");
@@ -24,7 +28,19 @@ final class CardView extends VBox {
     }
 
     static CardView toolCard(CardState card) {
-        return new CardView(card, Texts.badge("Costo " + card.amount(), "cost"));
+        CardView view = new CardView(card, Texts.badge("Costo " + card.amount(), "cost"));
+        view.getChildren().add(view.status);
+        return view;
+    }
+
+    /**
+     * Says if the card can be used. The line is always there, so the cards don't move when it changes.
+     */
+    void setStatus(String text, String style) {
+        status.setText(text);
+        status.getStyleClass().setAll("label", "card-status", style);
+        getStyleClass().remove(IN_USE);
+        if (style.equals(IN_USE)) getStyleClass().add(IN_USE);
     }
 
     /**

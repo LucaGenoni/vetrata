@@ -103,6 +103,11 @@ public class StateUpdater implements ViewVisitor, ViewControllerVisitor {
     }
 
     @Override
+    public void visit(TurnOptions event) {
+        state.setOptions(event);
+    }
+
+    @Override
     public void visit(WaitYourTurn event) {
         joinGame(event);
         state.waitFor(event.getIndexCurrentPlayer());
@@ -120,7 +125,7 @@ public class StateUpdater implements ViewVisitor, ViewControllerVisitor {
 
     @Override
     public void visit(SelectCellOfWindow event) {
-        state.ask(Request.CELL);
+        state.askCell(event.getCells());
     }
 
     @Override

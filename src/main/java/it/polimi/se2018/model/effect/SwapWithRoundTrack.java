@@ -9,6 +9,8 @@ import it.polimi.se2018.model.GameBoard;
  * Swaps the die in hand with one of the round track.
  */
 public class SwapWithRoundTrack extends EffectGame {
+    private int round;
+    private int index;
 
     public SwapWithRoundTrack() {
         super(2);
@@ -16,11 +18,18 @@ public class SwapWithRoundTrack extends EffectGame {
 
     @Override
     void apply(GameBoard gameBoard, int idPlayer, int[] infoMove) throws GameException {
-        gameBoard.changeDiceBetweenHandAndRoundTrack(idPlayer, infoMove[0], infoMove[1]);
+        round = infoMove[0];
+        index = infoMove[1];
+        gameBoard.changeDiceBetweenHandAndRoundTrack(idPlayer, round, index);
     }
 
     @Override
-    public EventClient eventViewToAsk() {
+    public void undo(GameBoard gameBoard, int idPlayer) throws GameException {
+        gameBoard.changeDiceBetweenHandAndRoundTrack(idPlayer, round, index);
+    }
+
+    @Override
+    public EventClient eventViewToAsk(GameBoard gameBoard, int idPlayer) {
         return new SelectDiceFromRoundTrack();
     }
 }

@@ -3,7 +3,6 @@ package it.polimi.se2018.view.gui.gamestage;
 import it.polimi.se2018.view.gui.PlayerActions;
 import it.polimi.se2018.view.gui.state.CardState;
 import it.polimi.se2018.view.gui.state.GameState;
-import it.polimi.se2018.view.gui.state.Request;
 import javafx.scene.layout.VBox;
 
 import java.util.List;
@@ -40,10 +39,13 @@ class CardColumn extends VBox {
             shownTools = state.getToolCards();
             tools.getChildren().setAll(shownTools.stream().map(CardView::toolCard).toList());
         }
-        boolean selectable = state.getRequest() == Request.TOOL_CARD;
         for (int i = 0; i < tools.getChildren().size(); i++) {
             int index = i;
-            Clickable.set(tools.getChildren().get(i), selectable, () -> actions.selectToolCard(index));
+            CardView view = (CardView) tools.getChildren().get(i);
+            Clickable.set(view, state.canUseCard(i), () -> actions.selectToolCard(index));
+            if (state.isCardInUse(i)) view.setStatus("La stai usando", "in-use");
+            else if (state.canUseCard(i)) view.setStatus("Puoi usarla", "usable");
+            else view.setStatus(state.getCardProblem(i), "unusable");
         }
     }
 

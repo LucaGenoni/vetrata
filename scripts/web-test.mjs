@@ -170,14 +170,19 @@ class Game {
     const seat = this.pick(asked);
     this.count.moves++;
     this.count.requests.add(this.views[seat].request);
-    const action = this.random() < 0.1 ? this.anyAction() : this.goodAction(this.views[seat]);
+    const good = this.random() >= 0.1;
+    const { request } = this.views[seat];
+    const action = good ? this.goodAction(this.views[seat]) : this.anyAction();
     this.change(() => this.host.action(seat, action));
+    // what is shown as possible is never refused
+    if (good && ["MOVE", "CELL"].includes(request)) assert.notEqual(this.views[seat].notice.kind, "error", JSON.stringify(action));
   }
 
   anyAction() {
     const number = () => this.below(8) - 1;
     return this.pick([
-      { type: "window", index: number() }, { type: "place" }, { type: "tool" }, { type: "toolCard", index: number() },
+      { type: "window", index: number() }, { type: "place" }, { type: "place", index: number() },
+      { type: "tool" }, { type: "toolCard", index: number() },
       { type: "answer", info: [] }, { type: "answer", info: [number()] }, { type: "answer", info: [number(), number()] },
       { type: "cancel" }, { type: "endTurn" },
     ]);
@@ -188,7 +193,11 @@ class Game {
     const index = (list) => this.below(list.length);
     if (view.request === "WINDOW") return { type: "window", index: index(view.windows) };
     if (view.request === "MOVE") {
-      return this.pick([{ type: "place" }, { type: "place" }, { type: "tool" }, { type: "tool" }, { type: "endTurn" }]);
+      const { dice, cards, onlyPass } = view.choices;
+      const actions = [...dice.flatMap((free, index) => (free ? [{ type: "place", index }] : [])),
+        ...cards.flatMap((card, index) => (card.usable ? [{ type: "toolCard", index }] : []))];
+      assert.equal(onlyPass, actions.length === 0);
+      return actions.length && this.random() < 0.8 ? this.pick(actions) : { type: "endTurn" };
     }
     if (this.random() < 0.1) return { type: "cancel" };
     if (view.request === "TOOL_CARD") return { type: "toolCard", index: index(view.toolCards) };

@@ -16,4 +16,9 @@ public class FactoryEffect extends EffectGame {
     void apply(GameBoard gameBoard, int idPlayer, int[] infoMove) throws GameException {
         gameBoard.changeDiceBetweenHandAndFactory(idPlayer);
     }
+
+    @Override
+    public boolean isFinal() {
+        return true;
+    }
 }

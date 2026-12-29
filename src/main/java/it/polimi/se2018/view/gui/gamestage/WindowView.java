@@ -1,5 +1,6 @@
 package it.polimi.se2018.view.gui.gamestage;
 
+import it.polimi.se2018.model.card.window_pattern_card.WindowPatternCard;
 import it.polimi.se2018.view.gui.state.CellState;
 import it.polimi.se2018.view.gui.state.WindowState;
 import javafx.scene.control.Label;
@@ -9,7 +10,6 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
 import java.util.List;
-import java.util.function.Predicate;
 
 /**
  * A window: its name, its difficulty and its cells.
@@ -64,7 +64,14 @@ class WindowView extends VBox {
         return this;
     }
 
-    void update(WindowState window, Predicate<CellState> selectable) {
+    void update(WindowState window, WindowPatternCard.CellCondition selectable) {
+        update(window, selectable, false);
+    }
+
+    /**
+     * @param choosing true to fade the empty cells that can't be chosen.
+     */
+    void update(WindowState window, WindowPatternCard.CellCondition selectable, boolean choosing) {
         if (window == null) return;
         if (grid.getChildren().isEmpty()) build(window);
         name.setText(window.name());
@@ -73,6 +80,8 @@ class WindowView extends VBox {
             List<CellState> cells = window.rows().get(row);
             for (int column = 0; column < cells.size(); column++) {
                 updateCell(cells.size() * row + column, cells.get(column), selectable, row, column);
+                boolean out = choosing && cells.get(column).die() == null && !selectable.test(row, column);
+                Clickable.fade(grid.getChildren().get(cells.size() * row + column), out);
             }
         }
     }
@@ -86,11 +95,11 @@ class WindowView extends VBox {
         grid.getChildren().get(index).getStyleClass().add("marked");
     }
 
-    private void updateCell(int index, CellState cell, Predicate<CellState> selectable, int row, int column) {
+    private void updateCell(int index, CellState cell, WindowPatternCard.CellCondition selectable, int row, int column) {
         CellView view = (CellView) grid.getChildren().get(index);
         view.update(cell);
         view.setAccessibleText("Riga " + (row + 1) + ", colonna " + (column + 1));
-        Clickable.set(view, selectable.test(cell), () -> action.choose(row, column));
+        Clickable.set(view, selectable.test(row, column), () -> action.choose(row, column));
     }
 
     private void build(WindowState window) {

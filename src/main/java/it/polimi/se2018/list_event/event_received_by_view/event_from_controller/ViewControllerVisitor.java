@@ -37,6 +37,8 @@ public interface ViewControllerVisitor {
     //for the turn
     void visit(StartPlayerTurn event);
 
+    void visit(TurnOptions event);
+
     void visit(SelectCellOfWindow event);
 
     void visit(SelectDiceFromDraftPool event);
