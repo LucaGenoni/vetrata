@@ -2,6 +2,9 @@ package it.polimi.se2018.view.gui;
 
 import it.polimi.se2018.exception.network_exception.server.ServerStartException;
 import it.polimi.se2018.network.server.LocalServer;
+import it.polimi.se2018.view.gui.stage.InviteState;
+
+import java.util.function.Consumer;
 
 /**
  * The server inside this program: it starts when the player hosts a game and it is on until the window is closed.
@@ -19,11 +22,13 @@ class HostedServer {
     }
 
     private final Starter starter;
+    private final RemoteInvite remote;
     private volatile LocalServer server;
     private boolean closed;
 
-    HostedServer(Starter starter) {
+    HostedServer(Starter starter, RemoteInvite remote) {
         this.starter = starter;
+        this.remote = remote;
     }
 
     /**
@@ -52,6 +57,13 @@ class HostedServer {
                 && port == (protocol == SOCKET ? current.getSocketPort() : current.getRmiPort());
     }
 
+    /**
+     * @param listener see {@link RemoteInvite#open}.
+     */
+    void inviteFromAnotherNetwork(Consumer<InviteState> listener) {
+        remote.open(server, listener);
+    }
+
     boolean hasPlayers() {
         LocalServer current = server;
         return current != null && current.hasPlayers();
@@ -59,6 +71,7 @@ class HostedServer {
 
     synchronized void close() {
         closed = true;
+        remote.close();
         if (server != null) server.close();
         server = null;
     }

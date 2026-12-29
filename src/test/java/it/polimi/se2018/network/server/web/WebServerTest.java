@@ -14,6 +14,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -80,6 +82,21 @@ class WebServerTest {
             "/it/polimi/se2018/VetrataLauncher.class", "/probe/a.mjs/../../../gui/style.css"})
     void nothingElseIsServed(String path) throws IOException {
         assertTrue(get(path).startsWith("HTTP/1.1 404 "), path);
+    }
+
+    @Test
+    void onlyTheAwaitedPageGivesTheInvite() throws IOException {
+        List<String> links = new ArrayList<>();
+        String link = "https%3A%2F%2Fsite.example%2Fvetrata%2F%23s%3Dabc-_1";
+        assertTrue(get("/invite/token/" + link).startsWith("HTTP/1.1 403 "));
+        web.awaitInvite("token", links::add);
+        assertTrue(get("/invite/other/" + link).startsWith("HTTP/1.1 403 "));
+        assertTrue(get("/invite/token/javascript%3Aalert(1)").startsWith("HTTP/1.1 400 "));
+        assertTrue(get("/invite/token/%zz").startsWith("HTTP/1.1 400 "));
+        assertEquals(List.of(), links);
+        assertTrue(get("/invite/token/" + link).startsWith("HTTP/1.1 200 "));
+        assertTrue(get("/invite/token/" + link).startsWith("HTTP/1.1 403 "), "Only once");
+        assertEquals(List.of("https://site.example/vetrata/#s=abc-_1"), links);
     }
 
     @Test

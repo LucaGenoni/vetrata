@@ -1,6 +1,5 @@
 package it.polimi.se2018.view.gui.stage;
 
-import it.polimi.se2018.utils.QrCode;
 import it.polimi.se2018.view.gui.gamestage.Texts;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -10,14 +9,12 @@ import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.scene.shape.SVGPath;
 
 /**
- * How the others can enter with a phone, laid over the waiting room.
+ * How to open the invitation for the other networks by hand, laid over the waiting room.
  */
 public final class Invite extends StackPane {
     private static final double WIDTH = 400;
-    private static final int SQUARE = 7;
 
     private final Pane root;
 
@@ -36,20 +33,6 @@ public final class Invite extends StackPane {
         box.getStyleClass().add("form");
         box.setMaxSize(WIDTH, Region.USE_PREF_SIZE);
         getChildren().add(box);
-    }
-
-    /**
-     * @param url page for the phones of the same network, null if there is none.
-     */
-    public static void withPhone(Pane root, String url) {
-        if (url == null) {
-            open(new Invite(root, "Invita con il telefono", Texts.label(
-                    "Il telefono non può raggiungere questo computer. Collega il computer alla Wi-Fi e riapri il gioco.")));
-            return;
-        }
-        open(new Invite(root, "Invita con il telefono",
-                Texts.label("Collega il telefono alla stessa Wi-Fi e inquadra il codice."),
-                new HBox(picture(new QrCode(url))), Texts.label(url, "strong")));
     }
 
     /**
@@ -76,23 +59,5 @@ public final class Invite extends StackPane {
 
     private void close() {
         root.getChildren().remove(this);
-    }
-
-    private static Node picture(QrCode code) {
-        StringBuilder squares = new StringBuilder();
-        for (int y = 0; y < code.getSize(); y++)
-            for (int x = 0; x < code.getSize(); x++)
-                if (code.isDark(x, y))
-                    squares.append("M%d %dh%dv%dh-%dz".formatted(x * SQUARE, y * SQUARE, SQUARE, SQUARE, SQUARE));
-        SVGPath path = new SVGPath();
-        path.setContent(squares.toString());
-        path.setSmooth(false);
-        StackPane picture = new StackPane(path);
-        picture.getStyleClass().add("qr");
-        double side = (code.getSize() + 2.0 * QrCode.MARGIN) * SQUARE;
-        picture.setMinSize(side, side);
-        picture.setMaxSize(side, side);
-        picture.setAccessibleText("Codice QR dell'indirizzo");
-        return picture;
     }
 }

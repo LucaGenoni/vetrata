@@ -54,7 +54,7 @@ class GuiDriver {
     GuiDriver(ServerConnection.ClientMaker clientMaker, ServerSearch search) {
         this(clientMaker, search, new HostedServer(() -> {
             throw new ServerStartException(null);
-        }), _ -> {
+        }, noInvite()), _ -> {
         });
     }
 
@@ -107,9 +107,19 @@ class GuiDriver {
     }
 
     static HostedServer newHostedServer(Duration toStart) {
+        return newHostedServer(toStart, noInvite());
+    }
+
+    private static RemoteInvite noInvite() {
+        return new RemoteInvite(_ -> {
+            throw new IOException("No browser in the tests");
+        }, _ -> false);
+    }
+
+    static HostedServer newHostedServer(Duration toStart, RemoteInvite remote) {
         ConnectionSettings anyPort = new ConnectionSettings("localhost", 0, 0, 0, 0);
         RoomSettings rooms = new RoomSettings(4, toStart, new GameTimes(Duration.ofHours(1), Duration.ofHours(1)));
-        return new HostedServer(() -> LocalServer.start(anyPort, rooms));
+        return new HostedServer(() -> LocalServer.start(anyPort, rooms), remote);
     }
 
     void stop() {
@@ -220,6 +230,14 @@ class GuiDriver {
 
     private boolean isOutside(Node node) {
         return !scene.getRoot().localToScene(scene.getRoot().getLayoutBounds()).contains(node.localToScene(node.getLayoutBounds()));
+    }
+
+    /**
+     * @return where the nodes are and how large, to see if something moves.
+     */
+    List<String> places(String selector) {
+        return onFx(() -> selected(selector).map(node -> node.localToScene(node.getLayoutBounds()))
+                .map(box -> "%.1f %.1f %.1f %.1f".formatted(box.getMinX(), box.getMinY(), box.getWidth(), box.getHeight())).toList());
     }
 
     /**

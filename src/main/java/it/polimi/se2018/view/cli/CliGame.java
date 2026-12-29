@@ -33,6 +33,8 @@ class CliGame {
     final Map<Integer, WindowPatternCard> windows = new HashMap<>();
     final Map<Integer, DiceStack> hands = new HashMap<>();
     final Map<Integer, Integer> tokens = new HashMap<>();
+    /** Points of each player without the private objective. */
+    final Map<Integer, Integer> publicPoints = new HashMap<>();
 
     String name(int player) {
         return player >= 0 && player < names.length ? names[player] : "Giocatore " + (player + 1);

@@ -128,7 +128,8 @@ class CliMessage {
     static String opponents(CliGame game) {
         return IntStream.range(0, game.names.length)
                 .filter(i -> i != game.myIndex)
-                .mapToObj(i -> window(game.name(i) + " (segnalini: " + game.tokens.getOrDefault(i, 0) + ")\n",
+                .mapToObj(i -> window(game.name(i) + " (segnalini: " + game.tokens.getOrDefault(i, 0)
+                                + ", punti senza l'obiettivo segreto: " + game.publicPoints.getOrDefault(i, 0) + ")\n",
                         game.windows.get(i)))
                 .collect(Collectors.joining("\n\n"));
     }

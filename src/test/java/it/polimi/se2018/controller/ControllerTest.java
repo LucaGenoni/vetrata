@@ -4,6 +4,7 @@ import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_controller.*;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_input.*;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.update_game.UpdateCurrentPoint;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_model.update_game.UpdatePublicPoint;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.update_game.UpdateStatPodium;
 import it.polimi.se2018.list_event.event_received_by_server.event_for_game.event_controller.ControllerEndTurn;
 import it.polimi.se2018.model.dice.Dice;
@@ -293,6 +294,19 @@ class ControllerTest {
         assertEquals(before, points(table));
         assertEquals(0, table.received.get(1).stream().filter(UpdateCurrentPoint.class::isInstance)
                 .filter(event -> ((UpdateCurrentPoint) event).getInfo(0) != 1).count(), "The points are secret");
+    }
+
+    @Test
+    void theOthersSeeThePointsWithoutThePrivateObjective() {
+        Table table = Table.playing(2, HAMMER);
+        table.takeDie(0, 0);
+        table.answer(0, 0, 0);
+        int[] own = table.received.getFirst().stream().filter(UpdateCurrentPoint.class::isInstance)
+                .map(UpdateCurrentPoint.class::cast).reduce((_, next) -> next).orElseThrow().getInfo();
+        UpdatePublicPoint seen = table.received.get(1).stream().filter(UpdatePublicPoint.class::isInstance)
+                .map(UpdatePublicPoint.class::cast).reduce((_, next) -> next).orElseThrow();
+        assertEquals(0, seen.getIndexPlayer());
+        assertEquals(own[own.length - 1] - own[1], seen.getPoints());
     }
 
     private static int points(Table table) {

@@ -10,6 +10,7 @@ import it.polimi.se2018.network.server.socket.SocketServer;
 import it.polimi.se2018.network.server.web.WebServer;
 
 import java.io.IOException;
+import java.util.function.Consumer;
 import java.util.function.IntFunction;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -139,6 +140,14 @@ public class LocalServer implements AutoCloseable {
      */
     public String getPhoneUrl() {
         return web == null || address.startsWith("127.") ? null : web.getUrl();
+    }
+
+    /**
+     * @param token    secret of the page that prepares the invitation.
+     * @param listener receives its link, or an empty text if it is not possible.
+     */
+    public void awaitInvite(String token, Consumer<String> listener) {
+        web.awaitInvite(token, listener);
     }
 
     /**

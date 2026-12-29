@@ -10,6 +10,7 @@ const PANELS = { opponents: "Avversari", tools: "Carte strumento", objectives: "
 /** The panel that holds what has to be chosen. */
 const PANEL_OF = { TRACK_DIE: "track" };
 
+const number = (value) => signed(value).replace("+", "");
 const heading = (text) => el("h2", { class: "heading" }, text);
 const isWide = () => matchMedia("(min-width: 880px) and (min-height: 620px)").matches;
 
@@ -31,6 +32,7 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
   let lookingAtTable = false;
   let drawn = new Map();
   let chosen = null;       // the card whose text is shown, with the dice that give the points if it is an objective: { kind, index }
+  let scheme = false;      // the window is shown without its dice
   let pointed = null;      // the cell under the mouse or the finger, [row, column]
 
   const status = el("section", { class: "status", "aria-label": "Turno" });
@@ -103,6 +105,7 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
     if (before?.turnId !== view.turnId || before?.request !== view.request) {
       helper?.close();
       chosen = null;
+      scheme = false;
     }
     const hadFocus = root.contains(document.activeElement);
     render();
@@ -177,17 +180,19 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
     const { request } = view;
     renderStatus();
     const { score } = view;
-    draw(parts.me, [me.tokens, score, me.hand], () => [
-      score && el("p", { class: "score" }, el("strong", {}, signed(score.total).replace("+", "")), " punti adesso"),
+    draw(parts.me, [me.tokens, score, me.hand, scheme], () => [
+      score && el("p", { class: "score" }, el("strong", {}, number(score.total)), " punti", el("span", { class: "long" }, " adesso")),
+      me.window && button(scheme ? "Vedi i dadi" : "Vedi lo schema", showScheme, { class: "scheme quiet", "data-key": "scheme" }),
       score && el("p", { class: "score-parts" }, `Obiettivi ${signed(score.objectives.reduce((sum, points) => sum + points, 0))}, `
         + `segnalini ${signed(score.tokens)}, vuote ${signed(-score.emptyCells)}`),
       me.hand.length > 0 && el("p", { class: "hand" }, "In mano", me.hand.map((die) => dieView(die))),
     ]);
     const sources = chosen?.kind === "goal" ? score?.sources[chosen.index] : null;
-    draw(parts.mine, [me.window, request, view.choices.gains, sources], () => me.window && windowGrid(me.window, {
+    draw(parts.mine, [me.window, request, view.choices.gains, sources, scheme], () => me.window && windowGrid(me.window, {
       label: `La tua vetrata, ${me.window.name}`,
       gains: view.choices.gains,
       sources,
+      scheme,
       onPick: request === "CELL" ? (row, column) => act({ type: "answer", info: [row, column] }) : null,
     }));
     const { choices } = view;
@@ -258,8 +263,20 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
     const same = chosen?.kind === kind && chosen.index === index;
     if (panel) show("");
     chosen = same || !kind ? null : { kind, index };
+    scheme = false;
     renderTable();
   }
+
+  /** Hides the dice of the window for a moment, to read the restrictions under them. */
+  function showScheme() {
+    if (panel) show("");
+    scheme = !scheme;
+    chosen = null;
+    renderTable();
+  }
+
+  /** The place in the ranking of the points that everybody can see. */
+  const standing = ({ position, publicPoints }) => `${position}° con ${number(publicPoints)} ${publicPoints === 1 ? "punto" : "punti"}`;
 
   const factsOf = (kind, index) => (kind === "tool" ? toolFacts(index) : objectiveFacts(index));
   const cardOf = (kind, index) => (kind === "tool" ? view.toolCards : view.objectives)[index];
@@ -317,7 +334,8 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
     all.map(({ player, index }) => el("span", { class: `rival${player.playing ? " now" : ""}${player.online ? "" : " away"}` },
       // three names do not fit next to each other
       el("span", { class: "rival-name" }, all.length > 1 ? [...player.name].slice(0, 5).join("") : player.name),
-      player.window && stamp(player.window, marks.get(index)))));
+      player.window && stamp(player.window, marks.get(index)),
+      player.publicPoints != null && el("span", { class: "rival-points" }, `${player.position}° `, el("strong", {}, number(player.publicPoints))))));
   }
 
   function others() {
@@ -371,8 +389,12 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
 
   function opponents() {
     const others = view.players.map((player, index) => ({ player, index })).filter(({ index }) => index !== view.me);
-    return [heading("Avversari"), closePanel(), el("div", { class: "opponent-list" }, others.map(({ player, index }) => el("article", { class: "opponent" },
+    const me = view.players[view.me];
+    return [heading("Avversari"), closePanel(),
+      me.publicPoints != null && el("p", { class: "ranking-now" }, "Senza contare gli obiettivi segreti sei ", el("strong", {}, standing(me)), "."),
+      el("div", { class: "opponent-list" }, others.map(({ player, index }) => el("article", { class: "opponent" },
       el("h3", {}, player.name),
+      player.publicPoints != null && el("p", { class: "standing" }, standing(player)),
       el("p", { class: "facts" },
         el("span", {}, count(player.tokens, "segnalino", "segnalini")),
         !player.online ? el("span", { class: "away" }, "Assente") : player.playing && el("span", { class: "now" }, "Di turno"),
@@ -408,11 +430,13 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
   function objectiveList() {
     const gained = gainShown()?.objectives ?? [];
     return el("ul", { class: "card-list" }, view.objectives.map((card, index) => {
-      const content = [picture(card), el("span", { class: "card-name" }, card.name),
+      const content = [el("span", { class: "picture-side" }, picture(card),
+        // the place of the number is always there, so nothing moves when it comes
+        view.phase !== "windows" && el("span", { class: `gain${gained[index] ? "" : " none"}` }, signed(gained[index] ?? 0))),
+      el("span", { class: "card-name" }, card.name),
         el("span", { class: "card-side" }, el("span", { class: `card-badge ${card.color ? `secret ${card.color.toLowerCase()}` : ""}` },
           card.color ? `Segreto, ${colorName(card.color).toLowerCase()}` : `${count(card.points, "punto", "punti")}${timesReached(index) == null ? "" : ` × ${timesReached(index)}`}`),
-        view.phase !== "windows" && view.score && nowPoints(view.score.objectives[index]),
-        gained[index] ? el("span", { class: "gain" }, signed(gained[index])) : null),
+        view.phase !== "windows" && view.score && nowPoints(view.score.objectives[index])),
         el("span", { class: "card-text" }, card.description)];
       if (view.phase === "windows") return el("li", {}, el("div", { class: "card" }, content));
       const open = chosen?.kind === "goal" && chosen.index === index;

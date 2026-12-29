@@ -36,7 +36,8 @@ public class GuiMain extends Application {
     @Override
     public void start(Stage stage) {
         ClientFactory factory = new ClientFactory();
-        HostedServer hosted = new HostedServer(() -> LocalServer.start(ConnectionSettings.load(), RoomSettings.load()));
+        HostedServer hosted = new HostedServer(() -> LocalServer.start(ConnectionSettings.load(), RoomSettings.load()),
+                new RemoteInvite(new InstalledBrowser(), RemoteInvite::answers));
         controllerGUI = new ControllerGUI(factory::createClient, new ServerFinder(), hosted,
                 getHostServices()::showDocument);
         stage.setTitle("Vetrata");

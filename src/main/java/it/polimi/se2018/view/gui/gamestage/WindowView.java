@@ -6,6 +6,7 @@ import it.polimi.se2018.view.gui.state.GameState;
 import it.polimi.se2018.view.gui.state.WindowState;
 import javafx.beans.value.ChangeListener;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
@@ -39,6 +40,7 @@ class WindowView extends VBox {
     private final GridPane grid = new GridPane(GAP, GAP);
     private final double cellSize;
     private final CellAction action;
+    private boolean scheme;
     private CellAction onLook = (row, column) -> {
     };
     private Runnable onLeave = () -> {
@@ -72,6 +74,20 @@ class WindowView extends VBox {
         return this;
     }
 
+    /**
+     * Adds a button to the header.
+     */
+    void addButton(Button button) {
+        header.getChildren().add(button);
+    }
+
+    /**
+     * @param scheme true to draw the restrictions of all the cells, as if there were no dice.
+     */
+    void setScheme(boolean scheme) {
+        this.scheme = scheme;
+    }
+
     void update(WindowState window, WindowPatternCard.CellCondition selectable) {
         update(window, selectable, false);
     }
@@ -87,7 +103,8 @@ class WindowView extends VBox {
         for (int row = 0; row < window.rows().size(); row++) {
             List<CellState> cells = window.rows().get(row);
             for (int column = 0; column < cells.size(); column++) {
-                updateCell(cells.size() * row + column, cells.get(column), selectable, row, column);
+                CellState cell = cells.get(column);
+                updateCell(cells.size() * row + column, scheme ? new CellState(null, cell.value(), cell.color()) : cell, selectable, row, column);
                 boolean out = choosing && cells.get(column).die() == null && !selectable.test(row, column);
                 Clickable.fade(grid.getChildren().get(cells.size() * row + column), out);
             }

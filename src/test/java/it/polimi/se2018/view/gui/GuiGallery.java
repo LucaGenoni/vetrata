@@ -14,6 +14,7 @@ import it.polimi.se2018.network.discovery.FoundServer;
 import javafx.application.Platform;
 
 import java.net.InetAddress;
+import java.net.URI;
 import java.net.UnknownHostException;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -104,7 +105,12 @@ class GuiGallery {
     }
 
     private void host() {
-        HostedServer hosted = GuiDriver.newHostedServer(Duration.ofSeconds(20));
+        HostedServer hosted = GuiDriver.newHostedServer(Duration.ofSeconds(20), new RemoteInvite(url -> {
+            String link = "https%3A%2F%2Flucagenoni.github.io%2Fvetrata%2F%23s%3D" + "Ab3-".repeat(7);
+            URI.create(url.replace("/#bridge=", "/invite/") + "/" + link).toURL().openStream().close();
+            return () -> {
+            };
+        }, _ -> true));
         GuiDriver host = GuiDriver.ofHost(hosted, _ -> {
         });
         host.press("Ospita una partita");
@@ -118,12 +124,6 @@ class GuiGallery {
         host.awaitText(NAMES[2]);
         host.awaitText(NAMES[3]);
         picture(host, "21-ospite-sala-attesa");
-        host.press("Invita con il telefono");
-        picture(host, "22-invita-telefono");
-        host.press("Chiudi");
-        host.press("Da un'altra rete");
-        picture(host, "23-altra-rete");
-        host.press("Chiudi");
         host.close(() -> {
         });
         picture(host, "24-conferma-chiusura");
@@ -221,6 +221,9 @@ class GuiGallery {
             first.click(".card.objective", i);
             picture(first, "18-tavolo-obiettivo-" + i);
         }
+        first.press("Vedi lo schema");
+        picture(first, "18-tavolo-schema");
+        first.press("Vedi i dadi");
         for (int[] size : WINDOWS) {
             first.resize(size[0], size[1]);
             picture(first, "19-tavolo-" + size[0] + "x" + size[1]);

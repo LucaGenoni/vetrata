@@ -13,7 +13,7 @@ import javafx.scene.layout.VBox;
  */
 abstract class Form extends StackPane {
 
-    private static final double WIDTH = 420;
+    static final double WIDTH = 420;
 
     private final Label message = Texts.label("", "notice");
     private final VBox box = new VBox(14);
@@ -26,6 +26,10 @@ abstract class Form extends StackPane {
         box.getChildren().addAll(Texts.label(title, "title"), message);
         showMessage("", false);
         getChildren().add(box);
+    }
+
+    final void setBoxWidth(double width) {
+        box.setMaxWidth(width);
     }
 
     final void addAll(Node... nodes) {

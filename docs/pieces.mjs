@@ -60,10 +60,12 @@ function cellLabel(cell, row, column) {
  * @param onPick called with row and column; without it no cell can be chosen.
  * @param gains  for each cell, how the die in hand changes the points there ({ total }), or null.
  * @param sources for each "row,column" of a die that gives the points looked at, its mark; null if none is looked at.
+ * @param scheme true to draw the restrictions of all the cells, as if there were no dice.
  * @param marks  set of "row,column" to point out.
  */
-export function windowGrid(window, { label, small = false, onPick = null, marks = new Set(), gains = [], sources = null }) {
-  const cells = window.rows.flatMap((line, row) => line.map((cell, column) => {
+export function windowGrid(window, { label, small = false, onPick = null, marks = new Set(), gains = [], sources = null, scheme = false }) {
+  const cells = window.rows.flatMap((line, row) => line.map((full, column) => {
+    const cell = scheme ? { ...full, die: null } : full;
     const pick = onPick && cell.selectable;
     const gain = gains[row]?.[column]?.total;
     const marked = marks.has(`${row},${column}`);

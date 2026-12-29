@@ -50,6 +50,8 @@ public interface ViewModelVisitor {
 
     void visit(UpdateCurrentPoint event);
 
+    void visit(UpdatePublicPoint event);
+
     //endgame
     void visit(UpdateStatPodium event);
 }

@@ -30,6 +30,13 @@ record Score(int player, int privatePoints, int[] publicPoints, int favorTokens,
                 player.getFavorToken(), window.getNumberOfEmptyCell());
     }
 
+    /**
+     * @return the points without the ones of the private objective, which the others must not know.
+     */
+    int publicTotal() {
+        return total() - privatePoints;
+    }
+
     int total() {
         return privatePoints + Arrays.stream(publicPoints).sum() + favorTokens - emptyCells;
     }

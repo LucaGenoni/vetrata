@@ -6,6 +6,7 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 import java.util.List;
@@ -18,31 +19,54 @@ import java.util.OptionalInt;
  */
 public class WaitGame extends Form {
 
+    private static final double GAP = 28;
+    private static final double ROOM_WIDTH = 370;
+
     private final Label start = Texts.label("");
     private final VBox players = new VBox(4);
+    private final InviteCard sameNetwork = new InviteCard("Sulla stessa Wi-Fi", "Inquadra il codice con il telefono.");
+    private final InviteCard otherNetworks;
     private final HBox invites;
     private final Button startNow;
     private final Label decides = Texts.label("", "muted");
 
     public WaitGame(PlayerActions actions) {
         super("Sala d'attesa");
-        invites = new HBox(8, Texts.button("Invita con il telefono", actions::inviteWithPhone),
-                Texts.button("Da un'altra rete", actions::inviteFromAnotherNetwork));
+        otherNetworks = new InviteCard("Da un'altra rete", "Manda il link a chi non è qui.",
+                Texts.button("Riprova", actions::prepareRemoteInvite),
+                Texts.button("Apri nel browser", actions::inviteFromAnotherNetwork));
+        invites = new HBox(GAP, sameNetwork, otherNetworks);
         startNow = Texts.button("Comincia la partita", actions::startNow);
         startNow.getStyleClass().add("primary");
-        addAll(start,
-                Texts.label("Giocatori collegati", "strong"), players, startNow, decides, invites,
+        VBox room = new VBox(14, start,
+                Texts.label("Giocatori collegati", "strong"), players, startNow, decides,
                 new HBox(8, Texts.button("Come si gioca", actions::showGuide), Texts.button("Esci", actions::leaveGame)));
+        room.setMinWidth(ROOM_WIDTH);
+        room.setMaxWidth(ROOM_WIDTH);
+        addAll(new HBox(GAP, room, invites));
         updateTime(OptionalInt.empty());
-        setHost(false);
+        hideInvites();
     }
 
     /**
-     * @param host true if the server is inside this program, so this player can invite the others.
+     * The server is inside this program, so this player can invite the others.
+     *
+     * @param phoneUrl page for the phones of the same network, null if they can't reach it.
      */
-    public final void setHost(boolean host) {
-        invites.setVisible(host);
-        invites.setManaged(host);
+    public void showInvites(String phoneUrl) {
+        sameNetwork.update(new InviteState(phoneUrl, phoneUrl != null ? null
+                : "Il telefono non può raggiungere questo computer. Collega il computer alla Wi-Fi e riapri il gioco."));
+        show(invites, true);
+        setBoxWidth(Region.USE_PREF_SIZE);
+    }
+
+    public final void hideInvites() {
+        show(invites, false);
+        setBoxWidth(WIDTH);
+    }
+
+    public void updateRemoteInvite(InviteState state) {
+        otherNetworks.update(state);
     }
 
     /**

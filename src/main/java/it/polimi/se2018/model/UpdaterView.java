@@ -76,8 +76,9 @@ public class UpdaterView {
             send(player, window(i));
             send(player, hand(i));
             send(player, token(i));
+            send(player, publicPoints(i));
         });
-        if (gameBoard.getPlayer(player).getPlayerWindowPattern() != null) updatePoints(player);
+        if (gameBoard.getPlayer(player).getPlayerWindowPattern() != null) sendPoints(player);
         if (gameBoard.isEveryWindowSet()) {
             send(player, pool());
             send(player, turn());
@@ -123,10 +124,19 @@ public class UpdaterView {
         sendToAll(() -> new UpdateSingleTurnRoundTrack(roundChanged, copyOf(gameBoard.getRoundTrack()[roundChanged])));
     }
 
+    private void updatePoints(int playerChanged) {
+        sendPoints(playerChanged);
+        sendToAll(() -> publicPoints(playerChanged));
+    }
+
+    private EventClient publicPoints(int player) {
+        return new UpdatePublicPoint(player, gameBoard.calculatePoint(player).publicTotal());
+    }
+
     /**
      * Only the player receives the points: the private objective is still secret.
      */
-    private void updatePoints(int player) {
+    private void sendPoints(int player) {
         send(player, new UpdateCurrentPoint(gameBoard.calculatePoint(player).toArray(),
                 Score.description(gameBoard.getObjectivePublicCard()), gameBoard.sourcesOfPoints(player)));
     }

@@ -52,8 +52,8 @@
 .badge.cost { -fx-background-color: -ground; }
 .badge.turn { -fx-background-color: -accent; -fx-text-fill: -on-accent; }
 .badge.offline { -fx-background-color: -danger; -fx-text-fill: -dark; }
-.badge.points { -fx-background-color: -accent; -fx-text-fill: -on-accent; -fx-font-weight: bold; }
-.badge.no-points { -fx-background-color: -ground; -fx-text-fill: -ink-muted; }
+.badge.points { -fx-alignment: center; -fx-background-color: -accent; -fx-text-fill: -on-accent; -fx-font-weight: bold; }
+.badge.no-points { -fx-alignment: center; -fx-background-color: -ground; -fx-text-fill: -ink-muted; }
 .badge.gain { -fx-background-color: -play; -fx-text-fill: -on-play; -fx-font-weight: bold; -fx-padding: 0 4 0 4; }
 
 .badge.time { -fx-font-size: 20px; -fx-font-weight: bold; -fx-padding: 0 4 0 4; }
@@ -77,6 +77,7 @@
 .form { -fx-padding: 24; }
 .veil { -fx-background-color: rgba(0, 0, 0, 0.6); }
 .qr { -fx-background-color: white; -fx-border-color: -line; }
+.no-qr { -fx-border-color: -line; -fx-padding: 16; }
 .ranking { -fx-hgap: 16; -fx-vgap: 12; -fx-padding: 20; }
 .card.chosen { -fx-border-color: -accent; -fx-border-width: 3; -fx-padding: 4 8 4 8; }
 
@@ -111,6 +112,10 @@
 .button.primary:focus-visible { -fx-border-color: -ink; }
 .button.back { -fx-border-color: -accent; -fx-text-fill: -accent-dark; }
 .button:disabled { -fx-opacity: 0.45; }
+
+.button.small { -fx-padding: 2 8 2 8; -fx-font-size: 12px; }
+.button.small:focus-visible { -fx-padding: 1 7 1 7; }
+.label.standing { -fx-text-fill: -ink-muted; -fx-padding: 2 0 0 0; }
 
 .server { -fx-alignment: center-left; -fx-border-color: -accent; -fx-padding: 9 12 9 12; }
 .server:focus-visible { -fx-padding: 8 11 8 11; }

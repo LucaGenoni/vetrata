@@ -19,7 +19,7 @@ It needs Java 25 and Maven. The JAR contains JavaFX for the operating system whe
     java -jar target/vetrata-2.0-SNAPSHOT.jar
 
 A window opens. "Ospita una partita" starts a server inside the program and enters; the others find it in their list,
-or play from a phone with the QR code of "Invita con il telefono". From a terminal add `server`, `cli`, or `menu`. The
+or play from a phone with one of the QR codes in the waiting room. From a terminal add `server`, `cli`, or `menu`. The
 game starts when 4 players are in the room, or 30 seconds after the last one enters, if they are at least 2; the first player
 can start it before.
 

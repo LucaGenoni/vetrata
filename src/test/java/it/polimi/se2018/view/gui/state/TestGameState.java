@@ -11,6 +11,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -39,6 +40,17 @@ class TestGameState {
         assertFalse(late.isOnline(0));
         assertTrue(late.isOnline(1));
         assertEquals(3, late.getRoundTrack().size());
+    }
+
+    @Test
+    void whoHasTheSamePublicPointsHasTheSamePlace() {
+        GameState table = new GameState();
+        table.visit(new UpdateNamePlayers(new String[]{"Ada", "Bea", "Carla", "Dora"}));
+        table.visit(new UpdatePublicPoint(0, -3));
+        table.visit(new UpdatePublicPoint(1, 5));
+        table.visit(new UpdatePublicPoint(2, 5));
+        table.visit(new UpdatePublicPoint(3, 9));
+        assertEquals(List.of(4, 2, 2, 1), IntStream.range(0, 4).mapToObj(table::getPosition).toList());
     }
 
     @Test

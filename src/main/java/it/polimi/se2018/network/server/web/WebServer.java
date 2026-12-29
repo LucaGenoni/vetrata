@@ -10,10 +10,12 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.Socket;
+import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
@@ -33,8 +35,11 @@ public class WebServer extends TcpServer {
     // a site can give its name to the address of this computer, but it can't own a number
     private static final Pattern NUMERIC_HOST = Pattern.compile("\\d{1,3}(\\.\\d{1,3}){3}|\\[[0-9a-f:.]+]");
 
+    private static final Pattern INVITE_LINK = Pattern.compile("https?://[\\w.:/-]{1,100}#s=[\\w-]{1,100}");
+
     private final String name;
     private final String address;
+    private volatile Invite invite;
     private final ConnectionLimit limit = new ConnectionLimit(MAX_CONNECTIONS, MAX_CONNECTIONS_PER_ADDRESS);
 
     /**
@@ -53,6 +58,32 @@ public class WebServer extends TcpServer {
      */
     public String getUrl() {
         return "http://" + address + ":" + getLocalPort();
+    }
+
+    /**
+     * The hidden page of this computer gives its link calling /invite/token/link. Without the token nobody can put
+     * there a link of his own.
+     */
+    public void awaitInvite(String token, Consumer<String> listener) {
+        invite = new Invite("/invite/" + token + "/", listener);
+    }
+
+    private record Invite(String path, Consumer<String> listener) {
+    }
+
+    private WebResponse receiveInvite(String path) {
+        Invite awaited = invite;
+        if (awaited == null || !path.startsWith(awaited.path())) return WebResponse.text("403 Forbidden", "Invito non atteso.");
+        String link;
+        try {
+            link = URLDecoder.decode(path.substring(awaited.path().length()), StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException _) {
+            return WebResponse.text("400 Bad Request", "Invito non valido.");
+        }
+        if (!link.isEmpty() && !INVITE_LINK.matcher(link).matches()) return WebResponse.text("400 Bad Request", "Invito non valido.");
+        invite = null;
+        awaited.listener().accept(link);
+        return WebResponse.json("{}");
     }
 
     @Override
@@ -93,6 +124,7 @@ public class WebServer extends TcpServer {
         if (!isThisServer(request.header("host"))) return WebResponse.text("403 Forbidden", "Indirizzo non valido.");
         if (!request.method().equals("GET") && !request.method().equals("HEAD"))
             return WebResponse.text("405 Method Not Allowed", "Richiesta non valida.");
+        if (request.path().startsWith("/invite/")) return receiveInvite(request.path());
         return switch (request.path()) {
             case "/play" -> WebResponse.text("403 Forbidden", "Si gioca solo dalla pagina di questo server.");
             case "/server.json" -> WebResponse.json(JsonWriter.write(Map.of("name", name, "url", getUrl() + "/")));

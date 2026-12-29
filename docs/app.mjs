@@ -496,7 +496,19 @@ function enterAgain() {
 
 // ---- the bridge
 
-async function bridge() {
+/** The program that opened this page hidden waits for the link; an empty one means that it is not possible. */
+async function tellProgram(token, link) {
+  if (!token) return;
+  await fetch(`/invite/${token}/${encodeURIComponent(link)}`, { cache: "no-store" });
+  let missing = 0;
+  setInterval(async () => { // nobody can close a hidden page if the program ends badly
+    missing = await findServer() ? 0 : missing + 1;
+    if (missing === 3) window.close();
+  }, 5000);
+}
+
+/** @param token secret given by the program when nobody sees this page, otherwise empty. */
+async function bridge(token = "") {
   const current = session = { bridge: true, guests: 0 };
   current.say = waiting("Preparo l'invito.", leave);
   const state = el("p", { class: "state", role: "status" });
@@ -516,6 +528,7 @@ async function bridge() {
     }
     current.room = room;
     current.sleep = keepAwake();
+    await tellProgram(token, room.link);
     const hand = el("div", { class: "by-hand" }, button("Collega a mano", () => inviteByHand(current, hand)));
     show(title("Invita da altre reti"), el("div", { class: "lobby" },
       el("div", { class: "invite" }, el("p", {}, "Fai inquadrare il codice agli altri giocatori, oppure manda il link."),
@@ -527,8 +540,9 @@ async function bridge() {
     console.error(error);
     if (session !== current) return;
     session = null;
+    tellProgram(token, "").catch(console.error);
     failure("L'invito non è pronto", errorText(error, "Controlla la connessione a Internet e riprova."),
-      button("Riprova", bridge, { class: "primary" }));
+      button("Riprova", () => bridge(), { class: "primary" }));
   }
 }
 
@@ -635,7 +649,8 @@ addEventListener("hashchange", () => { if (!session) home(); });
 window.vetrataReady = true;
 server = await findServer();
 const place = store.get("sessionStorage", "inside");
-if (server && location.hash === "#bridge") bridge();
+const toBridge = /^#bridge(?:=([\w-]+))?$/.exec(location.hash);
+if (server && toBridge) bridge(toBridge[1]);
 else if (place && place === location.hash && linkKind(location.href) === "hand") askNewInvite(); // that invite is used
 else if (place && place === (linkKind(location.href) ? location.hash : server ? "server" : "")) join(cleanName(store.get("localStorage", "name")));
-else home(location.hash === "#bridge" ? "Il programma sul PC non risponde: controlla che sia aperto e ricarica la pagina." : "");
+else home(toBridge ? "Il programma sul PC non risponde: controlla che sia aperto e ricarica la pagina." : "");

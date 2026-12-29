@@ -18,6 +18,7 @@ import java.util.stream.IntStream;
 class ActionBar extends VBox {
 
     private static final int FACES = 6;
+    private static final double CANCEL_WIDTH = 150;
 
     private final Button cancel;
     private final Button enough;
@@ -36,6 +37,7 @@ class ActionBar extends VBox {
         setAlignment(Pos.CENTER);
         cancel = Texts.button("", actions::cancelMove);
         cancel.getStyleClass().add("back");
+        cancel.setMinWidth(CANCEL_WIDTH);
         enough = Texts.button("Basta così", actions::stopCard);
         enough.getStyleClass().add("primary");
         ranking = Texts.button("Classifica", showRanking);
@@ -58,7 +60,7 @@ class ActionBar extends VBox {
     void update(GameState state) {
         Request request = state.getRequest();
         cancel.setText(state.getBackText());
-        show(cancel, !state.getBackText().isEmpty());
+        cancel.setVisible(!state.getBackText().isEmpty()); //its place stays, so the others do not move
         show(enough, state.isEnough());
         show(pass, !state.isEnded());
         show(ranking, state.getPodium() != null);

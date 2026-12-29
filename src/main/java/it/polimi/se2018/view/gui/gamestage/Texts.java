@@ -1,6 +1,7 @@
 package it.polimi.se2018.view.gui.gamestage;
 
 import it.polimi.se2018.model.dice.DiceColor;
+import it.polimi.se2018.view.gui.state.GameState;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.layout.Region;
@@ -52,6 +53,15 @@ public final class Texts {
      */
     static String signed(int number) {
         return number > 0 ? "+" + number : Integer.toString(number).replace('-', '\u2212');
+    }
+
+    /**
+     * @return the place in the partial ranking and the points, like 2° con 14 punti.
+     */
+    static String standing(GameState state, int player) {
+        Integer points = state.getPlayers().get(player).publicPoints();
+        return points == null ? "" : state.getPosition(player) + "\u00b0 con "
+                + Integer.toString(points).replace('-', '\u2212') + (points == 1 ? " punto" : " punti");
     }
 
     public static String count(int number, String one, String many) {

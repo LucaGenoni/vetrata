@@ -69,6 +69,8 @@ public record ViewWriter(GameState state, boolean dealt, Integer secondsLeft) {
             json.put("online", state.isOnline(index));
             json.put("playing", state.isPlaying(index));
             json.put("tokens", player.tokens());
+            json.put("publicPoints", player.publicPoints());
+            json.put("position", state.getPosition(index));
             json.put("window", player.window() == null ? null : window(player.window(), index == state.getMe() ? state::canChooseCell : (_, _) -> false));
             json.put("hand", dice(player.hand()));
             players.add(json);

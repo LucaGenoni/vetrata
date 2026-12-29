@@ -5,6 +5,7 @@ import it.polimi.se2018.view.gui.state.GameState;
 import it.polimi.se2018.view.gui.state.PlayerState;
 import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
 /**
@@ -16,6 +17,7 @@ class OpponentPanel extends VBox {
 
     private final int index;
     private final Label name = Texts.label("", "name");
+    private final Label standing = Texts.label("", "standing");
     private final VBox facts = new VBox(6);
     private final WindowView window = new WindowView(WindowView.SMALL).withoutHeader();
 
@@ -25,12 +27,16 @@ class OpponentPanel extends VBox {
         getStyleClass().add("player");
         setMinWidth(WIDTH);
         setMaxWidth(WIDTH);
-        getChildren().addAll(name, new HBox(8, window, facts));
+        name.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(name, Priority.ALWAYS);
+        standing.setMinWidth(USE_PREF_SIZE);
+        getChildren().addAll(new HBox(8, name, standing), new HBox(8, window, facts));
     }
 
     void update(GameState state) {
         PlayerState player = state.getPlayers().get(index);
         name.setText(player.name());
+        standing.setText(Texts.standing(state, index));
         facts.getChildren().setAll(Texts.badge(Texts.count(player.tokens(), "segnalino", "segnalini"), "quiet"));
         if (!state.isOnline(index)) facts.getChildren().add(Texts.badge("Assente", "offline"));
         else if (state.isPlaying(index)) facts.getChildren().add(Texts.badge("Di turno", "turn"));

@@ -198,7 +198,12 @@ public class ControllerGUI extends StateUpdater implements UIInterface, PlayerAc
 
     @Override
     public void connect(String ip, int port, int rmi0socket1) {
-        waitGame.setHost(hosted.canInviteFrom(ip, port, rmi0socket1));
+        if (hosted.canInviteFrom(ip, port, rmi0socket1)) {
+            waitGame.showInvites(hosted.get().getPhoneUrl());
+            prepareRemoteInvite();
+        } else {
+            waitGame.hideInvites();
+        }
         connection = new ServerConnection(this::receive);
         connection.open(clientMaker, ip, port, rmi0socket1);
     }
@@ -225,8 +230,8 @@ public class ControllerGUI extends StateUpdater implements UIInterface, PlayerAc
     }
 
     @Override
-    public void inviteWithPhone() {
-        Invite.withPhone(root, hosted.get().getPhoneUrl());
+    public void prepareRemoteInvite() {
+        hosted.inviteFromAnotherNetwork(state -> Platform.runLater(() -> waitGame.updateRemoteInvite(state)));
     }
 
     @Override

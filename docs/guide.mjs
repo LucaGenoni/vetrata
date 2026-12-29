@@ -45,5 +45,6 @@ export function openGuide() {
       term("Obiettivo segreto", "la somma dei tuoi dadi di un colore, che gli altri non conoscono"),
       term("Segnalini rimasti", "1 punto ciascuno"),
       term("Caselle vuote", "1 punto in meno ciascuna")),
+    el("p", {}, "Durante la partita vedi già i punti e la posizione di tutti, senza contare gli obiettivi segreti."),
     button("Chiudi", close));
 }

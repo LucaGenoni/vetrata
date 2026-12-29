@@ -37,9 +37,9 @@ public interface PlayerActions {
     void showGuide();
 
     /**
-     * Shows how to enter with a phone of the same network. Only for who hosts the game.
+     * Prepares the link for who is on another network. Only for who hosts the game.
      */
-    void inviteWithPhone();
+    void prepareRemoteInvite();
 
     /**
      * Opens in the browser the page that lets in who is on another network. Only for who hosts the game.

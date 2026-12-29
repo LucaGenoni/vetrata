@@ -33,6 +33,7 @@ public class GuiGame extends BorderPane {
     private final CardColumns cards;
     private final VBox opponents = new VBox(8);
     private int objective = NONE;
+    private boolean scheme;
     private Request request;
 
     /**
@@ -69,10 +70,15 @@ public class GuiGame extends BorderPane {
     }
 
     public void update(GameState state) {
-        if (state.getRequest() != request) objective = NONE;
+        if (state.getRequest() != request) {
+            objective = NONE;
+            scheme = false;
+        }
         request = state.getRequest();
         roundTrack.update(state);
         status.update(state);
+        me.setScheme(scheme);
+        me.setOnScheme(() -> changeScheme(state));
         me.update(state);
         draftPool.update(state);
         actionBar.update(state);
@@ -93,6 +99,21 @@ public class GuiGame extends BorderPane {
      */
     private void lookAt(GameState state, int index) {
         objective = objective == index ? NONE : index;
+        scheme = false;
+        redrawWindow(state);
+    }
+
+    /**
+     * Hides the dice of the window for a moment, to read the restrictions under them.
+     */
+    private void changeScheme(GameState state) {
+        scheme = !scheme;
+        objective = NONE;
+        redrawWindow(state);
+    }
+
+    private void redrawWindow(GameState state) {
+        me.setScheme(scheme);
         me.update(state);
         me.showSources(state, objective);
         cards.showChosen(objective);

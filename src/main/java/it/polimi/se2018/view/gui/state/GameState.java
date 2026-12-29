@@ -298,6 +298,11 @@ public class GameState implements ViewModelVisitor {
     }
 
     @Override
+    public void visit(UpdatePublicPoint event) {
+        changePlayer(event.getIndexPlayer(), player -> player.withPublicPoints(event.getPoints()));
+    }
+
+    @Override
     public void visit(UpdateStatPodium event) {
         draftPool = List.of(); //the last dice are on the round track
         podium = Podium.of(event.getSortedPlayer(), event::getDescription);
@@ -394,6 +399,14 @@ public class GameState implements ViewModelVisitor {
         return IntStream.range(0, gains.length).boxed()
                 .flatMap(row -> IntStream.range(0, gains[row].length).mapToObj(column -> getGain(row, column)))
                 .filter(Objects::nonNull).max(Comparator.comparingInt(Points::total)).orElse(null);
+    }
+
+    /**
+     * @return the place of a player if only the public points counted, from 1. Who has the same points has the same place.
+     */
+    public int getPosition(int player) {
+        return 1 + (int) players.stream().map(PlayerState::publicPoints).filter(Objects::nonNull)
+                .filter(other -> players.get(player).publicPoints() != null && other > players.get(player).publicPoints()).count();
     }
 
     /**

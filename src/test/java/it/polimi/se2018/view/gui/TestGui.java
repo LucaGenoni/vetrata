@@ -9,6 +9,12 @@ import org.junit.jupiter.api.Test;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.time.Duration;
+import java.io.InputStream;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -139,6 +145,20 @@ class TestGui {
         players.forEach(player -> player.click(".card.selectable", 0));
         players.forEach(player -> player.awaitText("Riserva"));
         return players;
+    }
+
+    /**
+     * The points of a die appear in places that are always kept for them.
+     */
+    @Test
+    void nothingMovesWhenADieIsTaken() {
+        GuiDriver ada = startGameWith("Lima").getFirst();
+        String parts = ".card, .card .label.strong, .card .picture, .badge.points, .badge.no-points, .mine .cell, .status, .player";
+        List<String> before = ada.places(parts);
+        ada.click(".die.selectable", 0);
+        ada.awaitText("Scegli la casella");
+        assertEquals(before, ada.places(parts));
+        assertTrue(ada.hasButton("Rimetti il dado"));
     }
 
     /**
@@ -302,12 +322,10 @@ class TestGui {
             ada.awaitText("Bea");
             assertClean(ada);
 
-            ada.press("Invita con il telefono");
-            ada.awaitText(":" + port);
-            assertEquals(1, ada.count(".qr"));
+            ada.awaitText("Sulla stessa Wi-Fi");
+            ada.awaitText("non si è creato da solo");
             assertClean(ada);
-            ada.press("Chiudi");
-            ada.press("Da un'altra rete");
+            ada.press("Apri nel browser");
             ada.awaitText("Lasciala aperta");
             assertClean(ada);
             assertEquals(List.of("http://localhost:" + port + "/#bridge"), opened);
@@ -324,6 +342,52 @@ class TestGui {
         } finally {
             hosted.close();
         }
+    }
+
+    /**
+     * Hosts a game with a hidden page that gives this link.
+     */
+    private static void hostWith(String link, boolean online, Consumer<GuiDriver> check) {
+        AtomicInteger open = new AtomicInteger();
+        HostedServer hosted = GuiDriver.newHostedServer(Duration.ofHours(1), new RemoteInvite(url -> {
+            open.incrementAndGet();
+            String page = url.replace("/#bridge=", "/invite/") + "/" + URLEncoder.encode(link, StandardCharsets.UTF_8);
+            try (InputStream answer = URI.create(page).toURL().openStream()) {
+                answer.readAllBytes();
+            }
+            return open::decrementAndGet;
+        }, _ -> online));
+        GuiDriver ada = GuiDriver.ofHost(hosted, _ -> {
+        });
+        try {
+            ada.press("Ospita una partita");
+            GuiDriver.await(() -> ada.hasButton("Entra"));
+            ada.press("Entra");
+            check.accept(ada);
+            assertClean(ada);
+            ada.stop();
+            assertEquals(0, open.get(), "The hidden page is closed with the program");
+        } finally {
+            hosted.close();
+        }
+    }
+
+    @Test
+    void theInviteForTheOtherNetworksIsReadyByItself() {
+        hostWith("https://site.example/vetrata/#s=" + "x".repeat(28), true, ada -> {
+            GuiDriver.await(() -> ada.count(".no-qr") == 0 || ada.count(".qr") == 1 && ada.count(".no-qr") == 1 && !ada.shows("Preparo"));
+            assertFalse(ada.hasButton("Riprova"));
+            ada.press("Copia il link");
+            ada.awaitText("Link copiato");
+        });
+    }
+
+    @Test
+    void aPublicPageThatDoesNotAnswerIsExplained() {
+        hostWith("https://site.example/vetrata/#s=" + "x".repeat(28), false, ada -> {
+            ada.awaitText("per ora si entra solo dalla stessa Wi-Fi");
+            assertTrue(ada.hasButton("Riprova"));
+        });
     }
 
     @Test
@@ -360,7 +424,7 @@ class TestGui {
                 GuiDriver.await(() -> ada.hasButton("Entra"));
                 ada.press("Entra");
                 ada.awaitText("(tu)");
-                assertTrue(ada.hasButton("Invita con il telefono"));
+                assertTrue(ada.shows("Sulla stessa Wi-Fi"));
                 ada.press("Esci");
                 ada.press("Lascia la partita");
                 GuiDriver.await(() -> !hosted.hasPlayers());
@@ -375,7 +439,7 @@ class TestGui {
 
     @Test
     void whoDoesNotHostHasNoInvites() {
-        assertFalse(login("Ada").hasButton("Invita con il telefono"));
+        assertFalse(login("Ada").shows("Sulla stessa Wi-Fi"));
     }
 
     @Test
@@ -468,6 +532,12 @@ class TestGui {
         assertClean(ada);
         ada.click(".card.objective", 3);
         assertEquals(0, ada.count(".cell.source-cell"));
+        ada.press("Vedi lo schema");
+        assertEquals(0, ada.count(".mine .cell .die"));
+        assertClean(ada);
+        ada.press("Vedi i dadi");
+        assertTrue(ada.count(".mine .cell .die") > 0);
+        assertTrue(ada.shows("Senza segreto: ") && ada.shows("\u00b0 con "));
         server.dropConnection(0);
         ada.press("Classifica");
         ada.press("Torna all'inizio");

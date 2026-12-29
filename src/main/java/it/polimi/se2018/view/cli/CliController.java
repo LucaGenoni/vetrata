@@ -602,6 +602,11 @@ public class CliController implements UIInterface, ViewVisitor, ViewControllerVi
     }
 
     @Override
+    public void visit(UpdatePublicPoint event) {
+        update(known -> known.publicPoints.put(event.getIndexPlayer(), event.getPoints()));
+    }
+
+    @Override
     public void visit(UpdateCurrentPoint event) {
         update(known -> known.points = event.getInfo(event.getInfo().length - 1));
     }

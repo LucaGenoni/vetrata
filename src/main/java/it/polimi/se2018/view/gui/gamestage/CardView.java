@@ -1,6 +1,7 @@
 package it.polimi.se2018.view.gui.gamestage;
 
 import it.polimi.se2018.view.gui.state.CardState;
+import javafx.geometry.Pos;
 import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -15,6 +16,7 @@ final class CardView extends HBox {
 
     private static final double PICTURE = 40;
     private static final String IN_USE = "in-use";
+    private static final double NOW = 42;
     private static final String GAINING = "gaining";
     private static final String LOOKED_AT = "looked-at";
 
@@ -39,7 +41,11 @@ final class CardView extends HBox {
         header.getChildren().addAll(name, badge);
         texts.getChildren().addAll(header, Texts.label(card.description()));
         HBox.setHgrow(texts, Priority.ALWAYS);
-        getChildren().addAll(new Picture(card, PICTURE), texts);
+        gain.setVisible(false);
+        gain.setManaged(false);
+        VBox left = new VBox(2, new Picture(card, PICTURE), gain);
+        left.setAlignment(Pos.TOP_CENTER);
+        getChildren().addAll(left, texts);
         setMinHeight(USE_PREF_SIZE);
     }
 
@@ -56,6 +62,7 @@ final class CardView extends HBox {
      */
     void showPoints(int points) {
         if (card.color() == null) badge.setText(Texts.count(card.amount(), "punto", "punti") + " \u00d7 " + points / card.amount());
+        now.setMinWidth(NOW);
         now.setText(Texts.signed(points));
         now.getStyleClass().setAll("label", "badge", points == 0 ? "no-points" : "points");
         now.setAccessibleText("Adesso vale " + Texts.count(points, "punto", "punti"));
@@ -68,14 +75,15 @@ final class CardView extends HBox {
     }
 
     /**
+     * The place of the number is always there, so nothing moves when it comes.
+     *
      * @param points what the die in hand would add to the objective, 0 for nothing.
      */
     void showGain(int points) {
         getStyleClass().remove(GAINING);
-        header.getChildren().remove(gain);
+        gain.setVisible(points != 0);
         if (points == 0) return;
         gain.setText(Texts.signed(points));
-        header.getChildren().add(gain);
         getStyleClass().add(GAINING);
     }
 
@@ -98,6 +106,8 @@ final class CardView extends HBox {
                 ? Texts.badge("Segreto: " + Texts.colorName(card.color()).toLowerCase(Locale.ROOT), "color-badge")
                 : Texts.badge(Texts.count(card.amount(), "punto", "punti"), "quiet"));
         view.getStyleClass().add("objective");
+        view.gain.setText(Texts.signed(0));
+        view.gain.setManaged(true);
         if (secret) view.getStyleClass().add(Texts.colorStyle(card.color()));
         return view;
     }
