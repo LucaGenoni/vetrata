@@ -97,7 +97,7 @@ public class Player {
     }
 
     /**
-     * The favor tokens are as many as the difficulty of the window.
+     * The tokens are as many as the difficulty of the window.
      */
     void choosePlayerWindowPattern(int index) throws GameException {
         if (index < 0 || index >= the4WindowPattern.length) throw new GameException("Questa vetrata non esiste");

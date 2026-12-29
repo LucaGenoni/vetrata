@@ -3,6 +3,7 @@ import { openRoom } from "./p2p/p2p.mjs";
 import { joinServer } from "./ws.mjs";
 
 const RETRY_SECONDS = [0, 1, 3, 6];
+const MAX_MESSAGE = 300; // characters, less than the 1000 bytes that the program reads
 
 /**
  * Opens a room where every guest gets a line of its own to the Java program. If the line falls the bridge opens another
@@ -45,6 +46,8 @@ export function openBridge({ page, onState, onCount }) {
       };
       if (hello) line.send(hello);
       guest.onMessage = (message) => { // what arrived before is delivered now
+        // the program would close the line, and the new one would get the same message again
+        if (JSON.stringify(message).length > MAX_MESSAGE) return;
         if (message?.t === "hello") hello = message;
         line.send(message);
       };

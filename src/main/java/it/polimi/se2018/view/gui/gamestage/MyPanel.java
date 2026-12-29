@@ -86,7 +86,7 @@ class MyPanel extends HBox {
         if (now == null) return;
         total.setText(Texts.signed(now.total()).replace("+", ""));
         objectives.setText(Texts.signed(now.ofObjectives()) + " dagli obiettivi");
-        tokens.setText(Texts.signed(now.tokens()) + " dai segnalini favore");
+        tokens.setText(Texts.signed(now.tokens()) + " dai segnalini");
         emptyCells.setText(Texts.signed(-now.emptyCells()) + " dalle caselle vuote");
     }
 }

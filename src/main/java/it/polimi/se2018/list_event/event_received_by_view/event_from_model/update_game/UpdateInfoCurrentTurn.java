@@ -4,7 +4,7 @@ import it.polimi.se2018.list_event.event_received_by_view.event_from_model.Event
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.ViewModelVisitor;
 
 /**
- * Updates a single dice Stack of the RoundTrack
+ * Updates the round and the turn
  *
  * @author Luca Genoni
  * @author Matteo Formentin

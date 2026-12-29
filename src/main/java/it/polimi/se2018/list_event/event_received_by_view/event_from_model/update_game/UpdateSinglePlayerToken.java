@@ -4,7 +4,7 @@ import it.polimi.se2018.list_event.event_received_by_view.event_from_model.Event
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.ViewModelVisitor;
 
 /**
- * Updates the favor Tokens and the points of one player
+ * Updates the tokens of one player
  *
  * @author Luca Genoni
  * @author Matteo Formentin

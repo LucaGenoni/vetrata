@@ -1,5 +1,6 @@
 package it.polimi.se2018;
 
+import it.polimi.se2018.network.EventFilter;
 import it.polimi.se2018.network.server.ServerConsole;
 import it.polimi.se2018.view.cli.CliController;
 import it.polimi.se2018.view.cli.CliParser;
@@ -24,6 +25,7 @@ public class VetrataLauncher {
     }
 
     public static void main(String[] args) {
+        EventFilter.protectProgram();
         try {
             switch (args.length == 0 ? "" : args[0]) {
                 case "" -> openWindow();

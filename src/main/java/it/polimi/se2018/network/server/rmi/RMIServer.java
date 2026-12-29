@@ -20,6 +20,7 @@ import java.rmi.server.UnicastRemoteObject;
  */
 public class RMIServer extends AbstractServer {
     public static final String SERVICE_NAME = "MyServer";
+    private static final int MAX_CONNECTIONS = 200;
     private static final int RESPONSE_TIMEOUT = 15_000;
 
     private final String host;
@@ -36,6 +37,8 @@ public class RMIServer extends AbstractServer {
 
     @Override
     public void startServer() throws ServerStartException {
+        EventFilter.protectProgram();
+        System.setProperty("sun.rmi.transport.tcp.maxConnectionThreads", String.valueOf(MAX_CONNECTIONS));
         // a client that never answers must not keep a thread forever
         System.setProperty("sun.rmi.transport.tcp.responseTimeout", String.valueOf(RESPONSE_TIMEOUT));
         try {

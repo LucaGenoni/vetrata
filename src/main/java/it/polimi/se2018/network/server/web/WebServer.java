@@ -8,7 +8,6 @@ import it.polimi.se2018.web.JsonWriter;
 import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.InetAddress;
 import java.net.Socket;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
@@ -29,9 +28,6 @@ public class WebServer extends TcpServer {
 
     private static final Duration REQUEST_TIME = Duration.ofSeconds(10);
     private static final Duration RESPONSE_TIME = Duration.ofSeconds(60);
-    private static final int MAX_CONNECTIONS = 200;
-    // the players that come through the bridge share the address of this computer
-    private static final int MAX_CONNECTIONS_PER_ADDRESS = 50;
     // a site can give its name to the address of this computer, but it can't own a number
     private static final Pattern NUMERIC_HOST = Pattern.compile("\\d{1,3}(\\.\\d{1,3}){3}|\\[[0-9a-f:.]+]");
 
@@ -40,7 +36,6 @@ public class WebServer extends TcpServer {
     private final String name;
     private final String address;
     private volatile Invite invite;
-    private final ConnectionLimit limit = new ConnectionLimit(MAX_CONNECTIONS, MAX_CONNECTIONS_PER_ADDRESS);
 
     /**
      * @param port    port to open, 0 to take a free one.
@@ -88,14 +83,10 @@ public class WebServer extends TcpServer {
 
     @Override
     protected void serve(Socket socket) {
-        InetAddress client = socket.getInetAddress();
-        boolean entered = limit.enter(client);
         try (socket) {
-            if (entered) answer(socket);
+            answer(socket);
         } catch (IOException ex) {
             LOGGER.log(Level.FINE, "Browser gone", ex);
-        } finally {
-            if (entered) limit.leave(client);
         }
     }
 

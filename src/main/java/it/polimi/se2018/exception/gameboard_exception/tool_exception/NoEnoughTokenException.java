@@ -4,6 +4,6 @@ import it.polimi.se2018.exception.gameboard_exception.player_state_exception.Pla
 
 public class NoEnoughTokenException extends PlayerException {
     public NoEnoughTokenException() {
-        super("Non hai abbastanza segnalini favore");
+        super("Non hai abbastanza segnalini");
     }
 }

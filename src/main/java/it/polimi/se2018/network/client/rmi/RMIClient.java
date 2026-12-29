@@ -35,6 +35,7 @@ public class RMIClient extends AbstractClient {
 
     @Override
     protected void openConnection() throws IOException {
+        EventFilter.protectProgram();
         receiver = null;
         session = null;
         String callbackAddress = findCallbackAddress();

@@ -51,8 +51,8 @@ class TestLocalNetwork {
     @Test
     void amongTheRealCardsTheOneWithTheRouteWins() {
         assertChosen("10.0.0.5", "10.0.0.5", WIFI, card("eth0 eth0", "10.0.0.5"));
-        assertChosen("192.168.1.20", OFFLINE, card("eth0 eth0", "131.175.1.1"), WIFI);
-        assertChosen("131.175.1.1", OFFLINE, card("eth0 eth0", "131.175.1.1"));
+        assertChosen("192.168.1.20", OFFLINE, card("eth0 eth0", "198.51.100.1"), WIFI);
+        assertChosen("198.51.100.1", OFFLINE, card("eth0 eth0", "198.51.100.1"));
     }
 
     @Test

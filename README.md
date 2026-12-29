@@ -1,7 +1,7 @@
 # Vetrata
 
 A game of dice and stained glass windows in Java, for 2 to 4 players over the network, from computers and phones.
-Matteo Formentin, Luca Genoni and Davide Mammarella wrote it together in 2018 for the final project of Software
+Play it at [lucagenoni.github.io/vetrata](https://lucagenoni.github.io/vetrata/). Matteo Formentin, Luca Genoni and Davide Mammarella wrote it together in 2018 for the final project of Software
 Engineering at Politecnico di Milano, inspired by the board game Sagrada. The code was revised in 2026.
 
 The server runs many games at the same time. The players of a game can use different clients, command line, graphic
@@ -10,6 +10,8 @@ The server runs many games at the same time. The players of a game can use diffe
 The web page in `docs` also plays without a server: the same Java code, compiled to WebAssembly, runs in the page of
 who opens the room, and the others connect directly to it with WebRTC. A public MQTT broker carries only the first
 contact, encrypted with a key that is in the invitation link. Some mobile networks do not allow direct connections.
+The public STUN servers of Google and Cloudflare tell each device its own address; who plays together can see the
+address of the others.
 
 ## Run
 
@@ -56,7 +58,7 @@ the game board to the players, Factory for the dice and the clients.
 
 ## Tests
 
-`mvn test` runs 329 tests in about 40 seconds. One of them plays 300 random games, with right and wrong moves, and
+`mvn test` runs 342 tests in about 40 seconds. One of them plays 300 random games, with right and wrong moves, and
 after each move checks that no die is lost, that dice with the same color or value never touch, and that every client
 sees the same game as the server. The points are counted a second time in another way. Another test plays two games at
 the same time through RMI and sockets, and another one mixes them with two web pages. `scripts/web-test.mjs` plays
@@ -65,5 +67,5 @@ test -Dtest=RandomGamesTest -DargLine=-Dgames=5000`.
 
 ## Rights
 
-All rights reserved. The code is published for reference. This is a university project, not connected with the authors
+All rights reserved, except for the third-party parts, that have [their own licenses](docs/licenses/README.md). The code is published for reference. This is a university project, not connected with the authors
 or the publisher of Sagrada.

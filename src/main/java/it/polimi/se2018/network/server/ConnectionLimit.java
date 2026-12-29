@@ -1,4 +1,4 @@
-package it.polimi.se2018.network.server.web;
+package it.polimi.se2018.network.server;
 
 import java.net.InetAddress;
 import java.util.HashMap;
