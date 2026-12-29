@@ -1,0 +1,82 @@
+package it.polimi.se2018.web;
+
+import it.polimi.se2018.network.server.room.RoomSettings;
+import org.teavm.jso.JSExport;
+import org.teavm.jso.JSFunctor;
+import org.teavm.jso.JSObject;
+
+/**
+ * What the page can call, through docs/game/host.mjs.
+ */
+public final class WebHost {
+
+    @JSFunctor
+    public interface ViewFunction extends JSObject {
+        void show(int seat, String view);
+    }
+
+    /**
+     * A room seen from JavaScript.
+     */
+    public interface PageRoom extends JSObject {
+        /**
+         * @return the number of the seat, or why the player can't enter.
+         */
+        String join(String name);
+
+        void leave(int seat);
+
+        String start();
+
+        void action(int seat, String json);
+
+        void down(int seat);
+
+        void up(int seat);
+    }
+
+    private record ExportedRoom(WebRoom room) implements PageRoom {
+
+        @Override
+        public String join(String name) {
+            try {
+                return String.valueOf(room.join(name));
+            } catch (IllegalArgumentException ex) {
+                return ex.getMessage();
+            }
+        }
+
+        @Override
+        public void leave(int seat) {
+            room.leave(seat);
+        }
+
+        @Override
+        public String start() {
+            return room.start();
+        }
+
+        @Override
+        public void action(int seat, String json) {
+            room.action(seat, json);
+        }
+
+        @Override
+        public void down(int seat) {
+            room.down(seat);
+        }
+
+        @Override
+        public void up(int seat) {
+            room.up(seat);
+        }
+    }
+
+    private WebHost() {
+    }
+
+    @JSExport
+    public static PageRoom createRoom(Clock clock, ViewFunction onView) {
+        return new ExportedRoom(new WebRoom(RoomSettings.load(), new BrowserTimer(clock), onView::show));
+    }
+}

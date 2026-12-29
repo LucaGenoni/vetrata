@@ -1,90 +1,52 @@
 package it.polimi.se2018.view.gui.stage;
 
-import it.polimi.se2018.list_event.event_received_by_server.event_for_server.event_pre_game.LoginRequest;
-import javafx.geometry.Pos;
-import javafx.scene.Scene;
+import it.polimi.se2018.view.gui.PlayerActions;
+import it.polimi.se2018.view.gui.gamestage.Texts;
 import javafx.scene.control.Button;
-import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
-import javafx.scene.layout.GridPane;
-import javafx.stage.Modality;
-import javafx.stage.Stage;
-import javafx.stage.StageStyle;
-
-import static it.polimi.se2018.alternative_network.client.ClientFactory.getClientFactory;
-
+import javafx.scene.control.TextFormatter;
+import javafx.scene.layout.HBox;
 
 /**
- * class that handle the EventPreGame to the server
+ * The screen for the choice of the nickname.
  *
  * @author Luca Genoni
  */
-public class Login {
-
-    private Stage stage;
-    private Scene loginScene;
-    private LoginRequest packet;
-
-
+public class Login extends Form {
 
     /**
-     * Constructor
-     *
-     * @param owner of the stage for this class
+     * The server refuses longer names.
      */
-    public Login() {
-        GridPane form = new GridPane();
-        loginScene = new Scene(form, 250, 150);
-        //gridPane design
-        form.setAlignment(Pos.CENTER);
-        form.setHgap(5);
-        form.setVgap(10);
+    private static final int LONGEST_NAME = 20;
 
+    private final PlayerActions actions;
+    private final TextField nickname = new TextField();
+    private final Button enter = Texts.button("Entra", this::login);
 
-        //GridPane children
-        TextField nameInput = new TextField();
-        Label ip = new Label("Nickname:");
-        ip.setLabelFor(nameInput);
-        form.addRow(0, ip, nameInput);
-
-        //escape
-        Button connect = new Button("EventPreGame");
-        Button back = new Button("Back");
-        form.addRow(2, back, connect);
-        //components action
-        connect.setOnAction(e -> {
-            //TODO creare il pachetto di login e inviarlo
-            packet = new LoginRequest(nameInput.getText());
-            stage.close();
-        });
-        back.setOnAction(e -> getClientFactory().getAbstractClient().shutDownClient2());
+    public Login(PlayerActions actions) {
+        super("Scegli un nome");
+        this.actions = actions;
+        nickname.setPromptText("Lascialo vuoto per un nome casuale");
+        nickname.setTextFormatter(new TextFormatter<String>(
+                change -> change.getControlNewText().length() <= LONGEST_NAME ? change : null));
+        enter.setDefaultButton(true);
+        enter.getStyleClass().add("primary");
+        addAll(field("Nome", nickname), new HBox(8, enter, Texts.button("Indietro", actions::disconnect)));
     }
 
     /**
-     * for get the stage of the waiting
+     * Lets the player write a name, or another one if the server refused the last.
      *
-     * @return the stage where the waiting is running
+     * @param error why the server refused the name, empty at the first attempt.
      */
-    public Stage getStage() {
-        return stage;
+    public void open(String error) {
+        enter.setDisable(false);
+        showMessage(error, true);
     }
 
-    /**
-     * Method for display the login
-     *
-     * @return true if login is successful, false otherwise
-     */
-    public LoginRequest display(Stage owner) {
-        packet=null;
-        stage = new Stage(StageStyle.UTILITY);
-        stage.initModality(Modality.APPLICATION_MODAL);
-        stage.initOwner(owner);
-        stage.setResizable(false);
-        stage.setScene(loginScene);
-        stage.setOnCloseRequest(e -> {
-            getClientFactory().getAbstractClient().shutDownClient2();
-        });
-        stage.showAndWait();
-        return packet;
+    private void login() {
+        enter.setDisable(true);
+        showMessage("Accesso in corso.", false);
+        actions.login(nickname.getText().strip());
     }
 }

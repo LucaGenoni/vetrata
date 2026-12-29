@@ -1,6 +1,5 @@
 package it.polimi.se2018.list_event.event_received_by_view.event_from_model;
 
-
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.notify_connection.UpdatePlayerConnectionDuringGame;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.notify_connection.UpdatePlayerConnectionSetUp;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.setup.*;
@@ -14,13 +13,10 @@ import it.polimi.se2018.list_event.event_received_by_view.event_from_model.updat
  * @author Matteo Formentin
  */
 public interface ViewModelVisitor {
-    //**********************************************from Model**************************************
-
     //event before the setup and during
     void visit(UpdatePlayerConnectionDuringGame event);
 
     void visit(UpdatePlayerConnectionSetUp event);
-
 
     //setup update
     void visit(UpdateNamePlayers event);
@@ -56,6 +52,4 @@ public interface ViewModelVisitor {
 
     //endgame
     void visit(UpdateStatPodium event);
-
-
 }

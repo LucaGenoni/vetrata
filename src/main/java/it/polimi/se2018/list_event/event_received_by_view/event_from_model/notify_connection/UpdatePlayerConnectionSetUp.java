@@ -4,15 +4,14 @@ import it.polimi.se2018.list_event.event_received_by_view.event_from_model.Event
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.ViewModelVisitor;
 
 /**
- * Extends EventClient, updates the initial length of the RoundTrack
+ * A player joined or left the room before the start of the game
  *
  * @author Luca Genoni
  * @author Matteo Formentin
  */
 public class UpdatePlayerConnectionSetUp extends EventClientFromModel {
-
-    private String nickname;
-    private boolean connected;
+    private final String nickname;
+    private final boolean connected;
 
     public UpdatePlayerConnectionSetUp(String nickname, boolean connected) {
         this.nickname = nickname;
@@ -23,21 +22,12 @@ public class UpdatePlayerConnectionSetUp extends EventClientFromModel {
         return nickname;
     }
 
-    public void setNickname(String nickname) {
-        this.nickname = nickname;
-    }
-
     public boolean isConnected() {
         return connected;
-    }
-
-    public void setConnected(boolean connected) {
-        this.connected = connected;
     }
 
     @Override
     public void acceptModelEvent(ViewModelVisitor visitor) {
         visitor.visit(this);
     }
-
 }

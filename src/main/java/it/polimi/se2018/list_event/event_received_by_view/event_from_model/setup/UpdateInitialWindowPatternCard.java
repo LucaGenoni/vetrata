@@ -5,14 +5,14 @@ import it.polimi.se2018.list_event.event_received_by_view.event_from_model.ViewM
 import it.polimi.se2018.model.card.window_pattern_card.WindowPatternCard;
 
 /**
- * Extends EventClient, updates the initial windows Pattern
+ * Updates the initial windows Pattern
  *
  * @author Luca Genoni
  * @author Matteo Formentin
  */
 public class UpdateInitialWindowPatternCard extends EventClientFromModel {
-    private int indexPlayer;
-    private WindowPatternCard[] initialWindowPatternCard;
+    private final int indexPlayer;
+    private final WindowPatternCard[] initialWindowPatternCard;
 
     public UpdateInitialWindowPatternCard(int indexPlayer, WindowPatternCard[] initialWindowPatternCard) {
         this.indexPlayer = indexPlayer;
@@ -35,5 +35,4 @@ public class UpdateInitialWindowPatternCard extends EventClientFromModel {
     public void acceptModelEvent(ViewModelVisitor visitor) {
         visitor.visit(this);
     }
-
 }

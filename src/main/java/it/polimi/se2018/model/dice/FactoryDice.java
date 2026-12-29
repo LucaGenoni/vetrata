@@ -1,14 +1,19 @@
 package it.polimi.se2018.model.dice;
 
-import it.polimi.se2018.exception.gameboard_exception.tool_exception.ValueDiceWrongException;
-
 /**
- * FactoryDice follow the rule of a factory pattern method and implements also a method for remove one dice from the game
+ * Where the dice of a game come from.
  *
  * @author Luca Genoni
  */
 public interface FactoryDice {
-    Dice createDice() throws ValueDiceWrongException;
 
+    /**
+     * @return a new die, already rolled, or null if there are no more dice.
+     */
+    Dice createDice();
+
+    /**
+     * Puts a die back, it can be drawn again.
+     */
     void removeDice(Dice dice);
 }

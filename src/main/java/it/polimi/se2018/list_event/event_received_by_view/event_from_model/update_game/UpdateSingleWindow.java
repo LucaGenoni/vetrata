@@ -5,14 +5,14 @@ import it.polimi.se2018.list_event.event_received_by_view.event_from_model.ViewM
 import it.polimi.se2018.model.card.window_pattern_card.WindowPatternCard;
 
 /**
- * Extends EventClient, updates a single window
+ * Updates a single window
  *
  * @author Luca Genoni
  * @author Matteo Formentin
  */
 public class UpdateSingleWindow extends EventClientFromModel {
-    private int indexPlayer;
-    private WindowPatternCard windowPatternCard;
+    private final int indexPlayer;
+    private final WindowPatternCard windowPatternCard;
 
     public UpdateSingleWindow(int indexPlayer, WindowPatternCard windowPatternCard) {
         this.indexPlayer = indexPlayer;
@@ -31,5 +31,4 @@ public class UpdateSingleWindow extends EventClientFromModel {
     public void acceptModelEvent(ViewModelVisitor visitor) {
         visitor.visit(this);
     }
-
 }

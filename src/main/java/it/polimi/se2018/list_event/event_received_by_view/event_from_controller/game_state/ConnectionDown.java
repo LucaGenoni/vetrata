@@ -4,9 +4,8 @@ import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.ViewControllerVisitor;
 
 public class ConnectionDown extends EventClientFromController {
-
-    private String cause;
-    private boolean disconnectionWasRequested;
+    private final String cause;
+    private final boolean disconnectionWasRequested;
 
     public ConnectionDown(String cause, boolean disconnectionWasRequested) {
         this.cause = cause;

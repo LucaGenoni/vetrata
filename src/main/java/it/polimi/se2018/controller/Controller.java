@@ -1,515 +1,419 @@
 package it.polimi.se2018.controller;
 
-import it.polimi.se2018.alternative_network.newserver.room.GameRoom;
-import it.polimi.se2018.controller.effect.DicePoolEffect;
-import it.polimi.se2018.controller.effect.EffectGame;
-import it.polimi.se2018.controller.effect.EndTurn;
-import it.polimi.se2018.controller.effect.InsertDice;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.GamePaused;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.Countdown;
 import it.polimi.se2018.exception.GameException;
 import it.polimi.se2018.exception.gameboard_exception.CurrentPlayerException;
-import it.polimi.se2018.exception.gameboard_exception.GameIsOverException;
-import it.polimi.se2018.exception.gameboard_exception.WindowPatternAlreadyTakenException;
-import it.polimi.se2018.exception.gameboard_exception.WindowSettingCompleteException;
 import it.polimi.se2018.exception.gameboard_exception.player_state_exception.AlreadyPlaceANewDiceException;
 import it.polimi.se2018.exception.gameboard_exception.player_state_exception.AlreadyUseToolCardException;
-import it.polimi.se2018.exception.gameboard_exception.player_state_exception.PlayerException;
 import it.polimi.se2018.list_event.event_received_by_server.event_for_game.ControllerVisitor;
 import it.polimi.se2018.list_event.event_received_by_server.event_for_game.EventController;
 import it.polimi.se2018.list_event.event_received_by_server.event_for_game.event_controller.*;
 import it.polimi.se2018.list_event.event_received_by_view.EventClient;
-import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.EventClientFromController;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_controller.*;
-import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_input.SelectCellOfWindow;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_input.SelectInitialWindowPatternCard;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_input.SelectToolCard;
 import it.polimi.se2018.model.GameBoard;
+import it.polimi.se2018.model.Player;
 import it.polimi.se2018.model.UpdaterView;
-import it.polimi.se2018.utils.TimerCallback;
-import it.polimi.se2018.utils.TimerThread;
+import it.polimi.se2018.model.card.ToolCard;
+import it.polimi.se2018.model.card.window_pattern_card.WindowPatternCard;
+import it.polimi.se2018.model.effect.DrawDice;
+import it.polimi.se2018.model.effect.EffectGame;
+import it.polimi.se2018.model.effect.InsertDice;
+import it.polimi.se2018.utils.Timer;
 
-import java.io.FileInputStream;
-import java.util.LinkedList;
-import java.util.Properties;
+import java.time.Duration;
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Queue;
+import java.util.Random;
+import java.util.function.IntFunction;
+import java.util.stream.IntStream;
 
 /**
- * Class that implements the {@code ControllerVisitor} for execute the event that the view produced
+ * Runs a game: receives the events of the players, checks whose turn it is and answers with the next request.
+ * The events can arrive from any thread, they are handled one at a time.
  *
  * @author Matteo Formentin
  * @author Luca Genoni
  */
-public class Controller implements ControllerVisitor, TimerCallback {
-    long PLAYER_TIMEOUT; //ms!!
-    private GameBoard gameBoard;
-    private String[] playersName;
-    private boolean restoreAble;
-    //Server in cui si setterà la partita
-    private GameRoom gameRoom;
-    //Lista di effetti da eseguire uno alla volta e spostati nello store una volta terminati
-    private LinkedList<EffectGame> effectToRead;
-    private int currentEffect;
-    //Lista di effetti andati a buon fine e memorizzati. qui avviene il ripescagglio degli undo che rimette
-    private LinkedList<EffectGame> effectGamesStored;
-    private TimerThread playerTimeout;
-    private UpdaterView updaterView;
-
-    private boolean started;
-    //   private boolean timer;
+public class Controller implements ControllerVisitor {
+    private final GameBoard gameBoard;
+    private final UpdaterView updaterView;
+    private final GameListener listener;
+    private final Timer timer;
+    private final GameTimes times;
+    private final int numberOfPlayers;
+    private final boolean[] online;
+    private final Queue<Runnable> tasks = new ArrayDeque<>();
+    private boolean running;
+    private boolean ended;
+    private boolean paused;
+    private int turnCounter;
+    private Move move;
 
     /**
-     * Controller constructor.
-     *
-     * @param playerName server on when the game is on.
+     * @param names     names of the players.
+     * @param listener  receives the events for the players.
+     * @param timer     countdown of the game.
      */
-    public Controller(String[] playerName, GameRoom room) {
-        //set up actual game
-        this.gameRoom = room;
-        this.playersName = playerName;
-        playersName = new String[playerName.length];
-        System.out.println(playerName.length);
-        gameBoard = new GameBoard(playerName);
-        updaterView = new UpdaterView(gameBoard, room);
-        //set up utils for the game
-        restoreAble = false;
-        try {
-            Properties configProperties = new Properties();
-
-            String timeConfig = "src/resources/configurations/gameroom_configuration.properties";
-            FileInputStream inputConnection = new FileInputStream(timeConfig);
-
-            configProperties.load(inputConnection);
-            // SERVER ADDRESS LOAD
-            PLAYER_TIMEOUT = Integer.parseInt(configProperties.getProperty("turnTimeout")) * 1000;
-        } catch (Exception e) {
-            PLAYER_TIMEOUT = 90 * 1000;
-            System.out.println("Errore caricamento");
-        }
-        playerTimeout = new TimerThread(this, PLAYER_TIMEOUT);
-        //  timer = false;
-        //List for effect
-        effectToRead = new LinkedList<>();
-        currentEffect = 0;
-        effectGamesStored = new LinkedList<>();
-        started = false;
+    public Controller(String[] names, GameListener listener, Timer timer, GameTimes times) {
+        this(names, listener, timer, times, new Random(), List.of());
     }
 
     /**
-     * Starter for controller.
-     * This method start the game board.
+     * @param customWindows windows to add to the ones of the game.
+     */
+    public Controller(String[] names, GameListener listener, Timer timer, GameTimes times, Random random,
+                      List<WindowPatternCard> customWindows) {
+        this.listener = listener;
+        this.timer = timer;
+        this.times = times;
+        numberOfPlayers = names.length;
+        online = new boolean[numberOfPlayers];
+        Arrays.fill(online, true);
+        gameBoard = new GameBoard(names, random, customWindows);
+        updaterView = new UpdaterView(gameBoard, listener);
+    }
+
+    GameBoard getGameBoard() {
+        return gameBoard;
+    }
+
+    // ---- requests from the outside
+
+    /**
+     * Deals the cards and asks everyone to choose a window.
      */
     public void startController() {
-        gameBoard.startGame(updaterView);
-        sendInitCommand();
+        execute(() -> {
+            gameBoard.startGame(updaterView);
+            updaterView.updateInfoStart();
+            sendToAll(i -> new StartGame());
+            sendToAll(i -> new ShowAllCards());
+            startTimer(times.turn(), this::chooseMissingWindows);
+            sendToAll(i -> new SelectInitialWindowPatternCard());
+        });
+    }
+
+    public void sendEventToController(EventController event) {
+        execute(() -> {
+            if (!paused) event.acceptInGame(this);
+        });
     }
 
     /**
-     * Method used to end the game.
-     * It stop the game run by the gameboard and send the event to the view.
+     * The player is disconnected: the others go on without waiting, but a player alone waits for a return.
+     * If everyone is gone the game waits for the same time, then it ends.
      */
-    public void endGame() {
-        gameBoard.setStopGame(true);
-        playerTimeout.shutdown();
-
-        for (int i = 0; i < playersName.length; i++) {
-            EndGame endGame = new EndGame();
-            endGame.setPlayerId(i);
-            sendEventToView(endGame);
-        }
-        if (gameRoom != null) gameRoom.resetOrStoreGameRoom(effectGamesStored);
+    public void playerDown(int index) {
+        execute(() -> {
+            if (!online[index]) return;
+            online[index] = false;
+            if (paused) return;
+            if (playersOnline().count() <= 1) pause();
+            else if (!gameBoard.isEveryWindowSet()) chooseWindow(index);
+            else if (index == gameBoard.getIndexCurrentPlayer()) endTurn();
+        });
     }
 
     /**
-     * Method used to notify a player disconnection.
-     *
-     * @param index ID of the player in the game.
-     */
-
-
-    /**
-     * Method used to notify a player win caused from the disconnection of the other players.
-     *
-     * @param winnerId ID of the winner player.
-     */
-    public void winBecauseOfDisconnection(int winnerId) {
-        //TODO vittoria a tavolino per mancanza di player
-        MessageOk packet = new MessageOk("SEI L'ULTIMO GIOCATORE CONNESSO. HAI VINTO!", false);
-        packet.setPlayerId(winnerId);
-        sendEventToView(packet);
-    }
-
-    /**
-     * Method used to set the game for a player when he made a RElogin.
+     * The player is back: receives the state of the game and plays again when the turn comes.
      */
     public void playerUp(int index) {
-        updaterView.updateInfoReLogin(index);
+        execute(() -> {
+            online[index] = true;
+            updaterView.updateInfoReLogin(index);
+            send(index, new StartGame());
+            if (gameBoard.isEveryWindowSet()) send(index, new InitialEnded());
+            if (paused && playersOnline().count() > 1) {
+                resume();
+                return;
+            }
+            send(index, new Countdown(timer.getTimeLeft()));
+            if (paused) send(index, new GamePaused());
+            else if (gameBoard.isEveryWindowSet()) send(index, new WaitYourTurn(gameBoard.getIndexCurrentPlayer()));
+        });
+    }
 
-        StartGame packet = new StartGame();
-        packet.setPlayerId(index);
-        sendEventToView(packet);
-        if (started) {
-            EventClientFromController packet2 = new SelectInitialWindowPatternCard();
-            packet.setPlayerId(index);
-            sendEventToView(packet);
+    // ---- waiting for a return
+
+    private void pause() {
+        paused = true;
+        try {
+            stopMove();
+        } catch (GameException ex) {
+            throw new IllegalStateException(ex);
+        }
+        startTimer(times.comeBack(), this::winBecauseOfDisconnection);
+        sendToAll(i -> new GamePaused());
+    }
+
+    /**
+     * The turn, or the choice of the windows, starts again from the beginning.
+     */
+    private void resume() {
+        paused = false;
+        if (gameBoard.isEveryWindowSet()) {
+            beginTurn();
+            return;
+        }
+        startTimer(times.turn(), this::chooseMissingWindows);
+        playersOnline().filter(i -> !hasWindow(i)).forEach(i -> send(i, new SelectInitialWindowPatternCard()));
+        IntStream.range(0, numberOfPlayers).filter(i -> !online[i]).forEach(this::chooseWindow);
+    }
+
+    private boolean hasWindow(int player) {
+        return gameBoard.getPlayer(player).getPlayerWindowPattern() != null;
+    }
+
+    /**
+     * Starts the countdown and shows it to everyone. What was meant for the previous one is no longer valid.
+     */
+    private void startTimer(Duration length, Runnable onExpired) {
+        int thisTurn = ++turnCounter;
+        timer.start(length, () -> execute(() -> {
+            if (thisTurn == turnCounter) onExpired.run();
+        }));
+        sendToAll(i -> new Countdown(timer.getTimeLeft()));
+    }
+
+    /**
+     * Runs the tasks one at a time and in order. A task can cause another one, for example when sending an event finds
+     * out that a player is gone: it waits for the end of the first.
+     */
+    private synchronized void execute(Runnable task) {
+        if (ended) return;
+        tasks.add(task);
+        if (running) return;
+        running = true;
+        try {
+            while (!tasks.isEmpty() && !ended) tasks.remove().run();
+        } finally {
+            tasks.clear();
+            running = false;
         }
     }
 
+    // ---- answers to the players
 
-    /**
-     * Method used to set the initial game.
-     * It show the initial cards to the player and ask the player to choose the window pattern card.
-     */
-    public void sendInitCommand() {
-
-        updaterView.updateInfoStart();
-
-        for (int j = 0; j < playersName.length; j++) {
-            StartGame waitSetUp = new StartGame();
-            waitSetUp.setPlayerId(j);
-            sendEventToView(waitSetUp);
-        }
-
-        for (int j = 0; j < playersName.length; j++) {
-            ShowAllCards waitSetUp = new ShowAllCards();
-            waitSetUp.setPlayerId(j);
-            sendEventToView(waitSetUp);
-        }
-        //after showing the info ask the player to choose the window
-        for (int i = 0; i < playersName.length; i++) {
-            SelectInitialWindowPatternCard packet = new SelectInitialWindowPatternCard();
-            packet.setPlayerId(i);
-            sendEventToView(packet);
-        }
-        //TODO Start the timer per la selezione della window
-        System.err.println("Iniziato il gioco, inviati tutti i pacchetti per l'inizio del game");
+    private void send(int player, EventClient event) {
+        event.setPlayerId(player);
+        listener.sendEventToView(event);
     }
 
-    // EX UPDATE
-
-    /**
-     * Method used to send an event to the controller (server).
-     *
-     * @param event event that will be unleashed on the game.
-     */
-    public void sendEventToController(EventController event) {
-        if (!gameBoard.isStopGame()) event.acceptInGame(this);
+    private void sendToAll(IntFunction<EventClient> event) {
+        IntStream.range(0, numberOfPlayers).forEach(i -> send(i, event.apply(i)));
     }
 
-    //the handler respond with this method
-
-    /**
-     * Method used to send an event to the view.
-     *
-     * @param event event that will be unleashed on the view.
-     */
-    private void sendEventToView(EventClient event) {
-        gameRoom.sendEventToView(event);
+    private void sendError(int player, GameException ex, boolean showMenuTurn) {
+        send(player, new MessageError(ex.getMessage(), showMenuTurn));
     }
 
-    //------------------------------------------------------------------------------------------------------------------
-    // VISITOR PATTERN
-    //------------------------------------------------------------------------------------------------------------------
+    private IntStream playersOnline() {
+        return IntStream.range(0, numberOfPlayers).filter(i -> online[i]);
+    }
 
-    /**
-     * Method of the Visitor Pattern, event received from the view to let the player pick a window.
-     *
-     * @param event ControllerSelectInitialWindowPatternCard event that indicate the selection of the initial window pattern card.
-     */
+    // ---- choice of the window
+
     @Override
     public void visit(ControllerSelectInitialWindowPatternCard event) {
+        int player = event.getPlayerId();
+        boolean alreadyChosen = hasWindow(player);
         try {
-            gameBoard.setWindowOfPlayer(event.getPlayerId(), event.getSelectedIndex());
-            MessageOk packet = new MessageOk("Hai scelto la window Pattern.", false, true);
-            packet.setPlayerId(event.getPlayerId());
-            sendEventToView(packet);
-        } catch (WindowSettingCompleteException ex) {
-            started = true;
-            //all the window are set
-            for (int i = 0; i < playersName.length; i++) {
-                EventClient packetFineInit = new InitialEnded();
-                packetFineInit.setPlayerId(i);
-                sendEventToView(packetFineInit);
-            }
-            sendWaitTurnToAllTheNonCurrent(gameBoard.getIndexCurrentPlayer());
-            StartPlayerTurn turnPacket = new StartPlayerTurn();
-            turnPacket.setPlayerId(gameBoard.getIndexCurrentPlayer());
-            sendEventToView(turnPacket);
-            //TODO fermare il timout per l'init e iniziare quello per il round.
-            playerTimeout.shutdown();
-            playerTimeout.startThread(gameBoard.getIndexCurrentPlayer());
-        } catch (WindowPatternAlreadyTakenException ex) {
-            //window already chosen
-            MessageError packetError = new MessageError(ex.getMessage(), false, true);
-            packetError.setPlayerId(event.getPlayerId());
-            sendEventToView(packetError);
-        } catch (Exception ex) {
-            //strange exception retry the input
-            MessageError packetError = new MessageError(ex.getMessage(), false, true);
-            packetError.setPlayerId(event.getPlayerId());
-            sendEventToView(packetError);
-            SelectInitialWindowPatternCard packet = new SelectInitialWindowPatternCard();
-            packet.setPlayerId(event.getPlayerId());
-            sendEventToView(packet);
+            setWindow(player, event.getSelectedIndex());
+        } catch (GameException ex) {
+            send(player, new MessageError(ex.getMessage(), false));
+            if (!alreadyChosen) send(player, new SelectInitialWindowPatternCard());
         }
     }
 
+    private void setWindow(int player, int index) throws GameException {
+        gameBoard.setWindowOfPlayer(player, index);
+        send(player, new MessageOk("Hai scelto la tua vetrata", false));
+        if (!gameBoard.isEveryWindowSet()) return;
+        sendToAll(i -> new InitialEnded());
+        beginTurn();
+    }
+
     /**
-     * Method of the Visitor Pattern, event received from the view to let the player initiate the move draw and place a die.
-     *
-     * @param event ControllerMoveDrawAndPlaceDie event that let the player moving, drawning and placing a dice.
+     * Chooses the first window for who is disconnected or didn't choose in time.
      */
+    private void chooseWindow(int player) {
+        if (hasWindow(player)) return;
+        try {
+            setWindow(player, 0);
+        } catch (GameException ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    private void chooseMissingWindows() {
+        IntStream.range(0, numberOfPlayers).forEach(this::chooseWindow);
+    }
+
+    // ---- turns
+
+    private void beginTurn() {
+        int current = gameBoard.getIndexCurrentPlayer();
+        if (!online[current]) {
+            endTurn();
+            return;
+        }
+        startTimer(times.turn(), this::turnExpired);
+        for (int i = 0; i < numberOfPlayers; i++) if (i != current) send(i, new WaitYourTurn(current));
+        send(current, new StartPlayerTurn(turnCounter));
+    }
+
+    private void turnExpired() {
+        send(gameBoard.getIndexCurrentPlayer(), new MoveTimeoutExpired());
+        endTurn();
+    }
+
+    private void endTurn() {
+        try {
+            stopMove();
+            gameBoard.nextPlayer(gameBoard.getIndexCurrentPlayer());
+        } catch (GameException ex) {
+            throw new IllegalStateException(ex);
+        }
+        if (gameBoard.isOver()) endGame();
+        else beginTurn();
+    }
+
+    private void winBecauseOfDisconnection() {
+        gameBoard.stopGame();
+        playersOnline().forEach(i ->
+                send(i, new MessageOk("Sei l'ultimo giocatore connesso: hai vinto!", false)));
+        endGame();
+    }
+
+    private void endGame() {
+        ended = true;
+        timer.stop();
+        sendToAll(i -> new EndGame());
+        listener.gameEnded();
+    }
+
+    /**
+     * A move made in a turn that is over is ignored: the player already knows that the time has expired.
+     *
+     * @return true if the player can move, otherwise the player is told to wait.
+     */
+    private boolean isInTurn(EventController event) {
+        if (gameBoard.isStopGame()) return false;
+        if (event.getPlayerId() != gameBoard.getIndexCurrentPlayer()) {
+            sendError(event.getPlayerId(), new CurrentPlayerException(), false);
+            return false;
+        }
+        return event.getTurn() == 0 || event.getTurn() == turnCounter;
+    }
+
+    @Override
+    public void visit(ControllerEndTurn event) {
+        if (isInTurn(event)) endTurn();
+    }
+
+    // ---- moves
+
     @Override
     public void visit(ControllerMoveDrawAndPlaceDie event) {
-        EffectGame insertDice = new InsertDice(true, true, true, true);
-        EffectGame drawDice = new DicePoolEffect(true);
-        LinkedList<EffectGame> newList = new LinkedList<>();
-        if (event.getPlayerId() == gameBoard.getIndexCurrentPlayer()) {
-            if (gameBoard.getPlayer(event.getPlayerId()).isHasPlaceANewDice()) {
-                showErrorMessage(new AlreadyPlaceANewDiceException(), event.getPlayerId(), true);
-            } else {
-                if (gameBoard.getPlayer(event.getPlayerId()).isHasDrawNewDice()) {
-                    newList.addLast(insertDice);
-                } else {
-                    newList.addLast(drawDice);
-                    newList.addLast(insertDice);
-                }
-                effectToRead = newList;
-                EventClient packet = effectToRead.getFirst().eventViewToAsk();
-                packet.setPlayerId(event.getPlayerId());
-                sendEventToView(packet);
-            }
-        } else {
-            showErrorMessage(new CurrentPlayerException(), event.getPlayerId(), false);
+        int index = event.getPlayerId();
+        if (!isInTurn(event)) return;
+        try {
+            stopMove();
+            Player player = gameBoard.getPlayer(index);
+            if (player.isHasPlaceANewDice()) throw new AlreadyPlaceANewDiceException();
+            EffectGame place = new InsertDice(true, true, true);
+            List<EffectGame> effects = player.isHasDrawNewDice() ? List.of(place) : List.of(new DrawDice(), place);
+            startMove(index, effects, false);
+        } catch (GameException ex) {
+            sendError(index, ex, true);
         }
     }
 
-    /**
-     * Method of the Visitor Pattern, event received from the view to let the player initiate the mode play a tool card.
-     *
-     * @param event ControllerMoveUseToolCard event that let the player moving an used toolcard.
-     */
     @Override
     public void visit(ControllerMoveUseToolCard event) {
-        if (event.getPlayerId() == gameBoard.getIndexCurrentPlayer()) {
-            if (gameBoard.getPlayer(event.getPlayerId()).isHasUsedToolCard()) {
-                showErrorMessage(new AlreadyUseToolCardException(), event.getPlayerId(), true);
-            } else {
-                SelectToolCard packet = new SelectToolCard();
-                packet.setPlayerId(event.getPlayerId());
-                sendEventToView(packet);
-            }
-        } else {
-            showErrorMessage(new CurrentPlayerException(), event.getPlayerId(), false);
-        }
-    }
-
-    /**
-     * Method of the Visitor Pattern, event received from the view to let the player end a turn.
-     *
-     * @param event ControllerEndTurn event that let the player ending a turn.
-     */
-    @Override
-    public synchronized void visit(ControllerEndTurn event) {
+        int index = event.getPlayerId();
+        if (!isInTurn(event)) return;
         try {
-            if (restoreAble && !gameBoard.getPlayer(event.getPlayerId()).getHandDice().isEmpty())
-                effectGamesStored.getLast().undo();
-            EffectGame endTurn = new EndTurn(false);
-            endTurn.doEffect(gameBoard, event.getPlayerId(), null);
-            effectGamesStored.addLast(endTurn);
-            effectToRead = new LinkedList<>();
-            restoreAble = false;
-            //send info
-            sendWaitTurnToAllTheNonCurrent(gameBoard.getIndexCurrentPlayer());
-            StartPlayerTurn turnPacket = new StartPlayerTurn();
-            turnPacket.setPlayerId(gameBoard.getIndexCurrentPlayer());
-            sendEventToView(turnPacket);
-            //Restart timer
-            playerTimeout.shutdown();
-            playerTimeout.startThread(gameBoard.getIndexCurrentPlayer());
-        } catch (GameIsOverException ex) {
-            endGame();
-            ex.printStackTrace();
-        } catch (CurrentPlayerException ex) {
-            System.out.println("Questa eccezione va catturata e non reinviata");
-            ex.printStackTrace();
-        } catch (Exception ex) {
-            showErrorMessage(ex, event.getPlayerId(), false);
-        }
-    }
-
-    /**
-     * Method of the Visitor Pattern, event received from the view to let the player selecting a dice from draft pool.
-     *
-     * @param event ControllerSelectDiceFromDraftPool event that let the player selecting dice from the draft pool.
-     */
-    @Override
-    public void visit(ControllerSelectDiceFromDraftPool event) {
-        try {
-            gameBoard.addNewDiceToHandFromDicePool(event.getPlayerId(), event.getIndex());
-            SelectCellOfWindow packet = new SelectCellOfWindow();
-            packet.setPlayerId(event.getPlayerId());
-            sendEventToView(packet);
-        } catch (CurrentPlayerException ex) {
-            showErrorMessage(ex, event.getPlayerId(), false);
-        } catch (Exception ex) {
-            showErrorMessage(ex, event.getPlayerId(), true);
-
-        }
-    }
-
-    @Override
-    public void visit(ControllerUndoDiceInsert event) {
-
-        try {
-            effectGamesStored.getLast().undo();
-
+            stopMove();
+            if (gameBoard.getPlayer(index).isHasUsedToolCard()) throw new AlreadyUseToolCardException();
+            send(index, new SelectToolCard());
         } catch (GameException ex) {
-            ex.printStackTrace();
+            sendError(index, ex, true);
         }
-
     }
 
-    /**
-     * Method of Visitor Pattern, event received from the view to let the player selecting a cell of the window pattern.
-     *
-     * @param event ControllerSelectCellOfWindow event that let the player selecting a cell of the window pattern.
-     */
     @Override
-    public void visit(ControllerSelectCellOfWindow event) {
-        try {
-            gameBoard.insertDice(event.getPlayerId(), event.getLine(), event.getColumn(), true);
-            EventClient packet = new MessageOk("la mossa si è conclusa con successo", true);
-            packet.setPlayerId(event.getPlayerId());
-            sendEventToView(packet);
-        } catch (CurrentPlayerException ex) {
-            showErrorMessage(ex, event.getPlayerId(), false);
-        } catch (Exception ex) {
-            showErrorMessage(ex, event.getPlayerId(), true);
-        }
-    }
-
-
-    /**
-     * Method of Visitor Pattern, event received from the view to let the player selecting a toolcard.
-     *
-     * @param event ControllerSelectToolCard event that let the player selecting a toolcard.
-     */
     public void visit(ControllerSelectToolCard event) {
+        int index = event.getPlayerId();
+        if (!isInTurn(event)) return;
         try {
-            gameBoard.useToolCard(event.getPlayerId(), event.getIndexToolCard());
-            restoreAble = gameBoard.getToolCard(event.getIndexToolCard()).isUndoAble();
-            //load the effect of the tool card
-            effectToRead = gameBoard.getToolCard(event.getIndexToolCard()).getCopyListEffect();
-            effectToRead.addFirst(null);
-            accessToEffect(event.getPlayerId(), null);
-        } catch (CurrentPlayerException ex) {
-            showErrorMessage(ex, event.getPlayerId(), false);
-        } catch (Exception ex) {
-            showErrorMessage(ex, event.getPlayerId(), true);
+            stopMove();
+            ToolCard card = gameBoard.useToolCard(index, event.getIndexToolCard());
+            startMove(index, card.createEffects(gameBoard.getPlayer(index)), card.isRepeatable());
+        } catch (GameException ex) {
+            sendError(index, ex, true);
         }
     }
 
     /**
-     * Method of Visitor Pattern, event received from the view to receive parameter of some moves.
-     *
-     * @param event ControllerInfoEffect event that let the player receiving parameters of some moves.
+     * The player answers the last request.
      */
     @Override
     public void visit(ControllerInfoEffect event) {
-        if (!effectToRead.isEmpty()) {// se ci sono effetti da leggere
-            try {
-                accessToEffect(event.getPlayerId(), event.getInfo());
-            } catch (CurrentPlayerException ex) {
-                showErrorMessage(ex, event.getPlayerId(), false);
-            } catch (PlayerException ex) {
-                showErrorMessage(ex, event.getPlayerId(), true);
-            } catch (Exception ex) {
-                showErrorMessage(ex, event.getPlayerId(), false);
-                EventClient packet = effectToRead.getFirst().eventViewToAsk();
-                packet.setPlayerId(event.getPlayerId());
-                sendEventToView(packet);
-            }
+        int index = event.getPlayerId();
+        if (!isInTurn(event) || move == null) return;
+        try {
+            move.answer(event.getInfo());
+        } catch (GameException ex) {
+            sendError(index, ex, false);
         }
+        continueMove(index);
     }
 
     /**
-     * Method used to access to effect of the card.
-     *
-     * @param idPlayer ID of the player that will get the effect.
-     * @param info     information of the effect.
-     */
-    private void accessToEffect(int idPlayer, int[] info) throws Exception {
-        if (effectToRead.getFirst() != null) {
-            effectToRead.getFirst().doEffect(gameBoard, idPlayer, info);
-            effectGamesStored.addLast(effectToRead.getFirst());
-            effectToRead.removeFirst();
-        } else {
-            effectToRead.removeFirst(); //first flow move
-        }
-        //lettura nuovo effetto
-        if (effectToRead.isEmpty()) {
-            EventClient packet = new MessageOk("il flusso della mossa si è concluso con successo", true);
-            packet.setPlayerId(idPlayer);
-            sendEventToView(packet);
-            restoreAble = false;
-        } else { //there is a another effect to read
-            EventClient packet = effectToRead.getFirst().eventViewToAsk();
-            if (packet == null) accessToEffect(idPlayer, null); //effect without the need of the player to act
-            else { //effect with the need of the player input
-                packet.setPlayerId(idPlayer);
-                sendEventToView(packet);
-            }
-        }
-    }
-
-
-    /**
-     * Method used to show an error message to the player.
-     *
-     * @param ex           exception that indicate the error.
-     * @param idPlayer     ID player that will get the error.
-     * @param showMenuTurn true if the player will get the menu turn, false otherwise.
-     */
-    private void showErrorMessage(Exception ex, int idPlayer, boolean showMenuTurn) {
-        MessageError packet = new MessageError(ex.getMessage(), showMenuTurn);
-        packet.setPlayerId(idPlayer);
-        sendEventToView(packet);
-    }
-
-
-    /**
-     * Method used to send a request of waiting to player that not are playing (not there turn).
-     *
-     * @param currentPlayerId ID of player that is playing.
-     */
-    private void sendWaitTurnToAllTheNonCurrent(int currentPlayerId) {
-        for (int j = 0; j < playersName.length; j++) {
-            if (j == currentPlayerId) continue;
-            EventClient waitTurn = new WaitYourTurn(currentPlayerId);
-            waitTurn.setPlayerId(j);
-            sendEventToView(waitTurn);
-        }
-    }
-
-    /**
-     * Method used to get the callback of the timer, in order to manage it.
+     * The player doesn't want to complete the move.
      */
     @Override
-    public void timerCallback() {
-        //TODO se si vuole avere il tempo anche per il setUP utilizzare questo callback
-        throw new UnsupportedOperationException();
+    public void visit(ControllerUndoDiceInsert event) {
+        int index = event.getPlayerId();
+        if (!isInTurn(event)) return;
+        try {
+            stopMove();
+            send(index, new MessageOk("Mossa interrotta", true));
+        } catch (GameException ex) {
+            sendError(index, ex, true);
+        }
     }
 
-    /**
-     * Method used to get the callback of the timer, from the player that has an expired timer.
-     *
-     * @param index ID of the player that has waited too much time to make a moves.
-     */
-    @Override
-    public void timerCallbackWithIndex(int index) {
-        MoveTimeoutExpired timerPacket = new MoveTimeoutExpired();
-        timerPacket.setPlayerId(index);
-        sendEventToView(timerPacket);
-        ControllerEndTurn event = new ControllerEndTurn();
-        event.setPlayerId(index);
-        visit(event);
+    private void startMove(int player, List<EffectGame> effects, boolean keepsPlacedDice) {
+        move = new Move(gameBoard, player, effects, keepsPlacedDice);
+        continueMove(player);
+    }
+
+    private void continueMove(int player) {
+        try {
+            EventClient request = move.advance();
+            if (request != null) {
+                send(player, request);
+                return;
+            }
+            move = null;
+            send(player, new MessageOk("Mossa conclusa", true));
+        } catch (GameException ex) {
+            move = null;
+            sendError(player, ex, true);
+        }
+    }
+
+    private void stopMove() throws GameException {
+        if (move == null) return;
+        Move stopped = move;
+        move = null;
+        stopped.undo();
     }
 }

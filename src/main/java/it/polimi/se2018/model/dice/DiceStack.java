@@ -2,36 +2,31 @@ package it.polimi.se2018.model.dice;
 
 import it.polimi.se2018.exception.gameboard_exception.NoDiceException;
 
-import java.io.Serializable;
 import java.util.LinkedList;
+import java.util.Random;
 
 /**
- * DiceStack is a comfortable class that extends from LinkedList and have some utils
+ * An ordered group of dice: the draft pool, the hand of a player or a round of the round track.
  *
  * @author Luca Genoni
  */
-public class DiceStack extends LinkedList<Dice> implements Serializable {
+public class DiceStack extends LinkedList<Dice> {
 
     /**
-     * the method right method for take a dice without exception
-     *
-     * @param index of the dice
-     * @return dice or null
+     * @throws NoDiceException if there is no die in that position.
      */
     public Dice getDice(int index) throws NoDiceException {
-        if (index >= this.size()) throw new NoDiceException();
-        return this.get(index);
+        if (index < 0 || index >= size()) throw new NoDiceException();
+        return get(index);
     }
 
+    public void reRollAllDiceInStack(Random random) {
+        for (Dice dice : this) dice.rollDice(random);
+    }
 
-    /*public void moveDiceToTheTop(int index){
-        if(index==0 || index>=this.size()) return;
-        this.addFirst(this.remove(index));
-    }*/
-
-    public void reRollAllDiceInStack() {
-        for (Dice dice : this) {
-            dice.rollDice();
-        }
+    public DiceStack copy() {
+        DiceStack copy = new DiceStack();
+        for (Dice dice : this) copy.add(dice.copy());
+        return copy;
     }
 }

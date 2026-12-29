@@ -1,218 +1,150 @@
 package it.polimi.se2018.model.card.window_pattern_card;
 
-import it.polimi.se2018.exception.gameboard_exception.cell_exception.CellException;
+import it.polimi.se2018.exception.gameboard_exception.cell_exception.RestrictionCellOccupiedException;
 import it.polimi.se2018.exception.gameboard_exception.window_exception.*;
 import it.polimi.se2018.model.dice.Dice;
-import it.polimi.se2018.model.dice.DiceColor;
 
 import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Predicate;
 
 /**
- * Class that define the Window Pattern Card.
+ * The window of a player, it checks the placement rules.
  *
  * @author Luca Genoni
  */
 public class WindowPatternCard implements Serializable {
-    private String name;
-    private int difficulty;
-    private Cell[][] matrix;
-    private int numberOfCellWithDice;
-    /* set/get matrix name level
-        insertDice controlla restrizioni adiacenza (al suo interno controlla restrizione cella
-        insertDice controlla 3 boolean per 3 restrizioni
-     */
+    private final String name;
+    private final int difficulty;
+    private final Cell[][] matrix;
 
-    /**
-     * Create a WindowPatternCard given the name, difficulty and the matrix.
-     *
-     * @param name       of the Window Pattern Card
-     * @param difficulty of the Window Pattern Card
-     * @param matrix     of Cell of the Window Pattern Card
-     */
     public WindowPatternCard(String name, int difficulty, Cell[][] matrix) {
         this.name = name;
         this.difficulty = difficulty;
         this.matrix = matrix;
-        this.numberOfCellWithDice = 0;
     }
 
-    public WindowPatternCard() {
-        this.name = null;
-        this.difficulty = 0;
-        this.matrix = null;
-        this.numberOfCellWithDice = 0;
+    public WindowPatternCard copy() {
+        Cell[][] cells = new Cell[matrix.length][];
+        for (int row = 0; row < matrix.length; row++) {
+            cells[row] = new Cell[matrix[row].length];
+            for (int column = 0; column < matrix[row].length; column++) cells[row][column] = matrix[row][column].copy();
+        }
+        return new WindowPatternCard(name, difficulty, cells);
     }
-    //************************************getter**********************************************
-    //************************************getter**********************************************
-    //************************************getter**********************************************
 
     public String getName() {
         return name;
-    }
-
-    //************************************setter**********************************************
-    //************************************setter**********************************************
-    //************************************setter**********************************************
-    void setName(String name) {
-        this.name = name;
     }
 
     public int getDifficulty() {
         return difficulty;
     }
 
-    void setDifficulty(int difficulty) {
-        this.difficulty = difficulty;
-    }
-
     public Cell[][] getMatrix() {
         return matrix;
-    }
-
-    void setMatrix(Cell[][] matrix) {
-        this.matrix = matrix;
-    }
-
-    public Cell[] getColumn(int line) {
-        return this.matrix[line];
     }
 
     public Cell getCell(int line, int column) {
         return matrix[line][column];
     }
 
+    /**
+     * @return the dice placed in the window.
+     */
+    public List<Dice> getDice() {
+        List<Dice> dice = new ArrayList<>();
+        for (Cell[] row : matrix)
+            for (Cell cell : row) if (cell.getDice() != null) dice.add(cell.getDice());
+        return dice;
+    }
+
     public int getNumberOfCellWithDice() {
-        return numberOfCellWithDice;
+        return getDice().size();
     }
-    //************************************window's method**********************************************
-    //************************************window's method**********************************************
-    //************************************window's method**********************************************
 
-    /**
-     * Check if the dice is allowed based on the restriction imposed from the adjacent cell.
-     *
-     * @param column of where you want to put the dice
-     * @param line   of where you want to put the dice
-     * @return true if the dice respect the restriction so it can be insert, false otherwise
-     */
-
-    private boolean checkMatrixAdjacentRestriction(int line, int column) throws RestrictionAdjacentFirstDiceViolatedException {
-        if (numberOfCellWithDice == 0) {
-            if (!(column == 0 || column == 4 || line == 0 || line == 3))
-                throw new RestrictionAdjacentFirstDiceViolatedException();
-            return true;
-        } else {
-            // one if for each near cell so 8 if
-            if (line != 0 && column != 0) if (matrix[line - 1][column - 1].getDice() != null) return true;
-            if (line != 0) if (matrix[line - 1][column].getDice() != null) return true;
-            if (line != 0 && column != 4) if (matrix[line - 1][column + 1].getDice() != null) return true;
-            if (column != 0) if (matrix[line][column - 1].getDice() != null) return true;
-
-            if (column != 4) if (matrix[line][column + 1].getDice() != null) return true;
-            if (line != 3 && column != 0) if (matrix[line + 1][column - 1].getDice() != null) return true;
-            if (line != 3) if (matrix[line + 1][column].getDice() != null) return true;
-            if (line != 3 && column != 4) return matrix[line + 1][column + 1].getDice() != null;
-            return false;
-        }
+    public int getNumberOfEmptyCell() {
+        return matrix.length * matrix[0].length - getNumberOfCellWithDice();
     }
 
     /**
-     * Check if the dice is allowed based on the color restriction of the matrix.
-     *
-     * @param column of where you want to put the dice
-     * @param line   of where you want to put the dice
-     * @return true if the dice respect the restriction so it can be insert, false otherwise
+     * Inserts a die checking all the restrictions.
      */
-    private boolean checkMatrixAdjacentColorRestriction(int line, int column, DiceColor diceColor) {
-        //
-        if (column != 0) if (matrix[line][column - 1].getDice() != null)
-            if (matrix[line][column - 1].getDice().getColor() == diceColor) return false;
-        if (column != 4) if (matrix[line][column + 1].getDice() != null)
-            if (matrix[line][column + 1].getDice().getColor() == diceColor) return false;
-        if (line != 0) if (matrix[line - 1][column].getDice() != null)
-            if (matrix[line - 1][column].getDice().getColor() == diceColor) return false;
-        if (line != 3) if (matrix[line + 1][column].getDice() != null)
-            return matrix[line + 1][column].getDice().getColor() != diceColor;
-        return true;
-    }
-
-    /**
-     * Check if the dice is allowed based on the value restriction of the matrix.
-     *
-     * @param column of where you want to put the dice
-     * @param line   of where you want to put the dice
-     * @return true if the dice respect the restriction so it can be insert, false otherwise
-     */
-    private boolean checkMatrixAdjacentValueRestriction(int line, int column, int diceValue) {
-        if (column != 0) if (matrix[line][column - 1].getDice() != null)
-            if (matrix[line][column - 1].getDice().getValue() == diceValue) return false;
-        if (column != 4) if (matrix[line][column + 1].getDice() != null)
-            if (matrix[line][column + 1].getDice().getValue() == diceValue) return false;
-        if (line != 0) if (matrix[line - 1][column].getDice() != null)
-            if (matrix[line - 1][column].getDice().getValue() == diceValue) return false;
-        if (line != 3) if (matrix[line + 1][column].getDice() != null)
-            return matrix[line + 1][column].getDice().getValue() != diceValue;
-        return true;
-    }
-
-    /**
-     * InsertDiceController for the player or all the restriction on.
-     *
-     * @param line   index [0,3] of the WindowsPattern
-     * @param column index [0,4] of the WindowsPattern
-     * @param dice   to insert in the WindowsPattern
-     * @return true if the insertDice is ok, false if can't insert the dice
-     */
-    public void insertDice(int line, int column, Dice dice) throws WindowRestriction, CellException {
+    public void insertDice(int line, int column, Dice dice) throws WindowRestriction {
         insertDice(line, column, dice, true, true, true);
     }
 
     /**
-     * InsertDiceController for the tool card or to negate some restriction.
+     * Inserts a die. Some tool cards ignore one restriction, but two dice with the same color or value can never touch
+     * orthogonally.
      *
-     * @param line                index [0,3] of the WindowsPattern
-     * @param column              index [0,4] of the WindowsPattern
-     * @param dice                to insert in the WindowsPattern
-     * @param colorRestriction    true if the Restriction need to be respected, false if it is ignored:
-     *                            colorRestriction->the dice respect the restriction, == !valueRestriction || respect the restriction
-     *                            if this logic produce true can insert the dice
-     * @param valueRestriction    true if the Restriction need to be respected, false if it is ignored:
-     *                            valueRestriction->the dice respect the restriction, == !valueRestriction || respect the restriction
-     *                            if this logic produce true can insert the dice
-     * @param adjacentRestriction true if the Restriction need to be respected, false if the Restriction need to be violated
-     *                            adjacentRestriction==the dice respect the restriction
-     *                            if this logic produce true can insert the dice
-     * @return true if the insertDice is ok, false if can't insert the dice
+     * @param adjacentRestriction true if the die must touch another one, false if it must not. The first one is always
+     *                            on the edge.
+     * @param colorRestriction    true to check the color required by the cell.
+     * @param valueRestriction    true to check the value required by the cell.
+     * @throws WindowRestriction if the die can't be placed there, the window doesn't change.
      */
-
     public void insertDice(int line, int column, Dice dice, boolean adjacentRestriction,
-                           boolean colorRestriction, boolean valueRestriction) throws WindowRestriction, CellException {
-        if (!(line >= 0 && line < matrix.length)) throw new IndexRowOutOfWindowException();
-        if (!(column >= 0 && column < matrix[0].length)) throw new IndexColumnOutOfWindowException();
-        if (adjacentRestriction) {
-            if (!checkMatrixAdjacentRestriction(line, column)) throw new RestrictionAdjacentViolatedException();
-        } else if (numberOfCellWithDice != 0 && checkMatrixAdjacentRestriction(line, column))
-            throw new RestrictionAntiAdjacentViolatedException();
-        if (colorRestriction && !checkMatrixAdjacentColorRestriction(line, column, dice.getColor()))
+                           boolean colorRestriction, boolean valueRestriction) throws WindowRestriction {
+        checkIndex(line, column);
+        if (matrix[line][column].getDice() != null) throw new RestrictionCellOccupiedException();
+        checkPosition(line, column, adjacentRestriction);
+        if (hasOrthogonalDice(line, column, near -> near.getColor() == dice.getColor()))
             throw new RestrictionColorViolatedException();
-        if (valueRestriction && !checkMatrixAdjacentValueRestriction(line, column, dice.getValue()))
+        if (hasOrthogonalDice(line, column, near -> near.getValue() == dice.getValue()))
             throw new RestrictionValueViolatedException();
         matrix[line][column].insertDice(dice, colorRestriction, valueRestriction);
-        numberOfCellWithDice++;
     }
 
     /**
-     * remove a dice from the windowPattern
-     *
-     * @param line   of the cell
-     * @param column of the cell
-     * @return the dice removed from the dell
+     * Puts back a die removed from this cell, without checks on the restrictions.
      */
-    public Dice removeDice(int line, int column) throws WindowRestriction, CellException {
-        if (!(line >= 0 && line < matrix.length)) throw new IndexRowOutOfWindowException();
-        if (!(column >= 0 && column < matrix[0].length)) throw new IndexColumnOutOfWindowException();
-        Dice dice = matrix[line][column].removeDice();
-        numberOfCellWithDice--;
-        return dice;
+    public void putBackDice(int line, int column, Dice dice) throws WindowRestriction {
+        matrix[line][column].insertDice(dice, false, false);
+    }
+
+    public Dice removeDice(int line, int column) throws WindowRestriction {
+        checkIndex(line, column);
+        return matrix[line][column].removeDice();
+    }
+
+    private void checkIndex(int line, int column) throws WindowRestriction {
+        if (line < 0 || line >= matrix.length) throw new IndexRowOutOfWindowException();
+        if (column < 0 || column >= matrix[line].length) throw new IndexColumnOutOfWindowException();
+    }
+
+    private void checkPosition(int line, int column, boolean mustTouch) throws WindowRestriction {
+        if (getNumberOfCellWithDice() == 0) {
+            if (!isOnEdge(line, column)) throw new RestrictionAdjacentFirstDiceViolatedException();
+        } else if (mustTouch != touchesDice(line, column)) {
+            if (mustTouch) throw new RestrictionAdjacentViolatedException();
+            throw new RestrictionAntiAdjacentViolatedException();
+        }
+    }
+
+    private boolean isOnEdge(int line, int column) {
+        return line == 0 || line == matrix.length - 1 || column == 0 || column == matrix[line].length - 1;
+    }
+
+    private boolean touchesDice(int line, int column) {
+        for (int i = -1; i <= 1; i++)
+            for (int j = -1; j <= 1; j++)
+                if ((i != 0 || j != 0) && matches(line + i, column + j, dice -> true)) return true;
+        return false;
+    }
+
+    private boolean hasOrthogonalDice(int line, int column, Predicate<Dice> condition) {
+        return matches(line - 1, column, condition) || matches(line + 1, column, condition)
+                || matches(line, column - 1, condition) || matches(line, column + 1, condition);
+    }
+
+    /**
+     * @return true if the cell exists and its die respects the condition.
+     */
+    private boolean matches(int line, int column, Predicate<Dice> condition) {
+        if (line < 0 || line >= matrix.length || column < 0 || column >= matrix[line].length) return false;
+        Dice dice = matrix[line][column].getDice();
+        return dice != null && condition.test(dice);
     }
 }

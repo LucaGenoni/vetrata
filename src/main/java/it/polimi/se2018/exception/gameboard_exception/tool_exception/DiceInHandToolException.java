@@ -4,6 +4,6 @@ import it.polimi.se2018.exception.GameException;
 
 public class DiceInHandToolException extends GameException {
     public DiceInHandToolException() {
-        super("Non hai dadi in mano");
+        super("Prima piazza il dado che hai in mano");
     }
 }

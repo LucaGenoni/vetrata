@@ -1,6 +1,5 @@
 package it.polimi.se2018.list_event.event_received_by_server.event_for_game;
 
-
 import it.polimi.se2018.list_event.event_received_by_server.EventServer;
 import it.polimi.se2018.list_event.event_received_by_server.ServerVisitor;
 
@@ -12,9 +11,10 @@ import it.polimi.se2018.list_event.event_received_by_server.ServerVisitor;
  * @author Luca Genoni
  * @author Matteo Formentin
  */
-public class EventController extends EventServer {
+public abstract class EventController extends EventServer {
     private int playerId;
     private int idGame;
+    private int turn;
 
     public int getPlayerId() {
         return playerId;
@@ -32,14 +32,21 @@ public class EventController extends EventServer {
         this.idGame = idGame;
     }
 
+    /**
+     * @return the turn in which the player made the move, 0 if unknown.
+     */
+    public int getTurn() {
+        return turn;
+    }
+
+    public void setTurn(int turn) {
+        this.turn = turn;
+    }
+
     @Override
     public void acceptGeneric(ServerVisitor viewVisitor) {
         viewVisitor.visit(this);
     }
 
-    //ha bisogno dell'overriding
-    public void acceptInGame(ControllerVisitor visitor) {
-        throw new UnsupportedOperationException();
-    }
-
+    public abstract void acceptInGame(ControllerVisitor visitor);
 }

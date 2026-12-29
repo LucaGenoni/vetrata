@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval'; connect-src 'self' ws: wss:; img-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Vetrata</title>
+<meta name="description" content="Un gioco di dadi e vetrate, da 2 a 4 giocatori, ognuno dal proprio telefono e senza installare niente.">
+<meta name="theme-color" content="#17616f">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="canonical" href="https://lucagenoni.github.io/vetrata/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Vetrata">
+<meta property="og:description" content="Un gioco di dadi e vetrate, da 2 a 4 giocatori, ognuno dal proprio telefono o computer.">
+<meta property="og:url" content="https://lucagenoni.github.io/vetrata/">
+<meta property="og:image" content="https://lucagenoni.github.io/vetrata/og.png">
+<meta property="og:locale" content="it_IT">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="base/tema.css">
+<link rel="stylesheet" href="style.css">
+<script src="check.js"></script>
+<script type="module" src="app.mjs"></script>
+</head>
+<body>
+<noscript><p class="blocked">Per giocare serve JavaScript: si può attivare nelle impostazioni del browser.</p></noscript>
+<p id="old" class="blocked" hidden>Questo browser è troppo vecchio per giocare. Aggiornalo, oppure apri la pagina con una versione recente di Chrome, Firefox o Safari.</p>
+<p id="live" class="visually-hidden" aria-live="polite"></p>
+<p id="alert" class="visually-hidden" role="alert"></p>
+<p id="banner" class="banner" hidden></p>
+<main id="app"></main>
+<footer id="credits">
+  <p>Matteo Formentin, Luca Genoni e Davide Mammarella, Politecnico di Milano, 2018</p>
+  <p>Progetto universitario, rivisto nel 2026</p>
+</footer>
+</body>
+</html>

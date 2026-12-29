@@ -1,0 +1,382 @@
+package it.polimi.se2018.view.gui;
+
+import it.polimi.se2018.network.PageClient;
+import it.polimi.se2018.network.discovery.FoundServer;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import java.net.InetAddress;
+import java.net.UnknownHostException;
+import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+/**
+ * Plays on the scene against a true controller, without a screen and without a network.
+ */
+class TestGui {
+
+    private final MemoryServer server = new MemoryServer();
+
+    @BeforeAll
+    static void startToolkit() {
+        assumeTrue(GuiDriver.startToolkit(), "JavaFX can't draw texts on this machine");
+    }
+
+    @AfterEach
+    void closeServer() {
+        server.close();
+    }
+
+    private GuiDriver login(String nickname) {
+        GuiDriver player = new GuiDriver(server);
+        player.login(nickname);
+        player.awaitText("Sala d'attesa");
+        return player;
+    }
+
+    private static void assertClean(GuiDriver player) {
+        assertEquals(List.of(), player.brokenTexts());
+        assertEquals(0, player.countImages());
+    }
+
+    @Test
+    void aRefusedNameCanBeChanged() {
+        GuiDriver player = new GuiDriver(server);
+        player.login(MemoryServer.TAKEN_NAME);
+        player.awaitText("già di un altro");
+        player.write("Ada");
+        player.press("Entra");
+        player.awaitText("Ada (tu)");
+        assertClean(player);
+    }
+
+    private static FoundServer found(String address, String name, int waiting) {
+        try {
+            return new FoundServer(InetAddress.getByName(address), name, 16180, 31415, waiting);
+        } catch (UnknownHostException ex) {
+            throw new IllegalArgumentException(ex);
+        }
+    }
+
+    @Test
+    void aServerIsChosenWithOneClick() {
+        List<String> chosen = new CopyOnWriteArrayList<>();
+        AtomicReference<List<FoundServer>> network = new AtomicReference<>(List.of());
+        GuiDriver player = new GuiDriver((view, ip, port, rmi0socket1) -> {
+            chosen.add(ip + " " + port + " " + rmi0socket1);
+            return server.createClient(view, ip, port, rmi0socket1);
+        }, network::get);
+        player.awaitText("Nessun server trovato");
+        assertClean(player);
+        network.set(List.of(found("127.0.0.1", "ALFA", 0), found("192.168.100.200", "W".repeat(32), 255)));
+        player.awaitText("192.168.100.200, porta 16180");
+        assertTrue(player.shows("Questo computer, porta 16180"));
+        assertTrue(player.shows("255 in attesa"));
+        assertClean(player);
+        player.chooseServer(1);
+        player.awaitText("Scegli un nome");
+        assertEquals(List.of("192.168.100.200 16180 1"), chosen);
+    }
+
+    @Test
+    void theSearchDoesNotStopTheScene() throws InterruptedException {
+        CountDownLatch blocked = new CountDownLatch(1);
+        CountDownLatch left = new CountDownLatch(1);
+        GuiDriver player = new GuiDriver(server::createClient, () -> {
+            blocked.countDown();
+            try {
+                Thread.sleep(Duration.ofHours(1));
+            } catch (InterruptedException _) {
+                left.countDown();
+                Thread.currentThread().interrupt();
+            }
+            return List.of();
+        });
+        assertTrue(blocked.await(10, TimeUnit.SECONDS));
+        player.awaitText("Cerco i server");
+        player.login("Ada");
+        player.awaitText("Sala d'attesa");
+        assertTrue(left.await(10, TimeUnit.SECONDS), "The search goes on after the first screen");
+    }
+
+    @Test
+    void aLostConnectionGoesBackToTheStartWithTheReason() {
+        GuiDriver player = login("Ada");
+        server.dropConnection(0);
+        player.awaitText("La connessione con il server è caduta");
+        assertTrue(player.shows("stesso nome: Ada"));
+        player.press("Collegati");
+        player.awaitText("Scegli un nome");
+        assertClean(player);
+    }
+
+    @Test
+    void leavingTheWaitingRoomTellsTheServer() {
+        GuiDriver player = login("Ada");
+        player.press("Esci");
+        player.awaitText("Vuoi uscire dalla partita?");
+        assertTrue(server.isConnected(0));
+        player.press("Lascia la partita");
+        player.awaitText("Indirizzo del server");
+        GuiDriver.await(() -> !server.isConnected(0));
+        assertFalse(player.shows("come richiesto"));
+    }
+
+    /**
+     * Starts a game with this card and chooses the windows. The first turn is of the first player.
+     */
+    private List<GuiDriver> startGameWith(String toolCard) {
+        List<GuiDriver> players = List.of(login("Ada"), login("Bea"));
+        server.startGame(MemoryServer.seedWith(toolCard), "Ada", "Bea");
+        players.forEach(player -> player.click(".card.selectable", 0));
+        players.forEach(player -> player.awaitText("Riserva"));
+        return players;
+    }
+
+    @Test
+    void aToolCardCanBeUsedOrLeft() {
+        GuiDriver ada = startGameWith("Pinza Sgrossatrice").getFirst();
+        ada.press("Usa una carta strumento");
+        GuiDriver.await(() -> ada.count(".card.selectable") == 3);
+        ada.press("Annulla");
+        GuiDriver.await(() -> ada.count(".card.selectable") == 0);
+
+        ada.useToolCard("Pinza Sgrossatrice");
+        ada.click(".die.selectable", 0);
+        ada.press("Aumenta di 1");
+        GuiDriver.await(() -> ada.count(".cell.selectable") > 0 || ada.count(".notice.error") == 1);
+        if (ada.count(".cell.selectable") == 0) ada.press("Diminuisci di 1");
+        AutoPlayer.place(ada);
+        ada.awaitText("Mossa conclusa");
+        assertTrue(ada.shows("Costo 2"));
+        assertClean(ada);
+    }
+
+    @Test
+    void aToolCardAsksForTheValue() {
+        GuiDriver ada = startGameWith("Diluente per Pasta Salda").getFirst();
+        ada.useToolCard("Diluente per Pasta Salda");
+        ada.click(".die.selectable", 0);
+        ada.awaitText("Scegli il valore");
+        assertClean(ada);
+        ada.press("6");
+        AutoPlayer.place(ada);
+        ada.awaitText("Mossa conclusa");
+    }
+
+    @Test
+    void aToolCardAsksForADieOfTheRoundTrack() {
+        List<GuiDriver> players = startGameWith("Taglierina Circolare");
+        for (int player : new int[]{0, 1, 1, 0}) players.get(player).press("Passa il turno");
+        GuiDriver bea = players.get(1);
+        bea.awaitText("Round 2 di 10");
+        bea.awaitText("Punti provvisori");
+        bea.useToolCard("Taglierina Circolare");
+        bea.click(".die.selectable", 0);
+        bea.awaitText("Scegli un dado del tracciato");
+        bea.click(".die.selectable", 4);
+        bea.awaitText("Scegli la casella");
+        assertClean(bea);
+    }
+
+    @Test
+    void whoComesBackFindsTheGameAgain() {
+        List<GuiDriver> players = List.of(login("Ada"), login("Bea"), login("Clea"));
+        server.startGame(1, "Ada", "Bea", "Clea");
+        players.forEach(player -> player.click(".card.selectable", 0));
+        GuiDriver ada = players.getFirst();
+        ada.awaitText("Tocca a te");
+        AutoPlayer.playTurn(ada);
+        int dice = ada.count(".cell > .die");
+
+        server.dropConnection(0);
+        players.getLast().awaitText("Assente");
+        ada.login("Ada");
+        ada.awaitText("Tocca a Bea");
+        GuiDriver.await(() -> !players.getLast().shows("Assente"));
+        assertEquals(dice, ada.count(".cell > .die"));
+        assertClean(ada);
+        for (int player : new int[]{1, 2, 2, 1}) players.get(player).press("Passa il turno");
+        ada.awaitText("Tocca a te");
+    }
+
+    @Test
+    void whoIsAloneWaitsAndThenWins() {
+        GuiDriver ada = startGameWith("Lathekin").getFirst();
+        ada.awaitText("1:30");
+        server.dropConnection(1);
+        ada.awaitText("si aspetta il rientro di Bea");
+        ada.awaitText("1:00");
+        assertFalse(ada.hasButton("Passa il turno") && ada.count(".status.mine") > 0);
+        assertClean(ada);
+        server.expireTurn();
+        ada.awaitText("Sei l'ultimo giocatore connesso");
+        ada.awaitText("La partita è finita");
+        assertFalse(ada.hasButton("Passa il turno"));
+        assertClean(ada);
+    }
+
+    @Test
+    void whoHostsInvitesThePhones() {
+        List<String> opened = new CopyOnWriteArrayList<>();
+        HostedServer hosted = GuiDriver.newHostedServer(Duration.ofHours(1));
+        GuiDriver ada = GuiDriver.ofHost(hosted, opened::add);
+        try {
+            ada.press("Ospita una partita");
+            GuiDriver.await(() -> ada.hasButton("Entra"));
+            ada.write("Ada");
+            ada.press("Entra");
+            ada.awaitText("Ada (tu)");
+            int port = hosted.get().getWebPort();
+            PageClient bea = PageClient.enter(port, "Bea", "token-of-bea-000");
+            ada.awaitText("Bea");
+            assertClean(ada);
+
+            ada.press("Invita con il telefono");
+            ada.awaitText(":" + port);
+            assertEquals(1, ada.count(".qr"));
+            assertClean(ada);
+            ada.press("Chiudi");
+            ada.press("Da un'altra rete");
+            ada.awaitText("Lasciala aperta");
+            assertClean(ada);
+            assertEquals(List.of("http://localhost:" + port + "/#bridge"), opened);
+            ada.press("Chiudi");
+
+            CountDownLatch closed = new CountDownLatch(1);
+            ada.close(closed::countDown);
+            ada.awaitText("finisce per tutti");
+            assertEquals(1, closed.getCount());
+            ada.press("Chiudi il gioco");
+            assertEquals(0, closed.getCount());
+            ada.stop();
+            assertEquals("closed", bea.await("closed").get("t"));
+        } finally {
+            hosted.close();
+        }
+    }
+
+    @Test
+    void theServerStaysOnWhenWhoHostsLeavesTheRoom() {
+        HostedServer hosted = GuiDriver.newHostedServer(Duration.ofHours(1));
+        GuiDriver ada = GuiDriver.ofHost(hosted, _ -> {
+        });
+        try {
+            for (int i = 0; i < 2; i++) {
+                ada.press("Ospita una partita");
+                GuiDriver.await(() -> ada.hasButton("Entra"));
+                ada.press("Entra");
+                ada.awaitText("(tu)");
+                assertTrue(ada.hasButton("Invita con il telefono"));
+                ada.press("Esci");
+                ada.press("Lascia la partita");
+                GuiDriver.await(() -> !hosted.hasPlayers());
+            }
+            CountDownLatch closed = new CountDownLatch(1);
+            ada.close(closed::countDown);
+            assertEquals(0, closed.getCount(), "Nobody loses a game");
+        } finally {
+            hosted.close();
+        }
+    }
+
+    @Test
+    void whoDoesNotHostHasNoInvites() {
+        assertFalse(login("Ada").hasButton("Invita con il telefono"));
+    }
+
+    @Test
+    void aServerThatDoesNotStartIsExplained() {
+        GuiDriver ada = new GuiDriver(server);
+        ada.press("Ospita una partita");
+        ada.awaitText("Non è stato possibile avviare la partita");
+        assertClean(ada);
+        assertTrue(ada.hasButton("Ospita una partita"));
+    }
+
+    @Test
+    void theGuideIsReadPageByPage() {
+        GuiDriver ada = new GuiDriver(server);
+        ada.press("Come si gioca");
+        for (String title : new String[]{"Lo scopo", "Dove piazzare i dadi", "Colori e valori", "Il tuo turno"}) {
+            ada.awaitText(title);
+            assertClean(ada);
+            ada.press("Avanti");
+        }
+        ada.awaitText("I punti");
+        assertClean(ada);
+        ada.press("Chiudi");
+        GuiDriver.await(() -> !ada.shows("I punti"));
+    }
+
+    @Test
+    void playsAGame() {
+        GuiDriver ada = login("Ada");
+        GuiDriver bea = login("Bea");
+        server.startGame(1, "Ada", "Bea");
+        ada.awaitText("Scegli la vetrata");
+        assertClean(ada);
+        ada.click(".card.selectable", 2);
+        ada.awaitText("Vetrata scelta");
+        bea.click(".card.selectable", 0);
+        ada.awaitText("Tocca a te");
+        bea.awaitText("Tocca a Ada");
+        assertFalse(bea.hasButton("Passa il turno"));
+
+        rejectedMove(ada);
+        cancel(ada);
+        timeOver(ada, bea);
+        playToTheEnd(ada, bea);
+    }
+
+    private void rejectedMove(GuiDriver ada) {
+        ada.press("Piazza un dado");
+        ada.click(".die.selectable", 0);
+        GuiDriver.await(() -> ada.count(".cell.selectable") == 20);
+        ada.click(".cell.selectable", 7); //the first die goes on the border
+        GuiDriver.await(() -> ada.count(".notice.error") == 1 && ada.count(".cell.selectable") == 20);
+        assertClean(ada);
+    }
+
+    private void cancel(GuiDriver ada) {
+        ada.press("Annulla");
+        ada.awaitText("Mossa interrotta");
+        assertEquals(0, ada.count(".cell.selectable"));
+        assertTrue(ada.hasButton("Piazza il dado in mano"));
+    }
+
+    private void timeOver(GuiDriver ada, GuiDriver bea) {
+        ada.press("Piazza il dado in mano");
+        GuiDriver.await(() -> ada.count(".cell.selectable") == 20);
+        server.expireTurn();
+        ada.awaitText("Il tempo a disposizione è scaduto");
+        bea.awaitText("Tocca a te");
+        assertEquals(0, ada.count(".cell.selectable"));
+        assertFalse(ada.hasButton("Annulla"));
+        assertFalse(ada.hasButton("Passa il turno"));
+        assertClean(ada);
+    }
+
+    private void playToTheEnd(GuiDriver ada, GuiDriver bea) {
+        for (int turn = 0; turn < 100 && !ada.hasButton("Guarda il tavolo"); turn++) {
+            AutoPlayer.playTurn(ada);
+            AutoPlayer.playTurn(bea);
+        }
+        assertClean(ada);
+        ada.press("Guarda il tavolo");
+        ada.awaitText("La partita è finita");
+        assertTrue(ada.shows("Round 10 di 10"));
+        server.dropConnection(0);
+        ada.press("Classifica");
+        ada.press("Torna all'inizio");
+        ada.awaitText("Indirizzo del server");
+    }
+}

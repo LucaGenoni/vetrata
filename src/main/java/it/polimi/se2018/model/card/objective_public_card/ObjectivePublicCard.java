@@ -5,94 +5,48 @@ import it.polimi.se2018.model.card.window_pattern_card.WindowPatternCard;
 import java.io.Serializable;
 
 /**
- * Base class for objective public card.
+ * An objective shared by all the players. The subclasses decide how a window scores.
  *
  * @author Matteo Formentin
  */
 public abstract class ObjectivePublicCard implements Serializable {
-    private int id;
-    private String name;
-    private String description;
-    private int point;
+    private final int id;
+    private final String name;
+    private final String description;
+    private final int point;
 
     /**
-     * Return card id.
-     *
-     * @return id int.
+     * @param point points for each time that the objective is reached.
      */
+    ObjectivePublicCard(int id, String name, String description, int point) {
+        this.id = id;
+        this.name = name;
+        this.description = description;
+        this.point = point;
+    }
+
     public int getId() {
         return id;
     }
 
-    /**
-     * Set card id.
-     *
-     * @param id int
-     */
-    public void setId(int id) {
-        this.id = id;
-    }
-
-    /**
-     * Return card name.
-     *
-     * @return name String.
-     */
     public String getName() {
         return name;
     }
 
-    /**
-     * Set card name.
-     *
-     * @param name String
-     */
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    /**
-     * Return card description.
-     *
-     * @return description String.
-     */
     public String getDescription() {
         return description;
     }
 
-    /**
-     * Set card description.
-     *
-     * @param description String.
-     */
-    public void setDescription(String description) {
-        this.description = description;
-    }
-
-    /**
-     * Return card objective point.
-     *
-     * @return point int.
-     */
     public int getPoint() {
         return point;
     }
 
-    /**
-     * Set card objective point.
-     *
-     * @param point int.
-     */
-    public void setPoint(int point) {
-        this.point = point;
+    public int calculatePoint(WindowPatternCard window) {
+        return point * count(window);
     }
 
     /**
-     * Calculate card point coming from objective.
-     *
-     * @param windowPatternCard WindowPatternCard.
+     * @return how many times the window reaches the objective.
      */
-    public abstract int calculatePoint(WindowPatternCard windowPatternCard);
-
+    abstract int count(WindowPatternCard window);
 }
-

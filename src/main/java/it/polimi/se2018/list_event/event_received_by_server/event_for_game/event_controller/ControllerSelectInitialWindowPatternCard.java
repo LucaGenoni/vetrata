@@ -4,7 +4,7 @@ import it.polimi.se2018.list_event.event_received_by_server.event_for_game.Contr
 import it.polimi.se2018.list_event.event_received_by_server.event_for_game.EventController;
 
 /**
- * Extends EventController, the controller receives the selected window's index of the initial windows
+ * The controller receives the selected window's index of the initial windows
  *
  * @author Luca Genoni
  * @author Matteo Formentin
@@ -24,5 +24,4 @@ public class ControllerSelectInitialWindowPatternCard extends EventController {
     public void acceptInGame(ControllerVisitor visitor) {
         visitor.visit(this);
     }
-
 }

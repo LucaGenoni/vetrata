@@ -3,8 +3,7 @@ package it.polimi.se2018.list_event.event_received_by_view;
 import java.io.Serializable;
 
 /**
- * Abstract void class for the event read by the view in a game, implements Serializable.
- * EventViews are produced by the controller and the model.
+ * An event for a client, produced by the controller, by the model or by the network.
  *
  * @author Luca Genoni
  * @author Matteo Formentin
@@ -30,5 +29,4 @@ public abstract class EventClient implements Serializable {
     }
 
     public abstract void acceptGeneric(ViewVisitor visitor);
-
 }

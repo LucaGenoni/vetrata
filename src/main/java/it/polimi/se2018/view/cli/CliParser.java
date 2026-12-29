@@ -1,155 +1,106 @@
 package it.polimi.se2018.view.cli;
 
-import java.util.InputMismatchException;
-import java.util.Scanner;
+import org.fusesource.jansi.AnsiConsole;
 
+import java.io.PrintStream;
+import java.util.concurrent.CancellationException;
+import java.util.regex.Pattern;
 
 /**
- * Contains CLI input parser function.
+ * Reads the answers of the user, and asks again until they are valid.
+ * Every method throws {@link java.util.NoSuchElementException} when the input is over
+ * and {@link CancellationException} when the thread is interrupted while it waits.
  *
  * @author Matteo Formentin
  */
 public class CliParser {
-    private CliMessage cliMessage;
+    private static final int MAX_PORT = 65535;
+    private static final String BYTE = "(25[0-5]|2[0-4]\\d|1?\\d?\\d)";
+    private static final Pattern ADDRESS = Pattern.compile("0?|(" + BYTE + "\\.){3}" + BYTE + "|[a-zA-Z][\\w.-]*");
+    private static final Pattern NICKNAME = Pattern.compile("[\\p{L}\\p{N} ._-]{0,20}");
 
-    /**
-     * CliParser constructor
-     */
+    private final InputLines lines;
+    private final PrintStream out;
+
     public CliParser() {
-        cliMessage = new CliMessage();
+        this(InputLines.standard(), AnsiConsole.out());
+    }
+
+    CliParser(InputLines lines, PrintStream out) {
+        this.lines = lines;
+        this.out = out;
     }
 
     /**
-     * Read one random character
-     */
-    public int readSplash() {
-        Scanner in = new Scanner(System.in);
-        cliMessage.showWaitInput();
-        in.next();
-        return 0;
-    }
-
-    /**
-     * Read one int
-     */
-    public int parseInt() {
-        int parsed = 0;
-        boolean flag = false;
-        while (!flag) {
-            Scanner in = new Scanner(System.in);
-            try {
-                parsed = in.nextInt();
-                flag = true;
-            } catch (InputMismatchException ex) {
-                cliMessage.showInputNotValid();
-                in.next();
-            }
-        }
-        return parsed;
-    }
-
-    /**
-     * Read one positive int
-     *
-     * @param upperBound max int to parse
-     */
-    public int parsePositiveInt(int upperBound) {
-        int parsed = 0;
-        boolean flag = false;
-        do {
-            Scanner in = new Scanner(System.in);
-            try {
-                parsed = in.nextInt();
-                if (!(parsed <= 0 || parsed > upperBound)) flag = true;
-            } catch (InputMismatchException ex) {
-                cliMessage.showInputNotValid();
-                in.next();
-            }
-        } while (!flag);
-        return parsed;
-    }
-
-    /**
-     * Read one int
-     *
-     * @param upperBound max int to parse
+     * @return a number from 0 to upperBound.
      */
     public int parseInt(int upperBound) {
-        boolean flag = false;
-        int parsed;
-        do {
-            parsed = parseInt();
-            if (!(parsed < 0 || parsed > upperBound)) {
-                flag = true;
-            } else {
-                cliMessage.showInputNotValid();
-            }
-        } while (!flag);
-        return parsed;
+        return parseInRange(0, upperBound);
     }
 
-    /**
-     * Read nickname
-     */
-    public String parseNickname() {
-        String parsed = "";
-        boolean flag = false;
-        while (!flag) {
-            Scanner in = new Scanner(System.in);
+    public int parsePort(int lowBound) {
+        return parseInRange(lowBound, MAX_PORT);
+    }
+
+    int parseInRange(int min, int max) {
+        while (true) {
             try {
-                parsed = in.next("([a-z]|[A-z]|[0-9]){0,11}");
-                flag = true;
-            } catch (InputMismatchException ex) {
-                cliMessage.showInputNotValid();
-                in.next();
+                int number = Integer.parseInt(nextLine());
+                if (number >= min && number <= max) return number;
+            } catch (NumberFormatException ex) {
+                // same answer as a number out of the range
             }
+            String expected = min == max ? "" + min : "un numero da " + min + " a " + max;
+            retry("Valore non valido. Inserisci " + expected + ": ");
         }
-        return parsed;
     }
 
     /**
-     * Read IP
+     * @return the address of a host, "0" for the default one.
      */
     public String parseIp() {
-        String parsed = "";
-        boolean flag = false;
-        while (!flag) {
-            Scanner in = new Scanner(System.in);
-            try {
-                parsed = in.next("(localhost)|(0)|((([1]?[0-9]?[0-9])|([2][0-5][0-5]))[.](([1]?[0-9]?[0-9])|([2][0-5][0-5]))[.](([1]?[0-9]?[0-9])|([2][0-5][0-5]))[.](([1]?[0-9]?[0-9])|([2][0-5][0-5])))");
-                flag = true;
-            } catch (InputMismatchException ex) {
-                cliMessage.showInputNotValid();
-                in.next();
-            }
-        }
-        return parsed;
+        String address = parseMatching(ADDRESS, "Indirizzo non valido. Riprova: ");
+        return address.isEmpty() ? "0" : address;
     }
 
     /**
-     * Read port
+     * @return the nickname, empty if the player leaves the choice to the server.
      */
-    public int parsePort(int lowBound) {
-        int upperBound = 65535;// l'upper bound delle porte è fisso, va bene anche harcodato
-        boolean flag = false;
-        int parsed;
-        do {
-            parsed = parseInt();
-            if (!(parsed < lowBound || parsed > upperBound)) {
-                flag = true;
-            } else {
-                cliMessage.showInputNotValid();
-            }
-        } while (!flag);
-        return parsed;
+    String parseNickname() {
+        return parseMatching(NICKNAME, "Nome non valido: usa lettere, numeri, spazi, punti e trattini, al massimo 20. Riprova: ");
     }
 
-    public String parseResources() {
-        String parsed;
-        Scanner in = new Scanner(System.in);
-        parsed = in.next();
-        return parsed;
+    void waitEnter() {
+        nextLine();
     }
 
+    /**
+     * Forgets what was typed before the question.
+     */
+    void discardTyped() {
+        lines.discard();
+    }
 
+    private String parseMatching(Pattern valid, String error) {
+        String line = nextLine();
+        while (!valid.matcher(line).matches()) {
+            retry(error);
+            line = nextLine();
+        }
+        return line;
+    }
+
+    private String nextLine() {
+        try {
+            return lines.next().strip();
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new CancellationException("The question is no longer valid");
+        }
+    }
+
+    private void retry(String message) {
+        out.print(CliMessage.error(message));
+        out.flush();
+    }
 }

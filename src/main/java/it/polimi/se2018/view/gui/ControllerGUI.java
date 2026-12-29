@@ -1,272 +1,356 @@
 package it.polimi.se2018.view.gui;
 
-import it.polimi.se2018.alternative_network.client.AbstractClient2;
-import it.polimi.se2018.alternative_network.client.ClientFactory;
+import it.polimi.se2018.exception.network_exception.server.ServerStartException;
+import it.polimi.se2018.view.gui.gamestage.Guide;
 import it.polimi.se2018.list_event.event_received_by_server.event_for_game.EventController;
+import it.polimi.se2018.list_event.event_received_by_server.event_for_game.event_controller.*;
 import it.polimi.se2018.list_event.event_received_by_server.event_for_server.event_pre_game.LoginRequest;
 import it.polimi.se2018.list_event.event_received_by_view.EventClient;
-import it.polimi.se2018.list_event.event_received_by_view.ViewVisitor;
-import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.EventClientFromController;
-import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.ViewControllerVisitor;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.AskLogin;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.ConnectionDown;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.LoginResponse;
-import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_controller.*;
-import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_input.*;
-import it.polimi.se2018.list_event.event_received_by_view.event_from_model.EventClientFromModel;
+import it.polimi.se2018.network.discovery.ServerSearch;
 import it.polimi.se2018.view.UIInterface;
+import it.polimi.se2018.view.gui.gamestage.FinalRanking;
 import it.polimi.se2018.view.gui.gamestage.GuiGame;
-import it.polimi.se2018.view.gui.stage.*;
+import it.polimi.se2018.view.gui.gamestage.WindowChoice;
+import it.polimi.se2018.view.gui.stage.ConfirmBox;
+import it.polimi.se2018.view.gui.stage.Invite;
+import it.polimi.se2018.view.gui.stage.Login;
+import it.polimi.se2018.view.gui.stage.SetUpConnection;
+import it.polimi.se2018.view.gui.stage.WaitGame;
+import it.polimi.se2018.view.gui.state.GameState;
+import it.polimi.se2018.view.gui.state.Request;
+import it.polimi.se2018.view.gui.state.StateUpdater;
+import javafx.animation.Animation;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.application.Platform;
-import javafx.stage.Modality;
-import javafx.stage.Stage;
-import javafx.stage.StageStyle;
-import org.fusesource.jansi.AnsiConsole;
+import javafx.scene.Node;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.layout.StackPane;
+import javafx.util.Duration;
 
-import static org.fusesource.jansi.Ansi.Color.DEFAULT;
-import static org.fusesource.jansi.Ansi.Color.GREEN;
-import static org.fusesource.jansi.Ansi.Color.RED;
-import static org.fusesource.jansi.Ansi.ansi;
+import java.util.function.Consumer;
 
 /**
- * the only class that link the Network to the Gui and vice versa.
+ * The link between the network and the scene: the events change the {@link GameState} and the scene is drawn again from
+ * it, the choices of the player become events for the server. Everything here runs on the JavaFX thread.
  *
  * @author Luca Genoni
  */
-public class ControllerGUI implements UIInterface, ViewVisitor, ViewControllerVisitor {
+public class ControllerGUI extends StateUpdater implements UIInterface, PlayerActions {
 
-    //field for connect to server
-    private static ControllerGUI instanceControllerGUI;
-    private ClientFactory clientFactory;
+    private final StackPane root = new StackPane();
+    private final ScrollPane scroll = new ScrollPane();
+    private final ServerConnection.ClientMaker clientMaker;
+    private final HostedServer hosted;
+    private final Consumer<String> browser;
+    private final SetUpConnection setUpConnection;
+    private final Login login = new Login(this);
+    private final WaitGame waitGame = new WaitGame(this);
+    private final Timeline clock = new Timeline();
 
-    private int myId;
-
-    //field for handle the gui
-    private Stage primaryStage;
-    private Stage stageConnection, stageLogin, stageWait;
-    private SetUpConnection connection;
-    private Login login;
-    private WaitGame waitGame;
-    private GuiGame game;
-
-    public static ControllerGUI getInstanceControllerGUI() {
-        return instanceControllerGUI;
-    }
-
-    private static void setInstanceControllerGUI(ControllerGUI controllerGUI) {
-        instanceControllerGUI = controllerGUI;
-    }
-
-    ControllerGUI(Stage secondaryStage) {
-        setInstanceControllerGUI(this);
-        this.primaryStage = secondaryStage;
-        clientFactory = ClientFactory.getClientFactory();
-        connection = new SetUpConnection(clientFactory);
-        login = new Login();
-        waitGame = new WaitGame("Aspetta che tutti i giocatori si siano collegati");
-        stageConnection = new Stage(StageStyle.UTILITY);
-        stageConnection.initModality(Modality.APPLICATION_MODAL);
-        stageConnection.initOwner(primaryStage);
-        stageConnection.setResizable(false);
-        stageConnection.setOnCloseRequest(e -> {
-            ConfirmBox ask = new ConfirmBox("Sei di non volerti collegare?");
-            if (ask.displayMessage(stageConnection))
-                if (clientFactory.getAbstractClient() != null)
-                    if (!clientFactory.getAbstractClient().isDown())
-                        clientFactory.getAbstractClient().shutDownClient2();
-        });
-        stageLogin = new Stage(StageStyle.UTILITY);
-        stageLogin.initModality(Modality.APPLICATION_MODAL);
-        stageLogin.initOwner(stageConnection);
-        stageLogin.setResizable(false);
-        stageLogin.setOnCloseRequest(e -> {
-            ConfirmBox ask = new ConfirmBox("Sei sicuro di volerti disconnettere?");
-            if (ask.displayMessage(stageConnection))
-                if (clientFactory.getAbstractClient() != null)
-                    if (!clientFactory.getAbstractClient().isDown())
-                        clientFactory.getAbstractClient().shutDownClient2();
-        });
-        stageWait = new Stage(StageStyle.UTILITY);
-        stageWait.initModality(Modality.APPLICATION_MODAL);
-        stageWait.initOwner(stageConnection);
-        stageWait.setResizable(false);
-        stageWait.setOnCloseRequest(e -> {
-            e.consume();
-            if (clientFactory.getAbstractClient() != null)
-                if (!clientFactory.getAbstractClient().isDown()) {
-                    ConfirmBox ask = new ConfirmBox("Sei sicuro di volerti disconnettere?");
-                    clientFactory.getAbstractClient().shutDownClient2();
-                }
-            stageConnection.close();
-        });
-    }
-
-    void intiConnection(Stage stage) {
-        primaryStage = stage;
-        connection.display(stageConnection);
-        if (clientFactory.getAbstractClient() != null) clientFactory.getAbstractClient().connectToServer2();
-    }
-
-    public void disconnect() {
-        stageConnection.close();
-        if (clientFactory.getAbstractClient() != null) clientFactory.getAbstractClient().shutDownClient2();
-    }
-
-    //*************************************************************************************
-    //*************************************************************************************
-    //                                  UI Interface method
-    //*************************************************************************************
-    //*************************************************************************************
+    private ServerConnection connection;
+    private String nickname;
+    private int idGame;
+    private boolean hosting;
+    private boolean inGame;
+    private boolean lookingAtBoard;
+    private WindowChoice windowChoice;
+    private GuiGame board;
 
     /**
-     * forward the message to the gui
-     *
-     * @param eventClient EventClient for the gui
+     * @param clientMaker how to reach the server.
+     * @param search      how to find the servers of the local network.
+     * @param hosted      server of who hosts a game from this window.
+     * @param browser     opens an address in the browser.
      */
-    @Override
-    public void showEventView(EventClient eventClient) {
-        AnsiConsole.out.println(ansi().fg(GREEN).a("Ricevuto: " + eventClient));
-        eventClient.acceptGeneric(this);
+    ControllerGUI(ServerConnection.ClientMaker clientMaker, ServerSearch search, HostedServer hosted,
+                  Consumer<String> browser) {
+        setUpConnection = new SetUpConnection(this, search);
+        this.clientMaker = clientMaker;
+        this.hosted = hosted;
+        this.browser = browser;
+        scroll.setFitToWidth(true);
+        scroll.setFitToHeight(true);
+        root.getChildren().add(scroll);
+        newGame("");
+        show(setUpConnection);
+        clock.getKeyFrames().add(new KeyFrame(Duration.millis(200), _ -> updateTime()));
+        clock.setCycleCount(Animation.INDEFINITE);
+        clock.play();
+    }
+
+    StackPane getRoot() {
+        return root;
     }
 
     /**
-     * Method for send to the server the Event Controller
-     *
-     * @param eventController to send to the server
+     * Leaves the server before the program ends, and stops the one of this window.
      */
-    @Override
-    public void sendEventToNetwork(EventController eventController) {
-        AnsiConsole.out.println(ansi().fg(RED).a("Inviati al network: " + eventController));
-        eventController.setPlayerId(myId);
-        clientFactory.getAbstractClient().sendEventToController2(eventController);
+    void shutDown() {
+        clock.stop();
+        if (connection != null) connection.closeAndWait();
+        hosted.close();
     }
 
-    //*************************************************************************************
-    //*************************************************************************************
-    //                                  View Visitor
-    //*************************************************************************************
-    //*************************************************************************************
+    //------------------------------------------------------------------------------------------------------------------
+    // NETWORK
+    //------------------------------------------------------------------------------------------------------------------
+
     @Override
-    public void visit(EventClientFromController eventView) {
-        Platform.runLater(() -> eventView.acceptControllerEvent(this));
+    public void showEventView(EventClient event) {
+        Platform.runLater(() -> receive(event));
     }
 
-    @Override
-    public void visit(EventClientFromModel eventView) {
-        Platform.runLater(() -> eventView.acceptModelEvent(game));
+    private void receive(EventClient event) {
+        event.acceptGeneric(this);
+        if (inGame) refresh();
     }
 
+    public void sendEventToNetwork(EventController event) {
+        event.setPlayerId(state.getMe());
+        event.setIdGame(idGame);
+        connection.sendEventToNetwork(event);
+    }
 
-    //*************************************************************************************
-    //*************************************************************************************
-    //                           Visitor Event From Controller
-    //*************************************************************************************
-    //*************************************************************************************
+    /**
+     * Sends a move. Until the reply arrives the player can't choose anything else, so a double click is harmless.
+     */
+    private void move(EventController event) {
+        state.answered();
+        sendEventToNetwork(event);
+        refresh();
+    }
 
-    @Override
-    public void visit(LoginResponse event) {
-        stageLogin.close();
-        if (event.isLoginSuccessFull()) {
-            game = new GuiGame(stageConnection, waitGame);
-            waitGame.displayWaiting(stageConnection);
+    //------------------------------------------------------------------------------------------------------------------
+    // SCREENS
+    //------------------------------------------------------------------------------------------------------------------
+
+    private void show(Node screen) {
+        if (screen != waitGame) Invite.closeIn(root);
+        if (scroll.getContent() != screen) scroll.setContent(screen);
+    }
+
+    /**
+     * Draws the state of the game on the screen it belongs to.
+     */
+    private void refresh() {
+        if (state.getPodium() != null && !lookingAtBoard) {
+            show(new FinalRanking(state, this, () -> lookAtBoard(true)));
+        } else if (state.isStarted() || state.isEnded()) {
+            board.update(state);
+            show(board);
+        } else if (!state.getWindowChoices().isEmpty()) {
+            windowChoice.update(state);
+            show(windowChoice);
         } else {
-            new AlertMessage(stageConnection).displayMessage(event.getCause());
+            waitGame.update(nickname, state.getLobby());
+            show(waitGame);
+        }
+    }
+
+    private void updateTime() {
+        board.updateTime(state);
+        windowChoice.updateTime(state);
+        waitGame.updateTime(state.getSecondsLeft());
+    }
+
+    @Override
+    public void showGuide() {
+        Guide.open(root);
+    }
+
+    private void lookAtBoard(boolean board) {
+        lookingAtBoard = board;
+        refresh();
+    }
+
+    private void backToStart(String error) {
+        inGame = false;
+        hosting = false;
+        setUpConnection.open(error);
+        show(setUpConnection);
+    }
+
+    //------------------------------------------------------------------------------------------------------------------
+    // CHOICES OF THE PLAYER
+    //------------------------------------------------------------------------------------------------------------------
+
+    @Override
+    public void connect(String ip, int port, int rmi0socket1) {
+        waitGame.setHost(hosted.canInviteFrom(ip, port, rmi0socket1));
+        connection = new ServerConnection(this::receive);
+        connection.open(clientMaker, ip, port, rmi0socket1);
+    }
+
+    /**
+     * The server starts in another thread. The player can give up in the meantime.
+     */
+    @Override
+    public void hostGame() {
+        hosting = true;
+        Thread.ofVirtual().name("Hosted server").start(() -> {
+            try {
+                if (hosted.start()) Platform.runLater(this::enterHostedGame);
+            } catch (ServerStartException ex) {
+                Platform.runLater(() -> backToStart("Non è stato possibile avviare la partita: " + ex.getMessage() + "."));
+            }
+        });
+    }
+
+    private void enterHostedGame() {
+        if (!hosting) return;
+        hosting = false;
+        connect(HostedServer.ADDRESS, hosted.get().getSocketPort(), HostedServer.SOCKET);
+    }
+
+    @Override
+    public void inviteWithPhone() {
+        Invite.withPhone(root, hosted.get().getPhoneUrl());
+    }
+
+    @Override
+    public void inviteFromAnotherNetwork() {
+        String url = "http://localhost:" + hosted.get().getWebPort() + "/#bridge";
+        browser.accept(url);
+        Invite.fromAnotherNetwork(root, url);
+    }
+
+    /**
+     * The state starts from here, because the events of the game may come before the reply to the login.
+     */
+    @Override
+    public void login(String chosenName) {
+        newGame(chosenName);
+        connection.send(new LoginRequest(chosenName));
+    }
+
+    private void newGame(String chosenName) {
+        nickname = chosenName;
+        idGame = 0;
+        state = new GameState();
+        lookingAtBoard = false;
+        windowChoice = new WindowChoice(this);
+        board = new GuiGame(this, () -> lookAtBoard(false));
+    }
+
+    @Override
+    public void disconnect() {
+        if (connection != null) connection.close();
+        backToStart("");
+    }
+
+    @Override
+    public void leaveGame() {
+        ifSure("Vuoi uscire dalla partita?", "Lascia la partita", this::disconnect);
+    }
+
+    /**
+     * Runs the action that closes the window, after a confirmation if someone would lose a game.
+     */
+    void closeWindow(Runnable close) {
+        if (hosted.hasPlayers()) {
+            ConfirmBox.ask(root, "Se chiudi il gioco, la partita che ospiti finisce per tutti.", "Chiudi il gioco", close);
+        } else {
+            ifSure("Vuoi uscire dal gioco?", "Chiudi il gioco", close);
+        }
+    }
+
+    private void ifSure(String question, String confirm, Runnable action) {
+        if (inGame && !state.isEnded()) ConfirmBox.ask(root, question, confirm, action);
+        else action.run();
+    }
+
+    @Override
+    public void chooseWindow(int index) {
+        ControllerSelectInitialWindowPatternCard event = new ControllerSelectInitialWindowPatternCard();
+        event.setSelectedIndex(index);
+        move(event);
+    }
+
+    @Override
+    public void placeDie() {
+        move(new ControllerMoveDrawAndPlaceDie());
+    }
+
+    @Override
+    public void useToolCard() {
+        move(new ControllerMoveUseToolCard());
+    }
+
+    @Override
+    public void selectToolCard(int index) {
+        ControllerSelectToolCard event = new ControllerSelectToolCard();
+        event.setIndexToolCard(index);
+        move(event);
+    }
+
+    @Override
+    public void answer(int... info) {
+        ControllerInfoEffect event = new ControllerInfoEffect();
+        event.setInfo(info);
+        move(event);
+    }
+
+    /**
+     * While the player is choosing a tool card the server has not started any move yet.
+     */
+    @Override
+    public void cancelMove() {
+        if (state.getRequest() == Request.TOOL_CARD) {
+            state.ask(Request.MOVE);
+            refresh();
+        } else {
+            move(new ControllerUndoDiceInsert());
         }
     }
 
     @Override
-    public void visit(ConnectionDown event) {
-        stageConnection.close();
-        if (!event.isDisconnectionWasRequested()) new AlertMessage(primaryStage).displayMessage(event.getCause());
+    public void endTurn() {
+        move(new ControllerEndTurn());
     }
+
+    //------------------------------------------------------------------------------------------------------------------
+    // EVENTS OF THE SERVER
+    //------------------------------------------------------------------------------------------------------------------
 
     @Override
     public void visit(AskLogin event) {
-        LoginRequest packet = login.display(stageLogin);
-        if (packet != null)
-            if(clientFactory.getAbstractClient()!=null)
-                clientFactory.getAbstractClient().sendEventToController2(packet);
+        login.open("");
+        show(login);
     }
 
     @Override
-    public void visit(StartGame event) {
-        myId = event.getPlayerId();
+    public void visit(LoginResponse event) {
+        if (event.isLoginSuccessFull()) {
+            if (event.getNickname() != null) nickname = event.getNickname();
+            inGame = true;
+        } else {
+            login.open(event.getCause());
+            show(login);
+        }
+    }
+
+    /**
+     * After the end of the game the ranking stays on the screen.
+     */
+    @Override
+    public void visit(ConnectionDown event) {
+        connection.close();
+        if (inGame && state.isEnded()) return;
+        String cause = event.isDisconnectionWasRequested() ? "" : event.getCause();
+        if (inGame && !cause.isEmpty()) {
+            cause += "\nPer rientrare in partita collegati di nuovo con lo stesso nome: " + nickname + ".";
+        }
+        backToStart(cause);
     }
 
     @Override
-    public void visit(ShowAllCards event) {
-        game.activeShowAllCards();
+    protected void joinGame(EventClient event) {
+        super.joinGame(event);
+        inGame = true;
+        idGame = event.getIdGame();
     }
-
-    @Override
-    public void visit(SelectInitialWindowPatternCard event) {
-        game.activeSelectInitialWindowPatternCard();
-    }
-
-    @Override
-    public void visit(InitialEnded event) {
-        game.goToBoard();
-    }
-
-    @Override
-    public void visit(MessageError event) {
-        game.activeMessageError(event);
-    }
-
-    @Override
-    public void visit(MessageOk event) {
-        game.activeMessageOk(event);
-    }
-
-    @Override
-    public void visit(StartPlayerTurn event) {
-        game.ableTurn();
-    }
-
-    @Override
-    public void visit(SelectCellOfWindow event) {
-        game.activeCellOfWindow();
-    }
-
-    @Override
-    public void visit(SelectDiceFromDraftPool event) {
-        game.activeSelectDiceFromDraftPool();
-    }
-
-    @Override
-    public void visit(SelectToolCard event) {
-        game.activeSelectToolCard();
-    }
-
-    @Override
-    public void visit(MoveTimeoutExpired event) {
-        game.timeOver();
-    }
-
-    @Override
-    public void visit(WaitYourTurn event) {
-        game.notYourTurn(event);
-    }
-
-    @Override
-    public void visit(SelectDiceFromRoundTrack event) {
-        game.activeDiceFromRoundTrack();
-
-    }
-
-    @Override
-    public void visit(SelectValueDice event) {
-        game.activeSelectValueDice();
-    }
-
-    @Override
-    public void visit(SelectIncrementOrDecreaseDice event) {
-        game.activeSelectIncrementOrDecreaseDice();
-    }
-
-    @Override
-    public void visit(EndGame event) {
-
-    }
-
 }

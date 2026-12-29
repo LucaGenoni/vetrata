@@ -1,73 +1,54 @@
 package it.polimi.se2018.view.gui.stage;
 
-import javafx.geometry.Insets;
+import it.polimi.se2018.view.gui.gamestage.Texts;
 import javafx.geometry.Pos;
-import javafx.scene.Scene;
 import javafx.scene.control.Button;
-import javafx.scene.control.Label;
-import javafx.scene.layout.*;
-import javafx.scene.paint.Color;
-import javafx.stage.Modality;
-import javafx.stage.Stage;
-import javafx.stage.StageStyle;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 
 /**
- * stage for show an important message that need a confirm from the player
+ * A question laid over the scene. It never blocks the thread of the scene, so the game goes on behind it.
  *
  * @author Luca Genoni
  */
-public class ConfirmBox {
-    private boolean answer;
-    private Stage stage;
-    private Scene boxMessage;
+public class ConfirmBox extends StackPane {
+
+    private final Pane root;
 
     /**
-     * Constructor
-     *
-     * @param owner of the stage for this class
+     * @param root    pane that holds the scene.
+     * @param confirm text of the button that runs the action.
      */
-    public ConfirmBox(String message) {
-        Background confirmBackground = new Background(new BackgroundFill(Color.web("#bbb"), CornerRadii.EMPTY, Insets.EMPTY));
-        Label confirmMessage = new Label();
-        confirmMessage.setText(message);
-        Button yesButton = new Button("Si");
-        Button noButton = new Button("No");
-        yesButton.setOnAction(e -> {
-            answer = true;
-            stage.close();
+    private ConfirmBox(Pane root, String question, String confirm, Runnable action) {
+        this.root = root;
+        getStyleClass().add("veil");
+        Button yes = Texts.button(confirm, () -> {
+            close();
+            action.run();
         });
-        noButton.setOnAction(e -> {
-            answer = false;
-            stage.close();
-        });
-        yesButton.setDefaultButton(false);
-        noButton.setDefaultButton(false);
-        VBox layoutMessage = new VBox(20);
-        HBox buttonLine = new HBox(20);
-        buttonLine.getChildren().addAll(yesButton, noButton);
-        buttonLine.setAlignment(Pos.CENTER);
-        buttonLine.backgroundProperty().setValue(confirmBackground);
-        layoutMessage.getChildren().addAll(confirmMessage, buttonLine);
-        layoutMessage.setAlignment(Pos.CENTER);
-        layoutMessage.backgroundProperty().setValue(confirmBackground);
-        boxMessage = new Scene(layoutMessage, 400, 200, Color.BLACK);
-        boxMessage.setFill(Color.BROWN);
-
+        yes.getStyleClass().add("primary");
+        Button no = Texts.button("Rimani", this::close);
+        no.setCancelButton(true);
+        HBox buttons = new HBox(8, yes, no);
+        buttons.setAlignment(Pos.CENTER_RIGHT);
+        VBox box = new VBox(20, Texts.label(question, "prompt"), buttons);
+        box.getStyleClass().add("form");
+        box.setMaxSize(400, Region.USE_PREF_SIZE);
+        getChildren().add(box);
     }
 
     /**
-     * Method for display the confirm Box
-     *
-     * @param message the message to show
-     * @return true if click yes button, no otherwise.
+     * Asks the question, unless another one is already waiting for an answer.
      */
-    public boolean displayMessage(Stage owner) {
-        stage = new Stage(StageStyle.UTILITY);
-        stage.initModality(Modality.APPLICATION_MODAL);
-        stage.initOwner(owner);
-        answer = false;
-        stage.setScene(boxMessage);
-        stage.showAndWait();
-        return answer;
+    public static void ask(Pane root, String question, String confirm, Runnable action) {
+        if (root.getChildren().getLast() instanceof ConfirmBox) return;
+        root.getChildren().add(new ConfirmBox(root, question, confirm, action));
+    }
+
+    private void close() {
+        root.getChildren().remove(this);
     }
 }

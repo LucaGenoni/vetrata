@@ -4,15 +4,14 @@ import it.polimi.se2018.list_event.event_received_by_view.event_from_model.Event
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.ViewModelVisitor;
 
 /**
- * Extends EventClient, updates the cost of the tool card
+ * Updates the cost of the tool card
  *
  * @author Luca Genoni
  * @author Matteo Formentin
  */
 public class UpdateSingleToolCardCost extends EventClientFromModel {
-
-    private int indexToolCard;
-    private int costToolCard;
+    private final int indexToolCard;
+    private final int costToolCard;
 
     public UpdateSingleToolCardCost(int indexToolCard, int costToolCard) {
         this.indexToolCard = indexToolCard;
@@ -31,5 +30,4 @@ public class UpdateSingleToolCardCost extends EventClientFromModel {
     public void acceptModelEvent(ViewModelVisitor visitor) {
         visitor.visit(this);
     }
-
 }

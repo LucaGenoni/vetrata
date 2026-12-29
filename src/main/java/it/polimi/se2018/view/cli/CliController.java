@@ -1,11 +1,14 @@
 package it.polimi.se2018.view.cli;
 
-import it.polimi.se2018.alternative_network.client.AbstractClient2;
-import it.polimi.se2018.alternative_network.client.ClientFactory;
-import it.polimi.se2018.list_event.event_received_by_server.EventServer;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.GamePaused;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.Countdown;
+import it.polimi.se2018.network.client.AbstractClient;
+import it.polimi.se2018.network.client.ClientFactory;
+import it.polimi.se2018.network.discovery.FoundServer;
+import it.polimi.se2018.network.discovery.ServerFinder;
+import it.polimi.se2018.network.discovery.ServerSearch;
 import it.polimi.se2018.list_event.event_received_by_server.event_for_game.EventController;
 import it.polimi.se2018.list_event.event_received_by_server.event_for_game.event_controller.*;
-import it.polimi.se2018.list_event.event_received_by_server.event_for_server.EventPreGame;
 import it.polimi.se2018.list_event.event_received_by_server.event_for_server.event_pre_game.LoginRequest;
 import it.polimi.se2018.list_event.event_received_by_view.EventClient;
 import it.polimi.se2018.list_event.event_received_by_view.ViewVisitor;
@@ -16,677 +19,584 @@ import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.LoginResponse;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_controller.*;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_input.*;
-import it.polimi.se2018.list_event.event_received_by_view.event_from_model.*;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_model.EventClientFromModel;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_model.ViewModelVisitor;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.notify_connection.UpdatePlayerConnectionDuringGame;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.notify_connection.UpdatePlayerConnectionSetUp;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.setup.*;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.update_game.*;
-import it.polimi.se2018.model.card.ToolCard;
-import it.polimi.se2018.model.card.objective_private_card.ObjectivePrivateCard;
-import it.polimi.se2018.model.card.objective_public_card.ObjectivePublicCard;
-import it.polimi.se2018.model.card.window_pattern_card.WindowPatternCard;
-import it.polimi.se2018.model.dice.DiceStack;
 import it.polimi.se2018.view.UIInterface;
+import org.fusesource.jansi.AnsiConsole;
 
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.io.PrintStream;
+import java.util.List;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
- * CLI Event handler.
+ * Command line client.
+ * The events are handled at once by the thread of the network that brings them: they update {@link CliGame} and print.
+ * What needs an answer becomes a question, and one thread asks the questions one at a time. A new question, or an
+ * event that closes the turn, cancels the one that is waiting.
  *
  * @author Matteo Formentin
  */
 public class CliController implements UIInterface, ViewVisitor, ViewControllerVisitor, ViewModelVisitor {
+    private static final int WINDOW_ROWS = 4;
+    private static final int WINDOW_COLUMNS = 5;
+    private static final int DICE_FACES = 6;
+    private static final String STOP = ", 0 per interrompere): ";
 
-    private static CliController instance;
-    private static ClientFactory factory;
-    private String nameThisPlayer;
-    boolean[] connected;
-    private CliMessage cliMessage;
-    private CliParserNonBlocking cliParser;
-    private CliParser cliParserBlocking;
-    //Server alternativo
-    private AbstractClient2 client2;
-    private int currentRound;
-    private int currentTurn;
-    private DiceStack[] roundTrack;
-    private ToolCard[] toolCard;
-    private DiceStack dicePool;
-    private ObjectivePublicCard[] objectivePublicCards;
-    // need for 1 time
-    private WindowPatternCard[] windowPatternCardsToChoose;
-    //the players
-    private String[] playersName;
-    private WindowPatternCard[] windowPatternCardOfEachPlayer;
-    private DiceStack[] handOfEachPlayer;
-    private int[] favorTokenOfEachPlayer;
-    private int[] pointsOfEachPlayer;
-    private ObjectivePrivateCard[] objectivePrivateCardOfEachPlayers; //almost all null until the end game
-    private int playerId;
+    private final CliParser parser;
+    private final PrintStream out;
+    private final Runnable exit;
+    private final ServerSearch search;
+    // platform thread: an interrupt must stop the wait for a line, not close the socket in use
+    private final ExecutorService questions = Executors.newSingleThreadExecutor(task -> new Thread(task, "Questions"));
 
-    //Updated stat
-    private Thread currentTask;
-    private AtomicBoolean isInputActive;
-    private Object MUTEX;
+    private volatile AbstractClient client;
+    private volatile CliGame game = new CliGame();
+    private Future<?> question;
+    private boolean online;
+    private boolean reconnecting;
+    private boolean over;
 
-    /**
-     * CliController constructor
-     */
     public CliController() {
-        cliMessage = new CliMessage();
-        isInputActive = new AtomicBoolean(true);
-        cliParser = new CliParserNonBlocking(isInputActive);
-        MUTEX = new Object();
-        factory = ClientFactory.getClientFactory();
-        cliMessage.splashScreen();
-        cliParser.readSplash();
+        this(new CliParser(), AnsiConsole.out(), () -> System.exit(0), new ServerFinder());
     }
 
-
-    /**
-     * Constructor for the socket Cli
-     *
-     * @param client2
-     */
-    public CliController(AbstractClient2 client2) {
-        this.client2 = client2;
-        cliMessage = new CliMessage();
-        isInputActive = new AtomicBoolean(true);
-        cliParser = new CliParserNonBlocking(isInputActive);
-        MUTEX = new Object();
-        client2.connectToServer2();
-     /*   System.out.println("Inserisci il nome: ");
-        LoginRequest packet = new LoginRequest(cliParser.parseNickname());
-        sendEventToNetwork(packet);*/
-        System.out.println("uscito dal costruttore");
+    CliController(CliParser parser, PrintStream out, Runnable exit, ServerSearch search) {
+        this.parser = parser;
+        this.out = out;
+        this.exit = exit;
+        this.search = search;
     }
 
-    /**
-     * Entry point for client
-     */
     public static void main(String[] args) {
-        instance = new CliController();
-        instance.initConnection();
-        // instance.login();
-
+        new CliController().start();
     }
 
-    public ClientFactory getFactory() {
-        return factory;
+    private synchronized void start() {
+        out.println(CliMessage.splash());
+        ask(this::connect);
     }
 
-    public boolean checkShutDown() {
-        System.out.println("Digita 0 per Resettare la connessione, 1 per uscire");
-        return (cliParserBlocking.parseInt(1) == 1);
+    void setClient(AbstractClient client) {
+        this.client = client;
     }
 
-    /**
-     * Start cli
-     */
-    public void start() {
-        cliMessage.splashScreen();
-        cliParser.readSplash();
+    //--------------------------
+    //  QUESTIONS
+    //--------------------------
+
+    private synchronized void ask(Runnable newQuestion) {
+        if (over) return;
+        cancelQuestion();
+        question = questions.submit(() -> run(newQuestion));
     }
 
-
-    /**
-     * Send one event to server
-     */
-    public void sendEventToNetwork(EventController packet) {
-        client2.sendEventToController2(packet);
-
+    private synchronized void cancelQuestion() {
+        if (question != null) question.cancel(true);
     }
 
-    public void sendEventToNetwork(EventServer packet) {
-        client2.sendEventToController2(packet);
-    }
-
-    /**
-     * Connect with server
-     */
-    private void initConnection() {
-        boolean flag = false;
-        int socketRmi;
-        int port = 0;
-        String ip;
-        cliMessage.showIpRequest();
-        ip = cliParser.parseIp();
-
-        cliMessage.showSocketRmi();
-        socketRmi = cliParser.parseInt(1);
-        if (flag) {
-            cliMessage.showPortRequest();
-            port = cliParser.parseInt(1);
+    private void run(Runnable newQuestion) {
+        try {
+            newQuestion.run();
+        } catch (CancellationException ex) {
+            // the game went on without the answer
+        } catch (InputLines.EndOfInputException ex) {
+            out.println("\nInput terminato, esco dalla partita.");
+            leave();
+        } catch (RuntimeException ex) {
+            out.println(CliMessage.error("Errore imprevisto, riprova."));
         }
-        client2 = factory.createClient(this, ip, port, socketRmi);
-        client2.connectToServer2();
+    }
+
+    private int askNumber(String prompt, int min, int max) {
+        prompt(prompt);
+        return parser.parseInRange(min, max);
     }
 
     /**
-     * EventPreGame to server
+     * Prints something built from the state, after an empty line.
      */
+    private void show(Function<CliGame, String> content) {
+        out.println("\n" + read(content));
+    }
+
+    private void prompt(String text) {
+        out.print(text);
+        out.flush();
+    }
+
+    private void leave() {
+        boolean wasOnline;
+        synchronized (this) {
+            over = true;
+            wasOnline = online;
+            online = false;
+        }
+        if (wasOnline) client.shutDownClient();
+        questions.shutdown();
+        exit.run();
+    }
+
+    //--------------------------
+    //  CONNECTION
+    //--------------------------
+
+    private void connect() {
+        out.println("Cerco i server nella rete.");
+        List<FoundServer> servers = search.find();
+        if (servers.isEmpty()) {
+            out.println("Nessun server trovato. Se è acceso, puoi scrivere il suo indirizzo.");
+            connectByAddress();
+            return;
+        }
+        out.println(CliMessage.servers(servers));
+        int choice = askNumber("Scegli il server (0 per scrivere l'indirizzo): ", 0, servers.size());
+        if (choice == 0) connectByAddress();
+        else {
+            FoundServer server = servers.get(choice - 1);
+            connect(server.host(), server.port(), server.protocol());
+        }
+    }
+
+    private void connectByAddress() {
+        prompt("Indirizzo del server (Invio per quello predefinito): ");
+        String address = parser.parseIp();
+        int port = askNumber("Porta del server (0 per quella predefinita): ", 0, 65535);
+        int protocol = askNumber("Connessione (0 per RMI, 1 per socket): ", 0, 1);
+        connect(address, port, protocol);
+    }
+
+    private void connect(String address, int port, int protocol) {
+        synchronized (this) {
+            reconnecting = false;
+        }
+        client = new ClientFactory().createClient(this, address, port, protocol);
+        client.connectToServer();
+    }
+
     private void login() {
-        boolean flag = false;
-        String name = "";
-        while (!flag) {
-            cliMessage.showInsertNickname();
-            name = cliParser.parseNickname();
-            //TODO creare
-            EventPreGame packet = new LoginRequest(cliParser.parseNickname());
-            sendEventToNetwork(packet);
-        }
-        cliMessage.showWelcomeNickname(name);
+        prompt("Il tuo nome (massimo 20 caratteri; Invio per uno a caso): ");
+        client.sendEventToController(new LoginRequest(parser.parseNickname()));
     }
 
-    /**
-     * Show turn menu
-     */
-    private void turn() {
-        cliMessage.eraseScreen();
-        cliMessage.showYourTurnScreen();
-        cliMessage.showRoundAndTurn(currentRound, currentTurn);
-        cliMessage.showWindowPatternCard(getMyWindowPatternCard());
-        cliMessage.showHandPlayer(getMyHand());
-        cliMessage.showMainMenu();
-        int option = cliParser.parsePositiveInt(8);
-
-        if (option != -1) {
-            switch (option) {
-                //insert a dice in the window
-                case 1:
-                    EventController packetInsertDice = new ControllerMoveDrawAndPlaceDie();
-                    packetInsertDice.setPlayerId(playerId);
-                    sendEventToNetwork(packetInsertDice);
-                    break;
-                //Use tool card
-                case 2:
-                    EventController packetUseTool = new ControllerMoveUseToolCard();
-                    packetUseTool.setPlayerId(playerId);
-                    sendEventToNetwork(packetUseTool);
-                    break;
-
-                //End turn
-                case 3:
-                    EventController packetEnd = new ControllerEndTurn();
-                    packetEnd.setPlayerId(playerId);
-                    sendEventToNetwork(packetEnd);
-                    break;
-
-                //Show private object
-                case 4:
-                    cliMessage.eraseScreen();
-                    cliMessage.showObjectivePrivateCardMessage();
-                    cliMessage.showObjectivePrivateCard(objectivePrivateCardOfEachPlayers[playerId]);
-                    cliParser.readSplash();
-                    turn();
-                    break;
-
-                //Show public object
-                case 5:
-                    cliMessage.eraseScreen();
-                    cliMessage.showObjectivePublicCardMessage();
-                    for (ObjectivePublicCard card : objectivePublicCards) {
-                        cliMessage.showObjectivePublicCard(card);
-                        cliMessage.println();
-                    }
-                    cliParser.readSplash();
-                    turn();
-                    break;
-
-                //Show opponents window pattern card
-                case 6:
-                    cliMessage.eraseScreen();
-                    cliMessage.showOpponentWindowMessage();
-                    for (int i = 0; i < windowPatternCardOfEachPlayer.length; i++) {
-                        if (i == playerId) continue;
-                        cliMessage.showOpponentWindow(playersName[i]);
-                        cliMessage.showWindowPatternCard(windowPatternCardOfEachPlayer[i]);
-                        cliMessage.println();
-                    }
-                    cliParser.readSplash();
-                    turn();
-                    break;
-
-                //Show dice pool
-                case 7:
-                    cliMessage.eraseScreen();
-                    cliMessage.showDiceStack(dicePool);
-                    cliParser.readSplash();
-                    turn();
-                    break;
-
-                //Show round track
-                case 8:
-                    cliMessage.eraseScreen();
-                    cliMessage.showRoundTrack(roundTrack);
-                    cliParser.readSplash();
-                    turn();
-                    break;
-            }
-        }
-    }
-
-    /**
-     * Get my window from player window array
-     */
-    private WindowPatternCard getMyWindowPatternCard() {
-        return windowPatternCardOfEachPlayer[playerId];
-    }
-
-    /**
-     * Get my hand from player hand array
-     */
-    private DiceStack getMyHand() {
-        return handOfEachPlayer[playerId];
-    }
-
-    /**
-     * Get my name from player name array
-     */
-    private String getMyName() {
-        return playersName[playerId];
-    }
-
-
-    //*****************************************Visitor Pattern************************************************************************
-    //*****************************************Visitor Pattern************************************************************************
-    //*****************************************Visitor Pattern************************************************************************
-    //*****************************************Visitor Pattern************************************************************************
-
-    /**
-     * Handler for visitor pattern
-     */
-    public void showEventView(EventClient eventClient) {
-        eventClient.acceptGeneric(this);
-    }
-
-    @Override
-    public void visit(EventClientFromController event) {
-        synchronized (MUTEX) {
-            Runnable exec = () -> {
-                Thread.currentThread().setName("Visitor Handler: " + event.getClass().getSimpleName());
-                event.acceptControllerEvent(this);
-            };
-            currentTask = new Thread(exec);
-            currentTask.start();
-        }
-    }
-
-    @Override
-    public void visit(EventClientFromModel event) {
-        synchronized (MUTEX) {
-            event.acceptModelEvent(this);
-        }
-         /*Runnable exec = () -> {
-            Thread.currentThread().setName("Visitor Handler");
-            event.acceptModelEvent(this);
-        };
-        new Thread(exec).start();*/
-
-    }
-
-    //*******************************************Visit for Controller event*******************************************************************************
-    //*******************************************Visit for Controller event*******************************************************************************
-    //*******************************************Visit for Controller event*******************************************************************************
-
-
-    @Override
-    public void visit(LoginResponse event) {
-        if (event.isLoginSuccessFull()) {
-            cliMessage.showWelcomeNickname(event.getNickname());
-        } else {
-            System.out.println(event.getCause());
-            System.out.println("0 per riprovare il login 1 per spegnere");
-            if (cliParser.parseInt(1) == 0) {
-                AskLogin packet = new AskLogin();
-                visit(packet);
-            } else {
-                client2.shutDownClient2();
-            }
-        }
-    }
-
-    @Override
-    public void visit(ConnectionDown event) {
-        System.out.println();
-        System.out.println(event.getCause());
-        System.out.print("0 se vuoi provare a riconnetterti, 1 se vuoi uscire: ");
-        if(cliParser.parseInt(1)==0)initConnection();
+    private void retryOrLeave(String prompt, Runnable retry) {
+        if (askNumber(prompt, 0, 1) == 0) retry.run();
+        else leave();
     }
 
     @Override
     public void visit(AskLogin event) {
-        System.out.print("Inserisci il tuo nickname: ");
-        nameThisPlayer = cliParser.parseNickname();
-        LoginRequest packet = new LoginRequest(nameThisPlayer);
+        online = true;
+        game = new CliGame();
+        ask(this::login);
+    }
+
+    @Override
+    public void visit(LoginResponse event) {
+        if (event.isLoginSuccessFull()) {
+            out.println(CliMessage.success("Ciao, " + event.getNickname() + ". Attendi gli altri giocatori."));
+            return;
+        }
+        out.println(CliMessage.error("Accesso non riuscito: " + event.getCause()));
+        ask(() -> retryOrLeave("0 per riprovare, 1 per uscire: ", this::login));
+    }
+
+    @Override
+    public void visit(ConnectionDown event) {
+        online = false;
+        // a lost connection can be noticed both by who reads and by who writes
+        if (over || reconnecting) return;
+        reconnecting = true;
+        out.println("\n" + CliMessage.error(event.getCause()));
+        if (event.isDisconnectionWasRequested()) ask(this::leave);
+        else ask(() -> retryOrLeave("0 per ricollegarti con lo stesso nome, 1 per uscire: ", this::connect));
+    }
+
+    //--------------------------
+    //  TURN
+    //--------------------------
+
+    private void turnMenu() {
+        parser.discardTyped();
+        while (true) {
+            show(CliMessage::turn);
+            switch (askNumber(CliMessage.turnMenu(), 1, 8)) {
+                case 1 -> {
+                    sendEventToNetwork(new ControllerMoveDrawAndPlaceDie());
+                    return;
+                }
+                case 2 -> {
+                    sendEventToNetwork(new ControllerMoveUseToolCard());
+                    return;
+                }
+                case 3 -> {
+                    sendEventToNetwork(new ControllerEndTurn());
+                    return;
+                }
+                case 4 -> page(CliMessage::objectives);
+                case 5 -> page(CliMessage::opponents);
+                case 6 -> page(CliMessage::roundTrack);
+                case 7 -> page(known -> CliMessage.toolCards(known.toolCards));
+                default -> page(_ -> CliMessage.guide());
+            }
+        }
+    }
+
+    private void page(Function<CliGame, String> content) {
+        show(content);
+        prompt("\nPremi Invio per tornare al menu.");
+        parser.waitEnter();
+    }
+
+    /**
+     * Reads the state while no event is changing it.
+     */
+    private <T> T read(Function<CliGame, T> reader) {
+        CliGame known = game;
+        synchronized (known) {
+            return reader.apply(known);
+        }
+    }
+
+    private void update(Consumer<CliGame> change) {
+        CliGame known = game;
+        synchronized (known) {
+            change.accept(known);
+        }
+    }
+
+    private void stopMove() {
+        sendEventToNetwork(new ControllerUndoDiceInsert());
+    }
+
+    private void sendInfo(int... info) {
+        ControllerInfoEffect packet = new ControllerInfoEffect();
+        packet.setInfo(info);
         sendEventToNetwork(packet);
     }
 
+    public void sendEventToNetwork(EventController packet) {
+        update(known -> {
+            packet.setPlayerId(known.myIndex);
+            packet.setIdGame(known.id);
+        });
+        client.sendEventToController(packet);
+    }
+
+    private void chooseInitialWindow() {
+        int cards = read(known -> known.windowsToChoose.length);
+        show(known -> CliMessage.windowsToChoose(known.windowsToChoose) + CliMessage.LEGEND);
+        ControllerSelectInitialWindowPatternCard packet = new ControllerSelectInitialWindowPatternCard();
+        packet.setSelectedIndex(askNumber("Scegli la tua vetrata (1-" + cards + "): ", 1, cards) - 1);
+        sendEventToNetwork(packet);
+    }
+
+    private void chooseDiceFromPool() {
+        show(known -> "Riserva:  " + CliMessage.diceList(known.dicePool));
+        int dice = read(known -> known.dicePool.size());
+        int choice = askNumber("Quale dado prendi? (1-" + dice + STOP, 0, dice);
+        if (choice == 0) stopMove();
+        else sendInfo(choice - 1);
+    }
+
+    private void chooseCell() {
+        show(known -> CliMessage.window("", known.myWindow()));
+        boolean emptyHand = read(known -> known.myHand().isEmpty());
+        out.println(emptyHand ? "Scegli la casella con il dado da spostare."
+                : "Scegli dove piazzare il dado " + read(known -> CliMessage.hand(known.myHand())) + ".");
+        int row = askNumber("Riga (1-" + WINDOW_ROWS + STOP, 0, WINDOW_ROWS);
+        int column = row == 0 ? 0 : askNumber("Colonna (1-" + WINDOW_COLUMNS + STOP, 0, WINDOW_COLUMNS);
+        if (column == 0) stopMove();
+        else sendInfo(row - 1, column - 1);
+    }
+
+    private void chooseDiceFromRoundTrack() {
+        show(CliMessage::roundTrack);
+        int rounds = read(CliGame::filledRounds);
+        int round = rounds == 0 ? 0 : askNumber("Quale round? (1-" + rounds + STOP, 0, rounds);
+        int dice = round == 0 ? 0 : read(known -> known.roundTrack[round - 1].size());
+        int choice = dice == 0 ? 0 : askNumber("Quale dado del round? (1-" + dice + STOP, 0, dice);
+        if (choice == 0) stopMove();
+        else sendInfo(round - 1, choice - 1);
+    }
+
+    private void chooseValue() {
+        int value = askNumber("\nDado " + read(known -> CliMessage.hand(known.myHand()))
+                + ", quale valore gli dai? (1-" + DICE_FACES + STOP, 0, DICE_FACES);
+        if (value == 0) stopMove();
+        else sendInfo(value);
+    }
+
+    private void chooseIncrement() {
+        switch (askNumber("\nDado " + read(known -> CliMessage.hand(known.myHand()))
+                + ": 1 per aumentarlo, 2 per diminuirlo, 0 per interrompere: ", 0, 2)) {
+            case 1 -> sendInfo(1);
+            case 2 -> sendInfo(-1);
+            default -> stopMove();
+        }
+    }
+
+    private void chooseToolCard() {
+        show(known -> CliMessage.toolCards(known.toolCards));
+        out.println("I tuoi segnalini: " + read(known -> known.tokens.getOrDefault(known.myIndex, 0)));
+        int cards = read(known -> known.toolCards.length);
+        int choice = askNumber("Quale carta usi? (1-" + cards + STOP, 0, cards);
+        if (choice == 0) {
+            stopMove();
+            return;
+        }
+        ControllerSelectToolCard packet = new ControllerSelectToolCard();
+        packet.setIndexToolCard(choice - 1);
+        sendEventToNetwork(packet);
+    }
+
+    //--------------------------
+    //  EVENTS OF THE CONTROLLER
+    //--------------------------
+
+    @Override
+    public synchronized void showEventView(EventClient event) {
+        event.acceptGeneric(this);
+    }
+
+    @Override
+    public void visit(EventClientFromController event) {
+        event.acceptControllerEvent(this);
+    }
+
+    @Override
+    public void visit(EventClientFromModel event) {
+        update(known -> known.id = event.getIdGame());
+        event.acceptModelEvent(this);
+    }
+
+    @Override
+    public void visit(Countdown event) {
+        update(known -> known.setCountdown(event.getSeconds()));
+        if (event.getSeconds() > 0 && read(known -> known.names.length) == 0)
+            out.println("\nLa partita comincia fra " + event.getSeconds() + " secondi.");
+    }
+
+    @Override
+    public void visit(GamePaused event) {
+        cancelQuestion();
+        show(known -> "Partita in pausa: hai vinto se nessuno rientra entro " + known.secondsLeft() + " secondi.");
+    }
 
     @Override
     public void visit(StartGame event) {
-        cliMessage.showGameStarted(playersName);
+        show(CliMessage::gameStarted);
     }
 
     @Override
     public void visit(ShowAllCards event) {
-        cliMessage.showObjectivePublicCardMessage();
-        for (ObjectivePublicCard card : objectivePublicCards) {
-            cliMessage.showObjectivePublicCard(card);
-        }
-        cliMessage.println();
-
-        cliMessage.showObjectivePrivateCardMessage();
-        cliMessage.showObjectivePrivateCard(objectivePrivateCardOfEachPlayers[playerId]);
-        cliMessage.println();
-
-        cliMessage.showToolCardMessage();
-        for (ToolCard card : toolCard) {
-            cliMessage.showToolCard(card);
-        }
-
-        cliMessage.println();
-    }
-
-    @Override
-    public void visit(MoveTimeoutExpired event) {
-        isInputActive.set(false);
-        cliMessage.showMoveTimeoutExpired();
-        //if(currentTask!=null) currentTask.stop();
+        show(CliMessage::objectives);
+        show(known -> CliMessage.toolCards(known.toolCards));
     }
 
     @Override
     public void visit(SelectInitialWindowPatternCard event) {
-        isInputActive.set(true);
-        cliMessage.showMessage("Quando sei pronto per scegliere la carta");
-        int read = cliParser.readSplash();
-        if (read != -1) {
-            for (WindowPatternCard card : windowPatternCardsToChoose) {
-                cliMessage.showWindowPatternCard(card);
-            }
-
-            cliMessage.showInitialWindowPatternCardSelection();
-            int selection = cliParser.parseInt(3);
-            if (selection != -1) {
-                cliMessage.eraseScreen();
-                EventController packet = new ControllerSelectInitialWindowPatternCard();
-                packet.setPlayerId(playerId);
-                ((ControllerSelectInitialWindowPatternCard) packet).setSelectedIndex(selection);
-                sendEventToNetwork(packet);
-            }
-        }
+        ask(this::chooseInitialWindow);
     }
 
     @Override
     public void visit(InitialEnded event) {
-
+        cancelQuestion();
+        out.println("\nTutti hanno la loro vetrata, si gioca.");
     }
 
     @Override
     public void visit(WaitYourTurn event) {
-        cliMessage.showWaitYourTurnScreen(playersName[event.getIndexCurrentPlayer()]);
+        cancelQuestion();
+        show(known -> "Tocca a " + known.name(event.getIndexCurrentPlayer()) + ", attendi il tuo turno.");
     }
 
-    /**
-     * Method to handle the start of the turn
-     * <p>
-     * maybe should receive and process some attribute for able/disable some options
-     * for example: when you place one die the next event from the controller
-     * set the event's boolean insert die to false and the menu won't show this option
-     *
-     * @param event of type startPlayer
-     */
     @Override
     public void visit(StartPlayerTurn event) {
-        isInputActive.set(true);
-        turn();
+        ask(this::turnMenu);
+    }
+
+    @Override
+    public void visit(MoveTimeoutExpired event) {
+        cancelQuestion();
+        out.println("\n" + CliMessage.error("Tempo scaduto!"));
     }
 
     @Override
     public void visit(EndGame event) {
-        //cliMessage.showEndGameScreen(ranking, playersName, playerId);
-        System.exit(0);
-    }
-
-    /**
-     * Receive the Event for select which dice take from the draft pool and send the packet to the controller(throught)
-     *
-     * @param event
-     */
-    @Override
-    public void visit(SelectDiceFromDraftPool event) {
-        cliMessage.showDicePool(dicePool);
-        int diceIndex = cliParser.parseInt();
-        if (diceIndex != -1) {
-            sendInfo(diceIndex);
-        }
-    }
-
-    @Override
-    public void visit(SelectCellOfWindow event) {// meglio inserire da 1 a 5 più comprensibile
-        cliMessage.showChoiceRow();
-        int row = cliParser.parseInt();
-        cliMessage.showChoiceColumn();
-        int column = cliParser.parseInt();
-
-        if (row != -1 && column != -1) {
-            sendInfo(row - 1, column - 1);
-        }
-    }
-
-    @Override
-    public void visit(SelectDiceFromRoundTrack event) {
-        cliMessage.showRoundTrack(roundTrack);
-        cliMessage.showChoiceRound();
-        int round = cliParser.parseInt(currentRound + 1);
-        cliMessage.showChoiceInRound();
-        int index = cliParser.parseInt(roundTrack[round].size());
-
-        if (round != -1 && index != -1) {
-            sendInfo(round - 1, index);
-        }
-    }
-
-    @Override
-    public void visit(SelectValueDice event) {
-        cliMessage.showValueDice();
-        int value = cliParser.parseInt();
-        if (value != -1) {
-            sendInfo(value);
-        }
-    }
-
-    @Override
-    public void visit(SelectIncrementOrDecreaseDice event) {
-        cliMessage.showIncrementDecrement();
-        int value = cliParser.parseInt();
-
-        if (value != -1) {
-            sendInfo(value);
-        }
-    }
-
-    public void sendInfo(int info) {
-        ControllerInfoEffect packet = new ControllerInfoEffect();
-        packet.setPlayerId(playerId);
-        int[] infoPacket = new int[1];
-        infoPacket[0] = info;
-        packet.setInfo(infoPacket);
-        sendEventToNetwork(packet);
-    }
-
-    public void sendInfo(int info1, int info2) {
-        ControllerInfoEffect packet = new ControllerInfoEffect();
-        packet.setPlayerId(playerId);
-        int[] infoPacket = new int[2];
-        infoPacket[0] = info1;
-        infoPacket[1] = info2;
-        packet.setInfo(infoPacket);
-        sendEventToNetwork(packet);
-    }
-
-    @Override
-    public void visit(SelectToolCard event) {
-        cliMessage.eraseScreen();
-        cliMessage.showToolCardMessage();
-        for (ToolCard card : toolCard) {
-            cliMessage.showToolCard(card);
-            cliMessage.println();
-        }
-        cliMessage.showToolCardChoice(toolCard);
-        int indexTooLCard = cliParser.parsePositiveInt(toolCard.length) - 1;
-        if (indexTooLCard != -1) {
-            ControllerSelectToolCard packet = new ControllerSelectToolCard();
-            packet.setPlayerId(playerId);
-            packet.setIndexToolCard(indexTooLCard);
-            sendEventToNetwork(packet);
-        }
+        ask(() -> {
+            prompt("\nPartita terminata, grazie per aver giocato. Premi Invio per uscire.");
+            parser.discardTyped();
+            parser.waitEnter();
+            leave();
+        });
+        over = true;
     }
 
     @Override
     public void visit(MessageError event) {
-        cliMessage.showMessage(event.getMessage());
-
-        if (event.isShowMenuTurn()) {
-            cliParser.readSplash();
-            turn();
-        }
+        out.println("\n" + CliMessage.error(event.getMessage()));
+        if (event.isShowMenuTurn()) ask(this::turnMenu);
     }
 
     @Override
     public void visit(MessageOk event) {
-        cliMessage.showGreenMessage(event.getMessageConfirm());
-        if (event.isShowTurnMenu()) turn();
+        out.println("\n" + CliMessage.success(event.getMessageConfirm()));
+        if (event.isShowTurnMenu()) ask(this::turnMenu);
     }
 
-    //*******************************************Visit for model event*******************************************************************************
-    //*******************************************Visit for model event*******************************************************************************
-    //*******************************************Visit for model event*******************************************************************************
-    //*******************************************Visit for model event*******************************************************************************
+    @Override
+    public void visit(SelectDiceFromDraftPool event) {
+        ask(this::chooseDiceFromPool);
+    }
+
+    @Override
+    public void visit(SelectCellOfWindow event) {
+        ask(this::chooseCell);
+    }
+
+    @Override
+    public void visit(SelectDiceFromRoundTrack event) {
+        ask(this::chooseDiceFromRoundTrack);
+    }
+
+    @Override
+    public void visit(SelectValueDice event) {
+        ask(this::chooseValue);
+    }
+
+    @Override
+    public void visit(SelectIncrementOrDecreaseDice event) {
+        ask(this::chooseIncrement);
+    }
+
+    @Override
+    public void visit(SelectToolCard event) {
+        ask(this::chooseToolCard);
+    }
+
+    //--------------------------
+    //  EVENTS OF THE MODEL
+    //--------------------------
+
+    @Override
+    public void visit(UpdateNamePlayers event) {
+        update(known -> {
+            known.myIndex = event.getPlayerId();
+            known.names = event.getPlayerNames();
+        });
+    }
 
     @Override
     public void visit(UpdateInfoCurrentTurn event) {
-        currentRound = event.getCurrentRound();
-        currentTurn = event.getCurrentTurn();
+        update(known -> {
+            known.round = event.getCurrentRound();
+            known.turn = event.getCurrentTurn();
+        });
     }
 
     @Override
     public void visit(UpdateInitialWindowPatternCard event) {
-        windowPatternCardsToChoose = event.getInitialWindowPatternCard();
+        update(known -> known.windowsToChoose = event.getInitialWindowPatternCard());
     }
 
     @Override
     public void visit(UpdateAllToolCard event) {
-        toolCard = event.getToolCard();
+        update(known -> known.toolCards = event.getToolCard());
     }
 
     @Override
     public void visit(UpdateAllPublicObject event) {
-        objectivePublicCards = event.getPublicCards();
-    }
-
-    @Override
-    public void visit(UpdateNamePlayers event) {
-        //TODO controllare che i nomi vengano aggiornati
-        playerId = event.getPlayerId();
-        playersName = event.getPlayerNames();
-        windowPatternCardOfEachPlayer = new WindowPatternCard[playersName.length];
-        objectivePrivateCardOfEachPlayers = new ObjectivePrivateCard[playersName.length];
-        handOfEachPlayer = new DiceStack[playersName.length];
-        favorTokenOfEachPlayer = new int[playersName.length];
-        pointsOfEachPlayer = new int[playersName.length];
-    }
-
-    @Override
-    public void visit(UpdateInitDimRound event) {
-        roundTrack = event.getRoundTrack();
-    }
-
-    @Override
-    public void visit(UpdateSingleToolCardCost event) {
-        toolCard[event.getIndexToolCard()].setFavorToken(event.getCostToolCard());
-    }
-
-    @Override
-    public void visit(UpdateDicePool event) {
-        dicePool = event.getDicePool();
-    }
-
-
-    @Override
-    public void visit(UpdateSinglePlayerHand event) {
-        handOfEachPlayer[event.getIndexPlayer()] = event.getHandPlayer();
-    }
-
-    @Override
-    public void visit(UpdateSingleCell event) {
-        windowPatternCardOfEachPlayer[event.getIndexPlayer()].getCell(event.getLine(), event.getColumn()).setDice(event.getDice());
-        if (event.getIndexPlayer() != playerId) {
-            cliMessage.showOpponentInsertDice(playersName[event.getIndexPlayer()], event.getLine(), event.getColumn());
-            cliMessage.showWindowPatternCard(windowPatternCardOfEachPlayer[event.getIndexPlayer()]);
-        }
-    }
-
-    @Override
-    public void visit(UpdateSinglePlayerToken event) {
-        favorTokenOfEachPlayer[event.getIndexInGame()] = event.getFavorToken();
+        update(known -> known.publicCards = event.getPublicCards());
     }
 
     @Override
     public void visit(UpdateSinglePrivateObject event) {
-        objectivePrivateCardOfEachPlayers[event.getIndexPlayer()] = event.getPrivateCard();
+        update(known -> {
+            if (event.getIndexPlayer() == known.myIndex) known.privateCard = event.getPrivateCard();
+        });
+    }
+
+    @Override
+    public void visit(UpdateInitDimRound event) {
+        update(known -> known.roundTrack = event.getRoundTrack());
     }
 
     @Override
     public void visit(UpdateSingleTurnRoundTrack event) {
-        roundTrack[event.getIndexRound()] = event.getRoundDice();
+        update(known -> {
+            if (event.getIndexRound() < known.roundTrack.length)
+                known.roundTrack[event.getIndexRound()] = event.getRoundDice();
+        });
     }
 
+    @Override
+    public void visit(UpdateSingleToolCardCost event) {
+        update(known -> {
+            if (event.getIndexToolCard() < known.toolCards.length)
+                known.toolCards[event.getIndexToolCard()].setFavorToken(event.getCostToolCard());
+        });
+    }
+
+    @Override
+    public void visit(UpdateDicePool event) {
+        update(known -> known.dicePool = event.getDicePool());
+    }
+
+    @Override
+    public void visit(UpdateSinglePlayerHand event) {
+        update(known -> known.hands.put(event.getIndexPlayer(), event.getHandPlayer()));
+    }
+
+    @Override
+    public void visit(UpdateSinglePlayerToken event) {
+        update(known -> known.tokens.put(event.getIndexInGame(), event.getFavorToken()));
+    }
 
     @Override
     public void visit(UpdateSingleWindow event) {
-        windowPatternCardOfEachPlayer[event.getIndexPlayer()] = event.getWindowPatternCard();
+        update(known -> known.windows.put(event.getIndexPlayer(), event.getWindowPatternCard()));
+    }
+
+    @Override
+    public void visit(UpdateSingleCell event) {
+        update(known -> {
+            int player = event.getIndexPlayer();
+            // without the window the update is useless: the window will come with the die in it
+            if (!known.windows.containsKey(player)) return;
+            known.windows.get(player).getCell(event.getLine(), event.getColumn()).setDice(event.getDice());
+            if (player != known.myIndex) out.println("\n"
+                    + CliMessage.opponentMove(known, player, event.getLine(), event.getColumn(), event.getDice()));
+        });
+    }
+
+    @Override
+    public void visit(UpdateCurrentPoint event) {
+        update(known -> known.points = event.getInfo(event.getInfo().length - 1));
     }
 
     @Override
     public void visit(UpdateStatPodium event) {
-
-      /*  for (int i = 1; i < (event.getSortedPlayer().length + 1); i++) {
-        }
-
-        //prima colonna
-        for (int currentDescription = 0; currentDescription < event.getOneSortedPlayer(0).length; currentDescription++) {
-            System.out.print(event.getDescription(currentDescription));
-        }
-
-        for (int i = 0; i < event.getSortedPlayer().length; i++) {
-            System.out.print(playersName[event.getOneSortedPlayerInfo(i, 0)]);
-
-            for (int j = 1; j < event.getOneSortedPlayer(i).length; j++) {
-                System.out.print(event.getOneSortedPlayerInfo(i, j));
-
-            }
-        }*/
-
-        cliMessage.showEndGameScreen(event, playersName, playerId);
-    }
-
-    @Override
-    public void visit(UpdatePlayerConnectionDuringGame event) {
-        if(event.isConnected()) cliMessage.showMessage("Il giocatore " + event.getName() + " ha effettuato il relogin");
-        else cliMessage.showMessage("Il giocatore " + event.getName() + " ha abbandonato il gioco");
+        show(known -> CliMessage.ranking(known, event.getSortedPlayer(), event::getDescription));
     }
 
     @Override
     public void visit(UpdatePlayerConnectionSetUp event) {
-        if(event.isConnected()) cliMessage.showMessage("Il giocatore " + event.getNickname() + " ha effettuato il Login");
-        else cliMessage.showMessage("Il giocatore " + event.getNickname() + " ha abbandonato la stanza");
+        out.println("\n" + event.getNickname()
+                + (event.isConnected() ? ": in attesa nella stanza." : ": fuori dalla stanza."));
     }
 
-
     @Override
-    public void visit(UpdateCurrentPoint event) {
-        System.out.println("arrivato current Point");
-        //TODO add the info of the current points (event during the game only for this player)
-        //TODO evento che arriva ogni alla fine di ogni turno.
+    public void visit(UpdatePlayerConnectionDuringGame event) {
+        out.println("\n" + event.getName()
+                + (event.isConnected() ? ": di nuovo in partita." : ": connessione persa."));
     }
 }

@@ -1,0 +1,65 @@
+package it.polimi.se2018.model.effect;
+
+import it.polimi.se2018.exception.GameException;
+import it.polimi.se2018.list_event.event_received_by_view.EventClient;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_input.SelectCellOfWindow;
+import it.polimi.se2018.model.GameBoard;
+
+/**
+ * Places the die in hand in the window. The die is either the one drafted in this turn or one moved from another cell.
+ */
+public class InsertDice extends EffectGame {
+    private final boolean adjacentRestriction;
+    private final boolean colorRestriction;
+    private final boolean valueRestriction;
+    private final RemoveDiceFromWindow removal;
+    private int line;
+    private int column;
+
+    /**
+     * Places the die drafted in this turn.
+     *
+     * @param adjacentRestriction true if the die must touch another one, false if it must not.
+     * @param colorRestriction    true to check the color required by the cell.
+     * @param valueRestriction    true to check the value required by the cell.
+     */
+    public InsertDice(boolean adjacentRestriction, boolean colorRestriction, boolean valueRestriction) {
+        this(adjacentRestriction, colorRestriction, valueRestriction, null);
+    }
+
+    /**
+     * Moves a die of the window.
+     *
+     * @param removal the effect that took the die, which can't go back to the same cell.
+     */
+    public InsertDice(boolean adjacentRestriction, boolean colorRestriction, boolean valueRestriction,
+                      RemoveDiceFromWindow removal) {
+        super(2);
+        this.adjacentRestriction = adjacentRestriction;
+        this.colorRestriction = colorRestriction;
+        this.valueRestriction = valueRestriction;
+        this.removal = removal;
+    }
+
+    @Override
+    void apply(GameBoard gameBoard, int idPlayer, int[] infoMove) throws GameException {
+        if (removal != null && removal.isAt(infoMove[0], infoMove[1])) throw new GameException("Sposta il dado in un'altra cella");
+        line = infoMove[0];
+        column = infoMove[1];
+        gameBoard.insertDice(idPlayer, line, column, adjacentRestriction, colorRestriction, valueRestriction, removal == null);
+    }
+
+    boolean isAt(int line, int column) {
+        return this.line == line && this.column == column;
+    }
+
+    @Override
+    public void undo(GameBoard gameBoard, int idPlayer) throws GameException {
+        if (removal != null) gameBoard.moveDiceFromWindowPatternToHand(idPlayer, line, column, null);
+    }
+
+    @Override
+    public EventClient eventViewToAsk() {
+        return new SelectCellOfWindow();
+    }
+}

@@ -4,14 +4,14 @@ import it.polimi.se2018.list_event.event_received_by_view.event_from_model.Event
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.ViewModelVisitor;
 
 /**
- * Extends EventClient, updates the favor Tokens and the points of one player
+ * Updates the favor Tokens and the points of one player
  *
  * @author Luca Genoni
  * @author Matteo Formentin
  */
 public class UpdateSinglePlayerToken extends EventClientFromModel {
-    private int indexInGame;
-    private int favorToken;
+    private final int indexInGame;
+    private final int favorToken;
 
     public UpdateSinglePlayerToken(int indexInGame, int favorToken) {
         this.indexInGame = indexInGame;
@@ -26,10 +26,8 @@ public class UpdateSinglePlayerToken extends EventClientFromModel {
         return favorToken;
     }
 
-
     @Override
     public void acceptModelEvent(ViewModelVisitor visitor) {
         visitor.visit(this);
     }
-
 }

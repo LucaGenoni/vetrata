@@ -1,626 +1,325 @@
 package it.polimi.se2018.view.cli;
 
-import it.polimi.se2018.list_event.event_received_by_view.event_from_model.update_game.UpdateStatPodium;
 import it.polimi.se2018.model.card.ToolCard;
 import it.polimi.se2018.model.card.objective_private_card.ObjectivePrivateCard;
 import it.polimi.se2018.model.card.objective_public_card.ObjectivePublicCard;
 import it.polimi.se2018.model.card.window_pattern_card.Cell;
 import it.polimi.se2018.model.card.window_pattern_card.WindowPatternCard;
 import it.polimi.se2018.model.dice.Dice;
+import it.polimi.se2018.model.dice.DiceColor;
 import it.polimi.se2018.model.dice.DiceStack;
-import org.fusesource.jansi.AnsiConsole;
+import it.polimi.se2018.network.discovery.FoundServer;
+import org.fusesource.jansi.Ansi.Color;
 
-import static org.fusesource.jansi.Ansi.Color;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.IntFunction;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+
 import static org.fusesource.jansi.Ansi.Color.*;
 import static org.fusesource.jansi.Ansi.ansi;
 
-
 /**
- * Class for Display CLI messages using JANSI LIBRARY.
+ * Builds the texts shown to the player, without printing them.
+ * A color always comes with its letter: the console may not show colors, and not everyone tells them apart.
  *
  * @author Matteo Formentin
  */
 class CliMessage {
+    static final String LEGEND = "R rosso  G giallo  V verde  B blu  P viola   .R solo dadi rossi  .4 solo dadi da 4";
 
-    /**
-     * CliMessage constructor
-     */
-    CliMessage() {
-        System.setProperty("jansi.passthrough", "true");
-        AnsiConsole.systemInstall();
+    private static final String ESCAPE_CODES = "\u001B\\[[0-9;]*m";
+    private static final String WINDOW_GAP = "    ";
+    private static final int WINDOWS_PER_ROW = 2;
+    private static final int PLAYER_WIDTH = 16;
+
+    private static final String LOGO = """
+                _____         _____ _____            _____
+               / ____|  /\\   / ____|  __ \\     /\\   |  __ \\   /\\
+              | (___   /  \\ | |  __| |__) |   /  \\  | |  | | /  \\
+               \\___ \\ / /\\ \\| | |_ |  _  /   / /\\ \\ | |  | |/ /\\ \\
+               ____) / ____ \\ |__| | | \\ \\  / ____ \\| |__| / ____ \\
+              |_____/_/    \\_\\_____|_|  \\_\\/_/    \\_\\_____/_/    \\_\\
+            """;
+
+    private CliMessage() {
+    }
+
+    static String splash() {
+        return "\n" + paint(RED, LOGO)
+                + "Un gioco di dadi realizzato da Matteo Formentin, Luca Genoni e Davide Mammarella\n";
+    }
+
+    //--------------------------
+    //  DICE
+    //--------------------------
+
+    static String error(String message) {
+        return paint(RED, message);
+    }
+
+    static String success(String message) {
+        return paint(GREEN, message);
     }
 
     /**
-     * Print one empty line
+     * @return the servers of the network, numbered from 1.
      */
-    void println() {
-        AnsiConsole.out.println();
+    static String servers(List<FoundServer> servers) {
+        return join(servers.size(), "\n", i -> (i + 1) + ") " + server(servers.get(i)));
+    }
+
+    private static String server(FoundServer server) {
+        String place = server.isThisComputer() ? "questo computer" : server.host();
+        String room = server.waitingPlayers() == 0 ? "sala vuota" : server.waitingPlayers() + " in attesa";
+        return server.name() + " (" + place + ", porta " + server.port() + "), " + room;
+    }
+
+    static String title(String text) {
+        return paint(CYAN, "--- " + text + " ---");
+    }
+
+    static String dice(Dice dice) {
+        return paint(ansiColor(dice.getColor()), "" + dice.getValue() + letter(dice.getColor()));
     }
 
     /**
-     * Erase screen
+     * @return the dice with their position from 1, as the player has to type it.
      */
-    void eraseScreen() {
-        for (int i = 0; i < 50; i++) {
-            println();
+    static String diceList(DiceStack stack) {
+        if (stack == null || stack.isEmpty()) return "nessun dado";
+        return join(stack.size(), "   ", i -> (i + 1) + ") " + dice(stack.get(i)));
+    }
+
+    static String hand(DiceStack hand) {
+        return hand.isEmpty() ? "nessuno" : hand.stream().map(CliMessage::dice).collect(Collectors.joining(" "));
+    }
+
+    static String roundTrack(CliGame game) {
+        int filled = game.filledRounds();
+        if (filled == 0) return "Il tracciato dei round è ancora vuoto.";
+        return join(filled, "\n", i -> String.format("Round %2d:  %s", i + 1, diceList(game.roundTrack[i])));
+    }
+
+    //--------------------------
+    //  WINDOWS
+    //--------------------------
+
+    static String window(String title, WindowPatternCard card) {
+        return String.join("\n", windowLines(title, card));
+    }
+
+    /**
+     * @return the windows to choose from, numbered from 1.
+     */
+    static String windowsToChoose(WindowPatternCard[] cards) {
+        List<List<String>> windows = IntStream.range(0, cards.length)
+                .mapToObj(i -> windowLines((i + 1) + ") ", cards[i])).toList();
+        int width = windows.stream().flatMap(List::stream).mapToInt(CliMessage::visibleLength).max().orElse(0);
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < windows.size(); i += WINDOWS_PER_ROW) {
+            text.append(sideBySide(windows.subList(i, Math.min(i + WINDOWS_PER_ROW, windows.size())), width))
+                    .append("\n\n");
         }
-
+        return text.toString();
     }
 
-    /**
-     * Show splash Screen
-     */
-    synchronized void splashScreen() {
-
-        // AnsiConsole.out.println(ansi().eraseScreen().fg(RED).a("BENVENUTO").fg(BLUE).a(" su"));
-        AnsiConsole.out().println();
-        AnsiConsole.out.println(ansi().fg(YELLOW).a(
-                "        | | |           |   |   |   |   |            |  |\n" +
-                        "    \\   | | |   /    \\  |   |   |   |   |  /       \\ |  | /\n" +
-                        "     \\  | | |  /      \\ |   |   |   |   | /         \\|  |/"));
-
-        AnsiConsole.out.println(ansi().fg(RED).a(
-                "        _____         _____ _____            _____       \n" +
-                        "       / ____|  /\\   / ____|  __ \\     /\\   |  __ \\   /\\    \n" +
-                        "      | (___   /  \\ | |  __| |__) |   /  \\  | |  | | /  \\   \n" +
-                        "       \\___ \\ / /\\ \\| | |_ |  _  /   / /\\ \\ | |  | |/ /\\ \\  \n" +
-                        "       ____) / ____ \\ |__| | | \\ \\  / ____ \\| |__| / ____ \\ \n" +
-                        "      |_____/_/    \\_\\_____|_|  \\_\\/_/    \\_\\_____/_/    \\_\\\n"));
-        AnsiConsole.out.println(ansi().fg(YELLOW).a(
-                "     /  | | | \\       / |   |   |   |   | \\         /|  |\\\n" +
-                        "    /   | | |  \\     /  |   |   |   |   |  \\       / |  | \\                        \n" +
-                        "        | | |           |   |   |   |   |            |  |  "));
-        AnsiConsole.out().println();
-        AnsiConsole.out.println(ansi().fg(BLUE).a("Un divertente gioco di dadi implementato da").fg(GREEN).a(" Matteo Formentin,").fg(MAGENTA).a(" Luca Genoni").fg(DEFAULT).a(" e").fg(RED).a(" Davide Mammarella"));
+    static String opponents(CliGame game) {
+        return IntStream.range(0, game.names.length)
+                .filter(i -> i != game.myIndex)
+                .mapToObj(i -> window(game.name(i) + " (segnalini: " + game.tokens.getOrDefault(i, 0) + ")\n",
+                        game.windows.get(i)))
+                .collect(Collectors.joining("\n\n"));
     }
 
-    //--------------------------
-    //  CONNECTION MESSAGES
-    //--------------------------
-
-    /**
-     * Show request socket or rmi
-     */
-    synchronized void showSocketRmi() {
-        AnsiConsole.out.print(ansi().fg(DEFAULT).a("Digita 0 per utilizzare RMI, 1 per socket: "));
-    }
-
-    /**
-     * Show ip request
-     */
-    synchronized void showIpRequest() {
-        AnsiConsole.out.print(ansi().fg(DEFAULT).a("Inserisci indirizzo ip del server (0 per default): "));
-    }
-
-    /**
-     * Show port request
-     */
-    synchronized void showPortRequest() {
-        AnsiConsole.out.print(ansi().fg(DEFAULT).a("Inserisci porta del server: "));
-    }
-
-    /**
-     * Show Connection Successful
-     */
-    synchronized void showConnectionSuccessful() {
-        AnsiConsole.out.println(ansi().fg(GREEN).a("Connesso al Server!"));
-    }
-
-    /**
-     * Show Connection Failed
-     */
-    synchronized void showConnectionFailed() {
-        AnsiConsole.out.println(ansi().fg(RED).a("Impossibile connettersi al server! Riprova"));
-
-    }
-
-    /**
-     * Show insert nickname request
-     */
-    synchronized void showInsertNickname() {
-        AnsiConsole.out.print(ansi().fg(DEFAULT).a("Inserisci il tuo nome: "));
-    }
-
-    /**
-     * Show EventPreGame successful
-     *
-     * @param nickname player nickname
-     */
-    synchronized void showWelcomeNickname(String nickname) {
-        AnsiConsole.out.println(ansi().fg(DEFAULT).a("Benvenuto ").fg(BLUE).a(nickname));
-        AnsiConsole.out.println(ansi().fg(DEFAULT).a("Registrato nella lobby. Attendi che tutti i giocatori siano connessi. "));
-    }
-
-    /**
-     * Show EventPreGame failed
-     */
-    synchronized void showNicknameExists() {
-        AnsiConsole.out.println(ansi().fg(RED).a("Esiste già un giocatore con il tuo nome. Scegline un altro."));
-    }
-
-    //--------------------------
-    //  INIT MESSAGES
-    //--------------------------
-
-    /**
-     * Show some game information
-     *
-     * @param playersName array with name of all players
-     */
-    synchronized void showGameStarted(String[] playersName) {
-        AnsiConsole.out.println(ansi().fg(GREEN).a("Tutti i giocatori sono connessi, la partita inizierà a breve!"));
-        AnsiConsole.out.println(ansi().fg(GREEN).a("Partecipano " + playersName.length + " giocatori:"));
-        for (int i = 0; i < playersName.length; i++) {
-            AnsiConsole.out.println(ansi().fg(DEFAULT).a("- Giocatore " + (i + 1) + ": " + playersName[i]));
-        }
-        AnsiConsole.out.println();
-    }
-
-    /**
-     * Show Initial Window Pattern Card Selection request
-     */
-    synchronized void showInitialWindowPatternCardSelection() {
-        AnsiConsole.out.print(ansi().fg(DEFAULT).a("Digita 0..3 per selezionare la tua card: "));
-    }
-
-    //--------------------------
-    //  GAME MESSAGES
-    //--------------------------
-
-    /**
-     * Show Your Turn Screen
-     */
-    synchronized void showYourTurnScreen() {
-        AnsiConsole.out.println(ansi().fg(GREEN).a("---------------------------------------------"));
-        AnsiConsole.out.println(ansi().fg(GREEN).a("|                ").fg(MAGENTA).a("Tocca a te!").fg(GREEN).a("                |"));
-        AnsiConsole.out.println(ansi().fg(GREEN).a("---------------------------------------------"));
-    }
-
-    /**
-     * Show wait Turn Screen
-     *
-     * @param name opponent turn name
-     */
-    synchronized void showWaitYourTurnScreen(String name) {
-        AnsiConsole.out.println(ansi().fg(RED).a("Tocca a " + name));
-        AnsiConsole.out.println(ansi().fg(RED).a("Aspetta che finisca il suo turno!"));
-    }
-
-    /**
-     * Show one Window Pattern Card
-     *
-     * @param card Window Pattern Card
-     */
-    synchronized void showWindowPatternCard(WindowPatternCard card) {
-        AnsiConsole.out().println();
-        AnsiConsole.out.println(ansi().fg(DEFAULT).a("Nome: " + card.getName()));
-        AnsiConsole.out.println(ansi().fg(DEFAULT).a("Difficoltà: " + card.getDifficulty()));
-
+    private static List<String> windowLines(String title, WindowPatternCard card) {
+        if (card == null) return List.of(title + "Vetrata non ancora scelta");
         Cell[][] matrix = card.getMatrix();
+        int columns = matrix[0].length;
+        String border = "   " + "+----".repeat(columns) + "+";
 
-        //  --- --- --- --- ---
-        // | 1 | @ |   |   |   |
-        //  --- --- --- --- ---
-        // |   |   |   |   |   |
-        //  --- --- --- --- ---
-
-        AnsiConsole.out.println(ansi().fg(DEFAULT).a(" --- --- --- --- ---"));
-        for (int m = 0; m < 4; m++) {
-            AnsiConsole.out.print(ansi().fg(DEFAULT).a("|"));
-
-            for (int n = 0; n < 5; n++) {
-                AnsiConsole.out.print(ansi().fg(DEFAULT).a(" "));
-
-                if (matrix[m][n].getDice() != null) {
-                    showDice(matrix[m][n].getDice());
-                } else if (matrix[m][n].getColorRestriction() != null) {
-                    switch (matrix[m][n].getColorRestriction()) {
-                        case BLUE:
-                            AnsiConsole.out.print(ansi().fg(BLUE).a("@"));
-                            break;
-                        case PURPLE:
-                            AnsiConsole.out.print(ansi().fg(MAGENTA).a("@"));
-                            break;
-                        case YELLOW:
-                            AnsiConsole.out.print(ansi().fg(YELLOW).a("@"));
-                            break;
-                        case GREEN:
-                            AnsiConsole.out.print(ansi().fg(GREEN).a("@"));
-                            break;
-                        case RED:
-                            AnsiConsole.out.print(ansi().fg(RED).a("@"));
-                            break;
-                    }
-                } else {
-                    switch (matrix[m][n].getValueRestriction()) {
-                        case 0:
-                            AnsiConsole.out.print(ansi().fg(DEFAULT).a(" "));
-                            break;
-                        default:
-                            AnsiConsole.out.print(ansi().fg(DEFAULT).a(matrix[m][n].getValueRestriction()));
-                            break;
-                    }
-                }
-                AnsiConsole.out.print(ansi().fg(DEFAULT).a(" |"));
-            }
-            AnsiConsole.out.println();
-            AnsiConsole.out.println(ansi().fg(DEFAULT).a(" --- --- --- --- ---"));
+        List<String> lines = new ArrayList<>();
+        lines.add(title + card.getName() + ", difficoltà " + card.getDifficulty());
+        lines.add(" " + join(columns, "", i -> "    " + (i + 1)));
+        lines.add(border);
+        for (int row = 0; row < matrix.length; row++) {
+            Cell[] cells = matrix[row];
+            lines.add(" " + (row + 1) + " |" + join(columns, "|", i -> " " + cell(cells[i]) + " ") + "|");
+            lines.add(border);
         }
+        return lines;
     }
 
     /**
-     * Show Objective Public Card
+     * @return the content of the cell, always two characters wide.
      */
-    synchronized void showObjectivePublicCardMessage() {
-        AnsiConsole.out.println(ansi().fg(BLUE).a("Carte obiettivo pubbliche:"));
-
+    private static String cell(Cell cell) {
+        if (cell.getDice() != null) return dice(cell.getDice());
+        DiceColor color = cell.getColorRestriction();
+        if (color != null) return paint(ansiColor(color), "." + letter(color));
+        return cell.getValueRestriction() == 0 ? "  " : "." + cell.getValueRestriction();
     }
 
-    /**
-     * Show Objective Public Card
-     *
-     * @param card to show
-     */
-    synchronized void showObjectivePublicCard(ObjectivePublicCard card) {
-        AnsiConsole.out.println(ansi().fg(BLUE).a(card.getId() + " - " + card.getName()));
-        AnsiConsole.out.println(ansi().fg(DEFAULT).a("Punti: " + card.getPoint()));
-
-        AnsiConsole.out.println(ansi().fg(DEFAULT).a(card.getDescription()));
+    private static String sideBySide(List<List<String>> blocks, int width) {
+        int height = blocks.stream().mapToInt(List::size).max().orElse(0);
+        return join(height, "\n", line -> blocks.stream()
+                .map(block -> pad(line < block.size() ? block.get(line) : "", width))
+                .collect(Collectors.joining(WINDOW_GAP)).stripTrailing());
     }
 
-    /**
-     * Show Objective Private Card
-     */
-    synchronized void showObjectivePrivateCardMessage() {
-        AnsiConsole.out.println(ansi().fg(RED).a("Carta obiettivo privata:"));
+    private static String pad(String text, int width) {
+        return text + " ".repeat(Math.max(0, width - visibleLength(text)));
     }
 
-    /**
-     * Show Objective Private Card
-     *
-     * @param card to show
-     */
-    synchronized void showObjectivePrivateCard(ObjectivePrivateCard card) {
-        AnsiConsole.out.println(ansi().fg(RED).a(card.getId() + " - " + card.getName()));
-        AnsiConsole.out.println(ansi().fg(DEFAULT).a(card.getDescription()));
+    private static int visibleLength(String text) {
+        return text.replaceAll(ESCAPE_CODES, "").length();
     }
-
-    /**
-     * Show Opponent Window Message
-     */
-    synchronized void showOpponentWindowMessage() {
-        AnsiConsole.out.println(ansi().fg(YELLOW).a("Carte vetrate degli avversari:"));
-    }
-
-    /**
-     * Show Opponent insert dice move
-     *
-     * @param name   opponent name
-     * @param line   line of opponent window
-     * @param column column of opponent
-     */
-    synchronized void showOpponentInsertDice(String name, int line, int column) {
-        AnsiConsole.out.println(ansi().fg(DEFAULT).a(name + " ha inserito un dado in (" + line + "," + column + ")"));
-    }
-
-    /**
-     * Show Opponent Window
-     *
-     * @param name opponent name
-     */
-    synchronized void showOpponentWindow(String name) {
-        AnsiConsole.out.println(ansi().fg(DEFAULT).a("Vetrata di " + name));
-    }
-
-    /**
-     * Show Tool Card
-     */
-    synchronized void showToolCardMessage() {
-        AnsiConsole.out.println(ansi().fg(GREEN).a("Carte utensile:"));
-    }
-
-
-    /**
-     * Show Tool Card
-     *
-     * @param card to show
-     */
-    synchronized void showToolCard(ToolCard card) {
-        AnsiConsole.out.println(ansi().fg(DEFAULT).a(card.getId() + " - " + card.getName()));
-        AnsiConsole.out.println(ansi().fg(DEFAULT).a("Punti necessari: " + card.getFavorToken()));
-
-        AnsiConsole.out.println(ansi().fg(DEFAULT).a(card.getDescription()));
-    }
-
-
-    /**
-     * Show Dice
-     *
-     * @param dice to show
-     */
-    synchronized void showDice(Dice dice) {
-        Color color = DEFAULT;
-        switch (dice.getColor()) {
-            case RED:
-                color = RED;
-                break;
-            case GREEN:
-                color = GREEN;
-                break;
-            case YELLOW:
-                color = YELLOW;
-                break;
-            case BLUE:
-                color = BLUE;
-                break;
-            case PURPLE:
-                color = MAGENTA;
-                break;
-        }
-
-        AnsiConsole.out.print(ansi().fg(color).a(dice.getValue()));
-    }
-
-
-    /**
-     * Show Round Track
-     *
-     * @param roundTrack to show
-     */
-    synchronized void showRoundTrack(DiceStack[] roundTrack) {
-        if (roundTrack[0] != null) {
-            for (int m = 0; m < roundTrack.length; m++) {
-                if (roundTrack[m] == null) break;
-                AnsiConsole.out.println(ansi().fg(DEFAULT).a("Round " + (m + 1)));
-                showDiceStack(roundTrack[m]);
-                AnsiConsole.out.println();
-            }
-        } else {
-            AnsiConsole.out.println(ansi().fg(RED).a("Non ci sono ancora dadi nella riserva!"));
-        }
-    }
-
 
     //--------------------------
-    //  MENU MESSAGES
+    //  CARDS
     //--------------------------
 
-    /**
-     * Show main menu
-     */
-    synchronized void showMainMenu() {
-        AnsiConsole.out.println();
-        AnsiConsole.out.println(ansi().fg(DEFAULT).a("Cosa vuoi fare?"));
-        AnsiConsole.out.println(ansi().fg(DEFAULT).a("1 - Pescare e Posizionare un dado"));
-        AnsiConsole.out.println(ansi().fg(DEFAULT).a("2 - Utilizza una carta utensile"));
-        AnsiConsole.out.println(ansi().fg(DEFAULT).a("3 - Termina il turno"));
-        AnsiConsole.out.println(ansi().fg(DEFAULT).a("4 - Visualizza il tuo obiettivo privato"));
-        AnsiConsole.out.println(ansi().fg(DEFAULT).a("5 - Visualizza gli obiettivi pubblici"));
-        AnsiConsole.out.println(ansi().fg(DEFAULT).a("6 - Visualizza le vetrate degli avversari"));
-        AnsiConsole.out.println(ansi().fg(DEFAULT).a("7 - Visualizza la riserva dei dadi"));
-        AnsiConsole.out.println(ansi().fg(DEFAULT).a("8 - Visualizza il tracciato del round"));
-        AnsiConsole.out.print(ansi().fg(DEFAULT).a("Digita il numero corrispondente: "));
+    static String objectives(CliGame game) {
+        return title("Obiettivo privato") + "\n" + privateCard(game.privateCard) + "\n"
+                + title("Obiettivi pubblici") + "\n"
+                + join(game.publicCards.length, "\n", i -> publicCard(game.publicCards[i]));
+    }
+
+    static String toolCards(ToolCard[] cards) {
+        return title("Carte strumento") + "\n" + join(cards.length, "\n", i -> toolCard(i + 1, cards[i]));
+    }
+
+    private static String privateCard(ObjectivePrivateCard card) {
+        return card == null ? "Non ancora assegnato" : card.getName() + ": " + oneLine(card.getDescription());
+    }
+
+    private static String publicCard(ObjectivePublicCard card) {
+        return card.getName() + " (" + card.getPoint() + (card.getPoint() == 1 ? " punto" : " punti") + "): " + oneLine(card.getDescription());
+    }
+
+    private static String toolCard(int number, ToolCard card) {
+        return number + ") " + card.getName() + ", costo " + card.getFavorToken() + "\n   "
+                + card.getDescription().strip().replaceAll(" +", " ").replaceAll("\\s*\n\\s*", "\n   ");
+    }
+
+    private static String oneLine(String description) {
+        return description.strip().replaceAll("\\s+", " ");
+    }
+
+    //--------------------------
+    //  GAME
+    //--------------------------
+
+    static String gameStarted(CliGame game) {
+        return success("La partita comincia. Giocatori: " + String.join(", ", game.names));
+    }
+
+    static String turn(CliGame game) {
+        String points = game.points == null ? "" : "   Punti: " + game.points;
+        return title("Tocca a te: round " + (game.round + 1) + ", turno " + game.turn + ", " + game.secondsLeft() + " secondi rimasti") + "\n"
+                + window("", game.myWindow()) + "\n"
+                + LEGEND + "\n"
+                + "Riserva:  " + diceList(game.dicePool) + "\n"
+                + "Dadi in mano: " + hand(game.myHand())
+                + "   Segnalini: " + game.tokens.getOrDefault(game.myIndex, 0) + points;
+    }
+
+    static String guide() {
+        return title("Come si gioca") + """
+
+                Riempi la tua vetrata di dadi: dopo 10 round vince chi ha più punti.
+                In ogni round giochi due volte, dal primo giocatore all'ultimo e poi al contrario.
+                Nel tuo turno puoi piazzare un dado della riserva e usare una carta strumento.
+
+                Dove va un dado
+                - Il primo sul bordo, gli altri accanto a un dado, anche in diagonale.
+                - Una casella con un colore o un valore accetta solo quello.
+                - Fianco a fianco mai due dadi con lo stesso colore o lo stesso valore.
+
+                Carte strumento: la prima volta costano 1 segnalino, poi 2.
+
+                Punti: gli obiettivi, più 1 per ogni segnalino rimasto, meno 1 per ogni casella vuota.
+                L'obiettivo privato vale la somma dei tuoi dadi di quel colore.""";
+    }
+
+    static String turnMenu() {
+        return """
+
+                1 - Piazza un dado
+                2 - Usa una carta strumento
+                3 - Termina il turno
+                4 - Guarda gli obiettivi
+                5 - Guarda le vetrate degli avversari
+                6 - Guarda il tracciato dei round
+                7 - Guarda le carte strumento
+                8 - Come si gioca
+                Che cosa vuoi fare?\s""";
     }
 
     /**
-     * Show insert row
+     * @param dice the die that is now in the cell, null if it was taken away.
      */
-    synchronized void showChoiceRow() {
-        AnsiConsole.out.println(ansi().fg(DEFAULT).a("Quale riga della window vuoi selezionare?"));
+    static String opponentMove(CliGame game, int player, int row, int column, Dice dice) {
+        String position = "riga " + (row + 1) + ", colonna " + (column + 1);
+        String move = dice == null ? " ha tolto il dado da " : " ha piazzato " + dice(dice) + " in ";
+        return window(game.name(player) + move + position + "\n", game.windows.get(player));
     }
 
     /**
-     * Show insert column
+     * @param players      one line for each player, the winner first: index of the player, partial points, total.
+     * @param descriptions what each column of players is.
      */
-    synchronized void showChoiceColumn() {
-        AnsiConsole.out.println(ansi().fg(DEFAULT).a("Quale colonna della window vuoi selezionare? "));
-    }
+    static String ranking(CliGame game, int[][] players, IntFunction<String> descriptions) {
+        if (players.length == 0) return "";
+        int columns = players[0].length;
+        int labelWidth = IntStream.range(1, columns).map(i -> descriptions.apply(i).length()).max().orElse(0);
 
-    /**
-     * Show insert round
-     */
-    synchronized void showChoiceRound() {
-        AnsiConsole.out.println(ansi().fg(DEFAULT).a("Quale round vuoi selezionare? "));
-    }
-
-    /**
-     * Show insert round dice
-     */
-    synchronized void showChoiceInRound() {
-        AnsiConsole.out.println(ansi().fg(DEFAULT).a("Quale dado del round vuoi selezionare? "));
-    }
-
-    /**
-     * Show insert dice value
-     */
-    synchronized void showValueDice() {
-        AnsiConsole.out.println(ansi().fg(DEFAULT).a("Quale valore vuoi impostare per il dado? "));
-    }
-
-    /**
-     * Show increment or decrement dice choice
-     */
-    synchronized void showIncrementDecrement() {
-        AnsiConsole.out.println(ansi().fg(DEFAULT).a("Inserisci 0 per decrementare 1 per incrementare il valore "));
-    }
-
-    /**
-     * Show dice stack
-     *
-     * @param diceStack to show
-     */
-    synchronized void showDiceStack(DiceStack diceStack) {
-        for (int i = 0; i < diceStack.size(); i++) {
-            AnsiConsole.out.print(ansi().fg(DEFAULT).a(i + ": "));
-            showDice(diceStack.get(i));
-            AnsiConsole.out.print(ansi().fg(DEFAULT).a(" | "));
+        StringBuilder text = new StringBuilder(title("Classifica finale") + "\n");
+        text.append(rankingRow("", labelWidth, players.length, i -> (i + 1) + "° " + game.name(players[i][0])));
+        for (int info = 1; info < columns; info++) {
+            int column = info;
+            text.append(rankingRow(descriptions.apply(info), labelWidth, players.length,
+                    i -> "" + players[i][column]));
         }
-        AnsiConsole.out.println();
+        boolean won = players[0][0] == game.myIndex;
+        return text + (won ? success("Hai vinto!") : "Ha vinto " + game.name(players[0][0]) + ".");
     }
 
-    /**
-     * Show dice pool
-     *
-     * @param diceStack to show
-     */
-    synchronized void showDicePool(DiceStack diceStack) {
-        showDiceStack(diceStack);
-        AnsiConsole.out.print(ansi().fg(DEFAULT).a("Digita il numero corrispondente al dado che vuoi inserire: "));
+    private static String rankingRow(String label, int labelWidth, int players, IntFunction<String> value) {
+        return pad(label, labelWidth) + join(players, "", i -> String.format("%" + PLAYER_WIDTH + "s", value.apply(i)))
+                + "\n";
     }
 
-    /**
-     * Show dice hand
-     *
-     * @param hand to show
-     */
-    synchronized void showHandPlayer(DiceStack hand) {
-        AnsiConsole.out.print(ansi().fg(DEFAULT).a("Dadi in mano: "));
-        if (hand == null || hand.isEmpty()) {
-            AnsiConsole.out.print(ansi().fg(DEFAULT).a(" Nessuno "));
-            println();
-        } else {
-            showDiceStack(hand);
-        }
+    //--------------------------
+    //  COLORS
+    //--------------------------
+
+    private static String paint(Color color, String text) {
+        return ansi().fgBright(color).a(text).reset().toString();
     }
 
-    /**
-     * Show all tool card
-     *
-     * @param toolCard to show
-     */
-    synchronized void showToolCardChoice(ToolCard[] toolCard) {
-        for (int i = 0; i < toolCard.length; i++) {
-            showToolCard(toolCard[i]);
-        }
-        AnsiConsole.out.println(ansi().fg(DEFAULT).a("Digita quale toolcard vuoi usare 1°, 2°, 3°: "));
+    private static char letter(DiceColor color) {
+        return switch (color) {
+            case RED -> 'R';
+            case YELLOW -> 'G';
+            case GREEN -> 'V';
+            case BLUE -> 'B';
+            case PURPLE -> 'P';
+        };
     }
 
-    /**
-     * Show input not valid
-     */
-    synchronized void showInputNotValid() {
-        AnsiConsole.out.print(ansi().fg(RED).a("Valore inserito non valido. Riprova: "));
+    private static Color ansiColor(DiceColor color) {
+        return switch (color) {
+            case RED -> RED;
+            case YELLOW -> YELLOW;
+            case GREEN -> GREEN;
+            case BLUE -> BLUE;
+            case PURPLE -> MAGENTA;
+        };
     }
 
-    /**
-     * Show insert one character to continue
-     */
-    synchronized void showWaitInput() {
-        AnsiConsole.out.println(ansi().fg(DEFAULT).a("Digita un carattere per continuare"));
-    }
-
-    /**
-     * Show round and turn
-     *
-     * @param round current round
-     * @param turn  current turn
-     */
-    synchronized void showRoundAndTurn(int round, int turn) {
-        AnsiConsole.out.println(ansi().fg(DEFAULT).a("      Round: " + round));
-        AnsiConsole.out.println(ansi().fg(DEFAULT).a("      Turn: " + turn));
-    }
-
-    /**
-     * Show one message with red color
-     *
-     * @param message to show
-     */
-    synchronized void showMessage(String message) {
-        println();
-        AnsiConsole.out.println(ansi().fg(RED).a(message));
-    }
-
-    /**
-     * Show one message with green color
-     *
-     * @param message to show
-     */
-    synchronized void showGreenMessage(String message) {
-        println();
-        AnsiConsole.out.println(ansi().fg(GREEN).a(message));
-    }
-
-    /**
-     * Show timer is expired
-     */
-    synchronized void showMoveTimeoutExpired() {
-        println();
-        AnsiConsole.out.println(ansi().fg(RED).a("Spiacente, hai esaurito il tempo a tua disposizione!"));
-    }
-
-    /**
-     * Show relogin request
-     */
-    synchronized void showReLogin() {
-        println();
-        AnsiConsole.out.println(ansi().fg(RED).a("E'caduta la connessione."));
-        AnsiConsole.out.println(ansi().fg(GREEN).a("Digita 0 per ricollegarti, 1 per uscire. Ricordati di usare il vecchio nickname."));
-    }
-
-    /**
-     * Show end game screen
-     *
-     * @param event       point value
-     * @param playersName players name
-     * @param myId        player id
-     */
-    synchronized void showEndGameScreen(UpdateStatPodium event, String[] playersName, int myId) {
-    /*
-        //Se hai vinto
-        if (myId == ranking[0][0]) {
-            AnsiConsole.out.println(ansi().fg(GREEN).a("                                                                                           ,---,  \n" +
-                    "        ,--,                                                                            ,`--.' |  \n" +
-                    "      ,--.'|                                                             ___            |   :  :  \n" +
-                    "   ,--,  | :            ,--,                  ,---. ,--,               ,--.'|_          '   '  ;  \n" +
-                    ",---.'|  : '          ,--.'|                 /__./,--.'|        ,---,  |  | :,'   ,---. |   |  |  \n" +
-                    "|   | : _' |          |  |,             ,---.;  ; |  |,     ,-+-. /  | :  : ' :  '   ,'\\'   :  ;  \n" +
-                    ":   : |.'  | ,--.--.  `--'_            /___/ \\  | `--'_    ,--.'|'   .;__,'  /  /   /   |   |  '  \n" +
-                    "|   ' '  ; :/       \\ ,' ,'|           \\   ;  \\ ' ,' ,'|  |   |  ,\"' |  |   |  .   ; ,. '   :  |  \n" +
-                    "'   |  .'. .--.  .-. |'  | |            \\   \\  \\: '  | |  |   | /  | :__,'| :  '   | |: ;   |  ;  \n" +
-                    "|   | :  | '\\__\\/: . .|  | :             ;   \\  ' |  | :  |   | |  | | '  : |__'   | .; `---'. |  \n" +
-                    "'   : |  : ;,\" .--.; |'  : |__            \\   \\   '  : |__|   | |  |/  |  | '.'|   :    |`--..`;  \n" +
-                    "|   | '  ,//  /  ,.  ||  | '.'|            \\   `  |  | '.'|   | |--'   ;  :    ;\\   \\  /.--,_     \n" +
-                    ";   : ;--';  :   .'   ;  :    ;             :   \\ ;  :    |   |/       |  ,   /  `----' |    |`.  \n" +
-                    "|   ,/    |  ,     .-.|  ,   /               '---\"|  ,   /'---'         ---`-'          `-- -`, ; \n" +
-                    "'---'      `--`---'    ---`-'                      ---`-'                                 '---`\"  \n" +
-                    "                                                                                                  "));
-        }
-
-        for (int i = 0; i < ranking.length; i++) {
-            if (myId == i)
-                AnsiConsole.out.println(ansi().fg(BLUE).a((i + 1) + "° Posto: " + playersName[ranking[i][0]]) + " Punti: " + ranking[i][1]);
-            else
-                AnsiConsole.out.println(ansi().fg(DEFAULT).a((i + 1) + "° Posto: " + playersName[ranking[i][0]]) + " Punti: " + ranking[i][1]);
-        }
-    */
-
-        if (myId == event.getOneSortedPlayerInfo(0, 0)) {
-            AnsiConsole.out.println(ansi().fg(GREEN).a("                                                                                           ,---,  \n" +
-                    "        ,--,                                                                            ,`--.' |  \n" +
-                    "      ,--.'|                                                             ___            |   :  :  \n" +
-                    "   ,--,  | :            ,--,                  ,---. ,--,               ,--.'|_          '   '  ;  \n" +
-                    ",---.'|  : '          ,--.'|                 /__./,--.'|        ,---,  |  | :,'   ,---. |   |  |  \n" +
-                    "|   | : _' |          |  |,             ,---.;  ; |  |,     ,-+-. /  | :  : ' :  '   ,'\\'   :  ;  \n" +
-                    ":   : |.'  | ,--.--.  `--'_            /___/ \\  | `--'_    ,--.'|'   .;__,'  /  /   /   |   |  '  \n" +
-                    "|   ' '  ; :/       \\ ,' ,'|           \\   ;  \\ ' ,' ,'|  |   |  ,\"' |  |   |  .   ; ,. '   :  |  \n" +
-                    "'   |  .'. .--.  .-. |'  | |            \\   \\  \\: '  | |  |   | /  | :__,'| :  '   | |: ;   |  ;  \n" +
-                    "|   | :  | '\\__\\/: . .|  | :             ;   \\  ' |  | :  |   | |  | | '  : |__'   | .; `---'. |  \n" +
-                    "'   : |  : ;,\" .--.; |'  : |__            \\   \\   '  : |__|   | |  |/  |  | '.'|   :    |`--..`;  \n" +
-                    "|   | '  ,//  /  ,.  ||  | '.'|            \\   `  |  | '.'|   | |--'   ;  :    ;\\   \\  /.--,_     \n" +
-                    ";   : ;--';  :   .'   ;  :    ;             :   \\ ;  :    |   |/       |  ,   /  `----' |    |`.  \n" +
-                    "|   ,/    |  ,     .-.|  ,   /               '---\"|  ,   /'---'         ---`-'          `-- -`, ; \n" +
-                    "'---'      `--`---'    ---`-'                      ---`-'                                 '---`\"  \n" +
-                    "                                                                                                  "));
-        }
-        for (int i = 0; i < event.getSortedPlayer().length; i++) {
-            println();
-            AnsiConsole.out.println(ansi().fg(GREEN).a(((i + 1) + "° Posto: " + playersName[event.getOneSortedPlayerInfo(i, 0)])));
-            for (int j = 1; j < event.getOneSortedPlayer(i).length; j++) {
-                AnsiConsole.out.println(ansi().fg(BLUE).a((" @ " + event.getDescription(j) + ": " + event.getOneSortedPlayerInfo(i, j))));
-            }
-            println();
-        }
-
-        AnsiConsole.out.println(ansi().fg(RED).a("PARTITA TERMINATA! GRAZIE PER AVER GIOCATO"));
+    private static String join(int size, String separator, IntFunction<String> item) {
+        return IntStream.range(0, size).mapToObj(item).collect(Collectors.joining(separator));
     }
 }

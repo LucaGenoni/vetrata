@@ -5,14 +5,14 @@ import it.polimi.se2018.list_event.event_received_by_view.event_from_model.ViewM
 import it.polimi.se2018.model.dice.DiceStack;
 
 /**
- * Extends EventClient, updates a single dice Stack of the RoundTrack
+ * Updates a single dice Stack of the RoundTrack
  *
  * @author Luca Genoni
  * @author Matteo Formentin
  */
 public class UpdateSingleTurnRoundTrack extends EventClientFromModel {
-    private int indexRound;
-    private DiceStack roundDice;
+    private final int indexRound;
+    private final DiceStack roundDice;
 
     public UpdateSingleTurnRoundTrack(int indexRound, DiceStack roundDice) {
         this.indexRound = indexRound;
@@ -31,5 +31,4 @@ public class UpdateSingleTurnRoundTrack extends EventClientFromModel {
     public void acceptModelEvent(ViewModelVisitor visitor) {
         visitor.visit(this);
     }
-
 }

@@ -1,0 +1,146 @@
+/* Neutral scale and one accent; the bright colors belong to the dice and to the cells. */
+.root {
+    -ink: #1d2327;
+    -ink-muted: #56616a;
+    -line: #cdd4d9;
+    -ground: #edf0f2;
+    -surface: #ffffff;
+    -accent: #17616f;
+    -accent-dark: #0f4a55;
+    -danger: #a3281f;
+    -warning: #7a5200;
+
+    -dice-red: #c5372c;
+    -dice-yellow: #f0c02e;
+    -dice-green: #2a8a54;
+    -dice-blue: #2768b5;
+    -dice-purple: #7c4a9e;
+
+    -fx-font-size: 13px;
+    -fx-background-color: -ground;
+}
+
+.scroll-pane, .scroll-pane > .viewport {
+    -fx-background-color: -ground;
+    -fx-padding: 0;
+}
+
+.screen { -fx-padding: 12; }
+
+/* Text */
+.label { -fx-text-fill: -ink; }
+.label.strong { -fx-font-weight: bold; }
+.label.muted { -fx-text-fill: -ink-muted; }
+.label.heading { -fx-text-fill: -ink-muted; -fx-font-weight: bold; }
+.label.name { -fx-font-size: 15px; -fx-font-weight: bold; }
+.label.title { -fx-font-size: 26px; -fx-font-weight: bold; }
+.label.prompt { -fx-font-size: 17px; -fx-font-weight: bold; }
+.label.number { -fx-alignment: center-right; -fx-text-alignment: right; }
+
+.notice.info { -fx-text-fill: -ink-muted; }
+.notice.error { -fx-text-fill: -danger; -fx-font-weight: bold; }
+.notice.warning { -fx-text-fill: -warning; -fx-font-weight: bold; }
+
+.badge { -fx-padding: 1 6 1 6; -fx-background-radius: 3; -fx-font-size: 12px; }
+.badge.quiet { -fx-text-fill: -ink-muted; -fx-padding: 1 0 1 0; }
+.badge.cost { -fx-background-color: -ground; }
+.badge.turn { -fx-background-color: -accent; -fx-text-fill: -surface; }
+.badge.offline { -fx-background-color: -danger; -fx-text-fill: -surface; }
+
+.badge.time { -fx-font-size: 20px; -fx-font-weight: bold; -fx-padding: 0 4 0 4; }
+.badge.time.last { -fx-background-color: -danger; -fx-text-fill: -surface; }
+
+/* Panels */
+.card, .player, .slot, .status, .form {
+    -fx-background-color: -surface;
+    -fx-border-color: -line;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+}
+.card { -fx-padding: 6 10 6 10; }
+.player { -fx-padding: 8; }
+.slot { -fx-padding: 2 3 4 3; }
+.slot.current { -fx-border-color: -accent; -fx-border-width: 2; -fx-padding: 1 2 3 2; }
+.status { -fx-padding: 8 12 8 12; -fx-min-height: 78; }
+.status.mine { -fx-border-color: -accent; -fx-border-width: 2; -fx-padding: 7 11 7 11; }
+.form { -fx-padding: 24; }
+.veil { -fx-background-color: rgba(29, 35, 39, 0.45); }
+.qr { -fx-background-color: white; -fx-border-color: -line; }
+.ranking { -fx-hgap: 16; -fx-vgap: 12; -fx-padding: 20; }
+.card.chosen { -fx-border-color: -accent; -fx-border-width: 3; -fx-padding: 4 8 4 8; }
+
+.selectable { -fx-cursor: hand; }
+.card.selectable { -fx-border-color: -accent; -fx-border-width: 2; -fx-padding: 5 9 5 9; }
+.card.selectable:hover, .card.selectable:focus-visible { -fx-background-color: #e3eef0; }
+
+/* Controls */
+.button {
+    -fx-background-color: -surface;
+    -fx-border-color: -ink-muted;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+    -fx-text-fill: -ink;
+    -fx-padding: 7 14 7 14;
+    -fx-cursor: hand;
+}
+.button:hover { -fx-background-color: -ground; }
+.button:focus-visible { -fx-border-color: -accent-dark; -fx-border-width: 2; -fx-padding: 6 13 6 13; }
+.button.primary { -fx-background-color: -accent; -fx-border-color: -accent; -fx-text-fill: -surface; }
+.button.primary:hover, .button.primary:focus-visible { -fx-background-color: -accent-dark; }
+.button:disabled { -fx-opacity: 0.45; }
+
+.server { -fx-alignment: center-left; -fx-border-color: -accent; -fx-padding: 9 12 9 12; }
+.server:focus-visible { -fx-padding: 8 11 8 11; }
+
+.small-buttons > .button { -fx-padding: 3 10 3 10; }
+.small-buttons > .button:focus-visible { -fx-padding: 2 9 2 9; }
+
+.text-field {
+    -fx-background-color: -surface;
+    -fx-border-color: -ink-muted;
+    -fx-border-radius: 4;
+    -fx-background-radius: 4;
+    -fx-text-fill: -ink;
+    -fx-prompt-text-fill: -ink-muted;
+    -fx-padding: 7;
+}
+.text-field:focused { -fx-border-color: -accent; -fx-border-width: 2; -fx-padding: 6; }
+.radio-button > .radio { -fx-background-color: -ink-muted, -surface; -fx-background-insets: 0, 1; }
+.radio-button:focus-visible > .radio { -fx-background-color: -accent, -surface; -fx-background-insets: 0, 2; }
+.radio-button:selected > .radio > .dot { -fx-background-color: -accent; }
+
+/* Dice */
+.die > .face { -fx-stroke: rgba(0, 0, 0, 0.35); -fx-stroke-type: inside; }
+.die.red > .face { -fx-fill: -dice-red; }
+.die.yellow > .face { -fx-fill: -dice-yellow; }
+.die.green > .face { -fx-fill: -dice-green; }
+.die.blue > .face { -fx-fill: -dice-blue; }
+.die.purple > .face { -fx-fill: -dice-purple; }
+.die .pip { -fx-fill: white; }
+.die > .sign { -fx-text-fill: white; -fx-font-weight: bold; }
+.die.yellow .pip { -fx-fill: -ink; }
+.die.yellow > .sign { -fx-text-fill: -ink; }
+.die.selectable > .face { -fx-stroke: -ink; -fx-stroke-width: 2; }
+.die.selectable:hover > .face, .die.selectable:focus-visible > .face { -fx-stroke-width: 4; }
+
+/* Windows */
+.cell { -fx-background-color: white; -fx-border-color: #aeb7bd; }
+.cell.value { -fx-background-color: #d9dee1; }
+.cell .pip { -fx-fill: #5b666d; }
+.cell .die .pip { -fx-fill: white; }
+.cell .die.yellow .pip { -fx-fill: -ink; }
+.cell > .sign { -fx-font-weight: bold; }
+.cell.red { -fx-background-color: #ecaaa3; }
+.cell.yellow { -fx-background-color: #f8e29b; }
+.cell.green { -fx-background-color: #a4d3b8; }
+.cell.blue { -fx-background-color: #a6c5e8; }
+.cell.purple { -fx-background-color: #cdb2dd; }
+.cell.marked { -fx-background-color: #cfe5e9; -fx-border-color: -accent; -fx-border-width: 2; }
+.cell.selectable { -fx-border-color: -ink; -fx-border-width: 2; }
+.cell.selectable:hover, .cell.selectable:focus-visible { -fx-border-color: -accent; -fx-border-width: 4; }
+
+.card.red > * > .color-badge { -fx-background-color: -dice-red; -fx-text-fill: white; }
+.card.yellow > * > .color-badge { -fx-background-color: -dice-yellow; }
+.card.green > * > .color-badge { -fx-background-color: -dice-green; -fx-text-fill: white; }
+.card.blue > * > .color-badge { -fx-background-color: -dice-blue; -fx-text-fill: white; }
+.card.purple > * > .color-badge { -fx-background-color: -dice-purple; -fx-text-fill: white; }

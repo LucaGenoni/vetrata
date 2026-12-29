@@ -1,6 +1,5 @@
 package it.polimi.se2018.model.card.objective_private_card;
 
-import it.polimi.se2018.model.card.window_pattern_card.Cell;
 import it.polimi.se2018.model.card.window_pattern_card.WindowPatternCard;
 import it.polimi.se2018.model.dice.Dice;
 import it.polimi.se2018.model.dice.DiceColor;
@@ -8,108 +7,49 @@ import it.polimi.se2018.model.dice.DiceColor;
 import java.io.Serializable;
 
 /**
- * Base class for objective private card.
+ * The secret objective of a player: one point for every value on the dice of its color.
  *
  * @author Matteo Formentin
  */
-public abstract class ObjectivePrivateCard implements Serializable {
-    private int id;
-    private String name;
-    private String description;
-    private DiceColor diceColor;
+public class ObjectivePrivateCard implements Serializable {
+    private final DiceColor diceColor;
 
-    /**
-     * Return card id.
-     *
-     * @return id int.
-     */
+    public ObjectivePrivateCard(DiceColor diceColor) {
+        this.diceColor = diceColor;
+    }
+
     public int getId() {
-        return id;
+        return diceColor.ordinal();
     }
 
-    /**
-     * Set card id.
-     *
-     * @param id int
-     */
-    public void setId(int id) {
-        this.id = id;
-    }
-
-    /**
-     * Return card name.
-     *
-     * @return name String.
-     */
-    public String getName() {
-        return name;
-    }
-
-    /**
-     * Set card name.
-     *
-     * @param name String
-     */
-    public void setName(String name) {
-        this.name = name;
-    }
-
-    /**
-     * Return card description.
-     *
-     * @return Description String.
-     */
-    public String getDescription() {
-        return description;
-    }
-
-    /**
-     * Set card description.
-     *
-     * @param description String.
-     */
-    public void setDescription(String description) {
-        this.description = description;
-    }
-
-    /**
-     * Return card objective color.
-     *
-     * @return diceColor DiceColor.
-     */
     public DiceColor getDiceColor() {
         return diceColor;
     }
 
-    /**
-     * Set card objective color.
-     *
-     * @param diceColor DiceColor.
-     */
-    public void setDiceColor(DiceColor diceColor) {
-        this.diceColor = diceColor;
+    public String getName() {
+        return switch (diceColor) {
+            case RED -> "Sfumature Rosse";
+            case YELLOW -> "Sfumature Gialle";
+            case GREEN -> "Sfumature Verdi";
+            case BLUE -> "Sfumature Blu";
+            case PURPLE -> "Sfumature Viola";
+        };
     }
 
-
-    /**
-     * Calculate card point coming from objective.
-     *
-     * @param windowPatternCard WindowPatternCard.
-     */
-    public int calculatePoint(WindowPatternCard windowPatternCard) {
-        Cell[][] matrix = windowPatternCard.getMatrix();
-        int points = 0;
-        for (int i = 0; i < 4; i++) {
-            for (int j = 0; j < 5; j++) {
-                Dice currentCellDice = matrix[i][j].getDice();
-                if (currentCellDice == null) continue;
-                if (currentCellDice.getColor() == this.getDiceColor()) {
-                    points += currentCellDice.getValue();
-                }
-            }
-        }
-        return points;
+    public String getDescription() {
+        return "Somma dei valori su tutti i dadi " + switch (diceColor) {
+            case RED -> "rossi";
+            case YELLOW -> "gialli";
+            case GREEN -> "verdi";
+            case BLUE -> "blu";
+            case PURPLE -> "viola";
+        };
     }
 
-
+    public int calculatePoint(WindowPatternCard window) {
+        return window.getDice().stream()
+                .filter(dice -> dice.getColor() == diceColor)
+                .mapToInt(Dice::getValue)
+                .sum();
+    }
 }

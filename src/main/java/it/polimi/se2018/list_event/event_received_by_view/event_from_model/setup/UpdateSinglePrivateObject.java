@@ -5,14 +5,14 @@ import it.polimi.se2018.list_event.event_received_by_view.event_from_model.ViewM
 import it.polimi.se2018.model.card.objective_private_card.ObjectivePrivateCard;
 
 /**
- * Extends EventClient, updates the single Private Object
+ * Updates the single Private Object
  *
  * @author Luca Genoni
  * @author Matteo Formentin
  */
 public class UpdateSinglePrivateObject extends EventClientFromModel {
-    private int indexPlayer;
-    private ObjectivePrivateCard privateCard;
+    private final int indexPlayer;
+    private final ObjectivePrivateCard privateCard;
 
     public UpdateSinglePrivateObject(int indexPlayer, ObjectivePrivateCard privateCard) {
         this.indexPlayer = indexPlayer;
@@ -31,5 +31,4 @@ public class UpdateSinglePrivateObject extends EventClientFromModel {
     public void acceptModelEvent(ViewModelVisitor visitor) {
         visitor.visit(this);
     }
-
 }

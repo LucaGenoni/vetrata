@@ -1,0 +1,104 @@
+package it.polimi.se2018.view.gui.gamestage;
+
+import it.polimi.se2018.view.gui.state.CellState;
+import it.polimi.se2018.view.gui.state.WindowState;
+import javafx.scene.control.Label;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
+
+import java.util.List;
+import java.util.function.Predicate;
+
+/**
+ * A window: its name, its difficulty and its cells.
+ */
+class WindowView extends VBox {
+
+    static final double LARGE = 66;
+    static final double MEDIUM = 48;
+    static final double SMALL = 32;
+
+    private static final double GAP = 3;
+
+    /**
+     * What to do when a cell is chosen.
+     */
+    interface CellAction {
+        void choose(int row, int column);
+    }
+
+    private final Label name = Texts.label("", "strong");
+    private final Label difficulty = Texts.badge("", "quiet");
+    private final HBox header = new HBox(6, name, difficulty);
+    private final GridPane grid = new GridPane(GAP, GAP);
+    private final double cellSize;
+    private final CellAction action;
+
+    WindowView(double cellSize, CellAction action) {
+        super(6);
+        this.cellSize = cellSize;
+        this.action = action;
+        name.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(name, Priority.ALWAYS);
+        grid.getStyleClass().add("grid");
+        getChildren().addAll(header, grid);
+        setMinWidth(USE_PREF_SIZE);
+        setMaxSize(USE_PREF_SIZE, USE_PREF_SIZE);
+    }
+
+    /**
+     * A window that is only looked at.
+     */
+    WindowView(double cellSize) {
+        this(cellSize, (row, column) -> {
+        });
+    }
+
+    /**
+     * Leaves out the name and the difficulty, which matter only to who has chosen the window.
+     */
+    WindowView withoutHeader() {
+        getChildren().setAll(grid);
+        return this;
+    }
+
+    void update(WindowState window, Predicate<CellState> selectable) {
+        if (window == null) return;
+        if (grid.getChildren().isEmpty()) build(window);
+        name.setText(window.name());
+        difficulty.setText("Difficoltà " + window.difficulty());
+        for (int row = 0; row < window.rows().size(); row++) {
+            List<CellState> cells = window.rows().get(row);
+            for (int column = 0; column < cells.size(); column++) {
+                updateCell(cells.size() * row + column, cells.get(column), selectable, row, column);
+            }
+        }
+    }
+
+    /**
+     * Highlights a cell without making it a choice.
+     *
+     * @param index position of the cell, by row.
+     */
+    void mark(int index) {
+        grid.getChildren().get(index).getStyleClass().add("marked");
+    }
+
+    private void updateCell(int index, CellState cell, Predicate<CellState> selectable, int row, int column) {
+        CellView view = (CellView) grid.getChildren().get(index);
+        view.update(cell);
+        view.setAccessibleText("Riga " + (row + 1) + ", colonna " + (column + 1));
+        Clickable.set(view, selectable.test(cell), () -> action.choose(row, column));
+    }
+
+    private void build(WindowState window) {
+        int columns = window.rows().getFirst().size();
+        for (int row = 0; row < window.rows().size(); row++) {
+            for (int column = 0; column < columns; column++) grid.add(new CellView(cellSize), column, row);
+        }
+        header.setPrefWidth(columns * (cellSize + GAP) - GAP);
+        header.setMaxWidth(USE_PREF_SIZE);
+    }
+}

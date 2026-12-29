@@ -6,18 +6,18 @@ import it.polimi.se2018.model.dice.Dice;
 import it.polimi.se2018.model.dice.DiceColor;
 
 /**
- * Extends EventClient, updates the single dice of the cell
+ * Updates the single dice of the cell
  *
  * @author Luca Genoni
  * @author Matteo Formentin
  */
 public class UpdateSingleCell extends EventClientFromModel {
-    private int indexPlayer;//in other word the index of the window
-    private int line;
-    private int column;
-    private Dice dice;
-    private int valueRestriction;
-    private DiceColor colorRestriction;
+    private final int indexPlayer;//in other word the index of the window
+    private final int line;
+    private final int column;
+    private final Dice dice;
+    private final int valueRestriction;
+    private final DiceColor colorRestriction;
 
     public UpdateSingleCell(int indexPlayer, int line, int column, Dice dice, int valueRestriction, DiceColor colorRestriction) {
         this.indexPlayer = indexPlayer;
@@ -56,5 +56,4 @@ public class UpdateSingleCell extends EventClientFromModel {
     public void acceptModelEvent(ViewModelVisitor visitor) {
         visitor.visit(this);
     }
-
 }

@@ -1,6 +1,5 @@
 package it.polimi.se2018.list_event.event_received_by_server.event_for_game;
 
-
 import it.polimi.se2018.list_event.event_received_by_server.event_for_game.event_controller.*;
 
 /**
@@ -11,7 +10,6 @@ import it.polimi.se2018.list_event.event_received_by_server.event_for_game.event
  * @author Matteo Formentin
  */
 public interface ControllerVisitor {
-
     //for the init game choice
     void visit(ControllerSelectInitialWindowPatternCard event);
 
@@ -28,11 +26,5 @@ public interface ControllerVisitor {
 
     void visit(ControllerSelectToolCard event);
 
-    void visit(ControllerSelectCellOfWindow event);
-
-    void visit(ControllerSelectDiceFromDraftPool event);
-
     void visit(ControllerUndoDiceInsert event);
-
-
 }

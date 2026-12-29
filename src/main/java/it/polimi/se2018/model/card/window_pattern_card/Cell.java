@@ -7,140 +7,74 @@ import it.polimi.se2018.model.dice.DiceColor;
 import java.io.Serializable;
 
 /**
- * Class that define a Cell of Window Pattern Card.
+ * A space of the window: it can hold one die and can ask for a value or for a color.
  *
  * @author Luca Genoni
  */
-
 public class Cell implements Serializable {
-
+    private final int valueRestriction;
+    private final DiceColor colorRestriction;
     private Dice dice;
-    private int valueRestriction;
-    private DiceColor colorRestriction;
 
+    /**
+     * Creates an empty cell without restrictions.
+     */
     public Cell() {
-        dice = null;
-        valueRestriction = 0;
-        colorRestriction = null;
+        this(null, 0, null);
     }
 
+    /**
+     * @param dice             the die in the cell, null if it's empty.
+     * @param valueRestriction the value required, 0 for none.
+     * @param colorRestriction the color required, null for none.
+     */
     public Cell(Dice dice, int valueRestriction, DiceColor colorRestriction) {
         this.dice = dice;
         this.valueRestriction = valueRestriction;
         this.colorRestriction = colorRestriction;
     }
-    //************************************getter**********************************************
-    //************************************getter**********************************************
-    //************************************getter**********************************************
 
-    /**
-     * if the value is 0 you can place a dice with any value, otherwise you must place a dice with the same value
-     *
-     * @return the required value to allow the insertion of the dice
-     */
+    Cell copy() {
+        return new Cell(dice == null ? null : dice.copy(), valueRestriction, colorRestriction);
+    }
+
     public int getValueRestriction() {
         return valueRestriction;
     }
 
-    /**
-     * for setting a restriction of value
-     *
-     * @param valueRestriction a dice for being inserted here need to have this value
-     */
-    public void setValueRestriction(int valueRestriction) {
-        this.valueRestriction = valueRestriction;
-    }
-
-    /**
-     * if the color is null you can place a dice with any color, otherwise you must place a dice with the same color
-     *
-     * @return the required color to allow the insertion of the dice
-     */
     public DiceColor getColorRestriction() {
         return colorRestriction;
     }
 
-    //************************************setter**********************************************
-    //************************************setter**********************************************
-    //************************************setter**********************************************
-
-    /**
-     * for setting a restriction of color
-     *
-     * @param colorRestriction a dice for being inserted here need to have this color
-     */
-    public void setColorRestriction(DiceColor colorRestriction) {
-        this.colorRestriction = colorRestriction;
-    }
-
-    /**
-     * normal get for the dice in the cell, null if there is no dice
-     *
-     * @return the dice in this cell
-     */
     public Dice getDice() {
         return dice;
     }
 
     /**
-     * for setting a dice (used for the load of a game)
-     *
-     * @param dice to set in this cell
+     * Sets the die without any check, for the views that receive it with an event.
      */
     public void setDice(Dice dice) {
         this.dice = dice;
     }
 
-    //************************************window's method**********************************************
-    //************************************window's method**********************************************
-    //************************************window's method**********************************************
-
     /**
-     * Check if the dice is allowed based on the color restriction of the cell.
-     *
-     * @param color color of the dice that i wanna check
-     * @return true if the dice violate the restriction, false otherwise
-     */
-    private boolean colorRestrictionViolated(DiceColor color) {
-        return colorRestriction != null && colorRestriction != color;
-    }
-
-    /**
-     * Check if the dice is allowed based on the value restriction of the cell.
-     *
-     * @return true if the dice violate the restriction, false otherwise
-     */
-    private boolean valueRestrictionViolated(int value) {
-        return valueRestriction != 0 && valueRestriction != value;
-    }
-
-    /**
-     * Insert the dice in the cell if the restriction of the cell are respected.
-     *
-     * @param newDice               to insert in the cell
-     * @param checkColorRestriction true if i need to check the restriction
-     * @param checkValueRestriction true if i need to check the restriction
+     * @throws CellException if the cell is taken or if a restriction to check is violated.
      */
     public void insertDice(Dice newDice, boolean checkColorRestriction, boolean checkValueRestriction)
             throws CellException {
         if (newDice == null) throw new NullDiceToAddException();
         if (dice != null) throw new RestrictionCellOccupiedException();
-        if (checkColorRestriction && colorRestrictionViolated(newDice.getColor()))
+        if (checkColorRestriction && colorRestriction != null && colorRestriction != newDice.getColor())
             throw new RestrictionCellColorViolatedException();
-        if (checkValueRestriction && valueRestrictionViolated(newDice.getValue()))
+        if (checkValueRestriction && valueRestriction != 0 && valueRestriction != newDice.getValue())
             throw new RestrictionCellValueViolatedException();
-        this.dice = newDice;
+        dice = newDice;
     }
 
-    /**
-     * remove the dice from the Cell
-     *
-     * @return the dice removed
-     */
     public Dice removeDice() throws NoDiceInThisCell {
-        if (this.dice == null) throw new NoDiceInThisCell();
-        Dice diceToRemove = this.dice;
-        this.dice = null;
-        return diceToRemove;
+        if (dice == null) throw new NoDiceInThisCell();
+        Dice removed = dice;
+        dice = null;
+        return removed;
     }
 }

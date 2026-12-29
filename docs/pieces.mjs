@@ -1,0 +1,86 @@
+import { el, svg } from "./dom.mjs";
+
+const COLORS = { RED: "Rosso", YELLOW: "Giallo", GREEN: "Verde", BLUE: "Blu", PURPLE: "Viola" };
+
+/** Places of the dots in a 3x3 grid, for each value. */
+const DOTS = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
+
+export const colorName = (color) => COLORS[color] ?? "";
+const colorClass = (color) => (COLORS[color] ? color.toLowerCase() : "");
+
+/** Two letters, because one is not enough to tell green from purple in Italian. */
+const sign = (color) => colorName(color).slice(0, 2);
+
+export const dieLabel = (die) => `${colorName(die.color)} ${die.value}`;
+
+export const count = (number, one, many) => `${number} ${number === 1 ? one : many}`;
+
+function dots(value, height) {
+  return (DOTS[value] ?? []).map((place) => svg("circle", {
+    cx: 20 + ((place % 3) - 1) * 10.5, cy: height / 2 + (Math.floor(place / 3) - 1) * height * 0.29, r: 3.1,
+  }));
+}
+
+function text(content, y, size) {
+  const node = svg("text", { x: 20, y, "font-size": size, "text-anchor": "middle" });
+  node.textContent = content;
+  return node;
+}
+
+/** A die: dots and the sign of its color. A small one has a digit, because the dots would be too tiny. */
+export function dieFace(die, small = false) {
+  const face = svg("svg", { viewBox: "0 0 40 40", class: `die ${colorClass(die.color)}`, "aria-hidden": "true" });
+  face.append(svg("rect", { x: 0.75, y: 0.75, width: 38.5, height: 38.5, rx: 4 }));
+  if (small) face.append(text(die.value, 19, 19), text(sign(die.color), 35, 14.5));
+  else face.append(...dots(die.value, 29), text(sign(die.color), 36.2, 11.5));
+  return face;
+}
+
+/** A die that is only shown. */
+export function dieView(die, small = false) {
+  return el("span", { class: "die-box", role: "img", "aria-label": dieLabel(die) }, dieFace(die, small));
+}
+
+function restriction(cell, small) {
+  const face = svg("svg", { viewBox: "0 0 40 40", "aria-hidden": "true" });
+  if (cell.color) face.append(text(sign(cell.color), small ? 26 : 25.5, small ? 17 : 15));
+  else if (cell.value) face.append(...dots(cell.value, 40));
+  return face;
+}
+
+function cellLabel(cell, row, column) {
+  const place = `Riga ${row + 1}, colonna ${column + 1}`;
+  const rule = cell.color ? `solo ${colorName(cell.color).toLowerCase()}` : cell.value ? `solo valore ${cell.value}` : "";
+  if (cell.die) return `${place}: ${dieLabel(cell.die)}`;
+  return `${place}: vuota${rule && `, ${rule}`}`;
+}
+
+/**
+ * The 4x5 cells of a window.
+ * @param onPick called with row and column; without it no cell can be chosen.
+ * @param marks  set of "row,column" to point out.
+ */
+export function windowGrid(window, { label, small = false, onPick = null, marks = new Set() }) {
+  const cells = window.rows.flatMap((line, row) => line.map((cell, column) => {
+    const pick = onPick && cell.selectable;
+    const marked = marks.has(`${row},${column}`);
+    const kind = cell.die ? "full" : cell.color ? colorClass(cell.color) : cell.value ? "value" : "";
+    return el(pick ? "button" : "span", {
+      type: pick ? "button" : null,
+      role: pick ? null : "img",
+      class: `cell ${kind}${pick ? " pick" : ""}${marked ? " marked" : ""}`,
+      "aria-label": cellLabel(cell, row, column) + (marked ? ", ultima mossa" : ""),
+      "data-row": row, "data-column": column, "data-key": `cell-${row}-${column}`,
+      onclick: pick ? () => onPick(row, column) : null,
+    }, cell.die ? dieFace(cell.die, small) : restriction(cell, small));
+  }));
+  return el("div", { class: `window${small ? " small" : ""}`, role: "group", "aria-label": label }, cells);
+}
+
+/** A finished window, to show what the game is about. */
+export function sampleWindow() {
+  const letters = { R: "RED", Y: "YELLOW", G: "GREEN", B: "BLUE", P: "PURPLE" };
+  const rows = ["R5 B3 G1 Y6 P2", "G2 Y6 P4 B5 R3", "P4 R1 B3 G2 Y6", "Y1 G5 R6 P4 B2"].map((line) => line.split(" ")
+    .map(([color, value]) => ({ die: { value: Number(value), color: letters[color] }, value: 0, color: null })));
+  return windowGrid({ rows }, { label: "Vetrata finita" });
+}

@@ -1,9 +1,10 @@
 package it.polimi.se2018.model;
 
-
 import it.polimi.se2018.exception.GameException;
-import it.polimi.se2018.exception.gameboard_exception.NoDiceException;
-import it.polimi.se2018.exception.gameboard_exception.player_state_exception.*;
+import it.polimi.se2018.exception.gameboard_exception.player_state_exception.AlreadyDrawANewDiceException;
+import it.polimi.se2018.exception.gameboard_exception.player_state_exception.AlreadyPlaceANewDiceException;
+import it.polimi.se2018.exception.gameboard_exception.player_state_exception.NoDiceInHandException;
+import it.polimi.se2018.exception.gameboard_exception.tool_exception.FlowTurnException;
 import it.polimi.se2018.exception.gameboard_exception.tool_exception.NoEnoughTokenException;
 import it.polimi.se2018.exception.gameboard_exception.tool_exception.ValueDiceWrongException;
 import it.polimi.se2018.exception.gameboard_exception.window_exception.WindowRestriction;
@@ -12,55 +13,29 @@ import it.polimi.se2018.model.card.window_pattern_card.WindowPatternCard;
 import it.polimi.se2018.model.dice.Dice;
 import it.polimi.se2018.model.dice.DiceStack;
 
+import java.util.Random;
+
 /**
- * Player state and data. his active dice in hand is in position 0, convention
+ * A player of the game: cards, dice in hand and what has already been done in the turn.
  *
  * @author Matteo Formentin
  * @author Luca Genoni
  */
 public class Player {
-    private String nickname;
-    private int indexInGame;
-    private int favorToken;
-    private int points;
+    private final String nickname;
+    private final DiceStack handDice = new DiceStack();
     private ObjectivePrivateCard privateObject;
-    private WindowPatternCard playerWindowPattern;
     private WindowPatternCard[] the4WindowPattern;
-    private DiceStack handDice;
-    private boolean firstTurn;
+    private WindowPatternCard playerWindowPattern;
+    private int favorToken;
+    private boolean firstTurn = true;
+    private boolean skipSecondTurn;
     private boolean hasDrawNewDice;
     private boolean hasPlaceANewDice;
     private boolean hasUsedToolCard;
 
-    /**
-     * Constructor for a new player.
-     *
-     * @param indexInGame ID of the player.
-     * @param nickname    nickname of the player.
-     */
-    public Player(int indexInGame, String nickname) {
-        this.indexInGame = indexInGame;
+    public Player(String nickname) {
         this.nickname = nickname;
-        favorToken = 0;
-        points = 0;
-        privateObject = null;
-        playerWindowPattern = null;
-        handDice = new DiceStack();
-        firstTurn = true;
-        hasDrawNewDice = false;
-        hasPlaceANewDice = false;
-        hasUsedToolCard = false;
-    }
-    //************************************getter**********************************************
-    //************************************getter**********************************************
-    //************************************getter**********************************************
-
-    public int getIndexInGame() {
-        return indexInGame;
-    }
-
-    public void setIndexInGame(int indexInGame) {
-        this.indexInGame = indexInGame;
     }
 
     public String getNickname() {
@@ -69,18 +44,6 @@ public class Player {
 
     public int getFavorToken() {
         return favorToken;
-    }
-
-    public void setFavorToken(int favorToken) {
-        this.favorToken = favorToken;
-    }
-
-    public int getPoints() {
-        return points;
-    }
-
-    public void setPoints(int points) {
-        this.points = points;
     }
 
     public ObjectivePrivateCard getPrivateObject() {
@@ -99,192 +62,138 @@ public class Player {
         this.the4WindowPattern = the4WindowPattern;
     }
 
+    /**
+     * @return the window chosen by the player, null before the choice.
+     */
     public WindowPatternCard getPlayerWindowPattern() {
         return playerWindowPattern;
-    }
-
-    //************************************setter**********************************************
-    //************************************setter**********************************************
-    //************************************setter**********************************************
-
-    public void setPlayerWindowPattern(WindowPatternCard playerWindowPattern) {
-        this.playerWindowPattern = playerWindowPattern;
     }
 
     public DiceStack getHandDice() {
         return handDice;
     }
 
+    /**
+     * @return true if it's the first of the two turns of the round.
+     */
     public boolean isFirstTurn() {
         return firstTurn;
-    }
-
-    public void setFirstTurn(boolean firstTurn) {
-        this.firstTurn = firstTurn;
     }
 
     public boolean isHasDrawNewDice() {
         return hasDrawNewDice;
     }
 
-    public void setHasDrawNewDice(boolean hasDrawNewDice) {
-        this.hasDrawNewDice = hasDrawNewDice;
-    }
-
     public boolean isHasPlaceANewDice() {
         return hasPlaceANewDice;
-    }
-
-    public void setHasPlaceANewDice(boolean hasPlaceANewDice) {
-        this.hasPlaceANewDice = hasPlaceANewDice;
     }
 
     public boolean isHasUsedToolCard() {
         return hasUsedToolCard;
     }
 
-    public void setHasUsedToolCard(boolean hasUsedToolCard) {
-        this.hasUsedToolCard = hasUsedToolCard;
+    boolean isSkipSecondTurn() {
+        return skipSecondTurn;
     }
 
     /**
-     * special setter for the windowPattern
-     *
-     * @param index of the chosen window
+     * The favor tokens are as many as the difficulty of the window.
      */
-    void choosePlayerWindowPattern(int index) {
+    void choosePlayerWindowPattern(int index) throws GameException {
+        if (index < 0 || index >= the4WindowPattern.length) throw new GameException("Questa vetrata non esiste");
         playerWindowPattern = the4WindowPattern[index];
-        favorToken = the4WindowPattern[index].getDifficulty();
+        favorToken = playerWindowPattern.getDifficulty();
     }
 
-
-    //************************************window's method**********************************************
-    //************************************window's method**********************************************
-    //************************************window's method**********************************************
-    //************************************window's method**********************************************
-    //************************************window's method**********************************************
-    //************************************window's method**********************************************
-
-    /**
-     * Method to add a dice to hand.
-     *
-     * @param dice         the dice to add.
-     * @param fromDicePool true if the dice come from dice pool.
-     */
-    void addDiceToHand(Dice dice, boolean fromDicePool) throws NoDiceException, AlreadyDrawANewDiceException {
-        if (dice == null) throw new NoDiceException();
-        if (fromDicePool && hasDrawNewDice) throw new AlreadyDrawANewDiceException();
-        handDice.addFirst(dice);
-        if (fromDicePool) hasDrawNewDice = true;
-    }
-
-    /**
-     * Method used to insert the dice on the window pattern.
-     *
-     * @param line        index of the window's line.
-     * @param column      index of the window's column.
-     * @param adjacentR   true if need to be near a dice, false otherwise.
-     * @param colorR      true if need to check this restriction.
-     * @param valueR      true if need to check this restriction.
-     * @param firstInsert true if it insert a new dice for the turn.
-     * @throws WindowRestriction the specific exception of the insert.
-     * @throws PlayerException   the exception regarding the state of the player.
-     */
-    public void insertDice(int line, int column, boolean adjacentR, boolean colorR, boolean valueR, boolean firstInsert)
-            throws WindowRestriction, PlayerException {
-        if (handDice.isEmpty()) throw new NoDiceInHandException();
-        if (firstInsert && hasPlaceANewDice) throw new AlreadyPlaceANewDiceException();
-        playerWindowPattern.insertDice(line, column, handDice.get(0), adjacentR, colorR, valueR);
-        handDice.remove(0);
-        if (firstInsert) hasPlaceANewDice = true;
-    }
-
-    /**
-     * A method for activated the use of the toolCard methods
-     * Check the state of the player and his money.
-     *
-     * @param cost of the tool card.
-     */
-    void useToolCard(int cost) throws AlreadyUseToolCardException, NoEnoughTokenException {
+    void useToolCard(int cost) throws NoEnoughTokenException {
         if (cost > favorToken) throw new NoEnoughTokenException();
         hasUsedToolCard = true;
         favorToken -= cost;
     }
 
-    void endTurn(boolean nextTurnIsATypeFirstTurn) {
+    /**
+     * Prepares the player for a new turn.
+     *
+     * @param first true if it's the first turn of the round.
+     */
+    void startTurn(boolean first) {
+        firstTurn = first;
+        if (first) skipSecondTurn = false;
         hasUsedToolCard = false;
         hasDrawNewDice = false;
         hasPlaceANewDice = false;
-        firstTurn = nextTurnIsATypeFirstTurn;
     }
 
-
-    //*********************************************Tool's method*************************************************
-    //*********************************************Tool's method*************************************************
-    //*********************************************Tool's method*************************************************
-    //*********************************************Tool's method*************************************************
-    //*********************************************Tool's method*************************************************
-    //*********************************************Tool's method*************************************************
-
-
     /**
-     * move the dice from the indicated coordinate by hand. Available when using a tool card
-     *
-     * @param line   index of the wind's line
-     * @param column index of the window's column
-     * @throws WindowRestriction if something isn't right
+     * Lets the player draft a second die now, in exchange for the second turn of the round.
      */
-    void removeDiceFromWindowAndAddToHand(int line, int column) throws WindowRestriction {
-        Dice dice = playerWindowPattern.removeDice(line, column);
+    void drawAgainAndSkipSecondTurn() throws FlowTurnException {
+        if (!firstTurn || skipSecondTurn) throw new FlowTurnException();
+        skipSecondTurn = true;
+        hasDrawNewDice = false;
+        hasPlaceANewDice = false;
+    }
+
+    // ---- dice in hand
+
+    void drawDice(Dice dice) throws AlreadyDrawANewDiceException {
+        if (hasDrawNewDice) throw new AlreadyDrawANewDiceException();
+        handDice.addFirst(dice);
+        hasDrawNewDice = true;
+    }
+
+    void addDiceToHand(Dice dice) {
         handDice.addFirst(dice);
     }
 
-    public Dice removeDiceFromHand() throws NoDiceInHandException {
-        if (handDice.isEmpty()) throw new NoDiceInHandException();
-        return handDice.remove(0);
+    Dice removeDiceFromHand() throws NoDiceInHandException {
+        Dice dice = getDiceInHand();
+        handDice.removeFirst();
+        return dice;
     }
 
-    /**
-     * the player roll the active dice (index=0) in hand. Available when using a tool card
-     */
-    void rollDiceInHand() throws NoDiceInHandException {
+    private Dice getDiceInHand() throws NoDiceInHandException {
         if (handDice.isEmpty()) throw new NoDiceInHandException();
-        handDice.reRollAllDiceInStack();
+        return handDice.getFirst();
     }
 
-    /**
-     * the player change the face of the dice. Available when using a tool card
-     */
-    void oppositeFaceDice() throws NoDiceInHandException, NoDiceException {
-        if (handDice.isEmpty()) throw new NoDiceInHandException();
-        handDice.getDice(0).oppositeValue();
+    void rollDiceInHand(Random random) throws NoDiceInHandException {
+        getDiceInHand().rollDice(random);
     }
 
+    void oppositeFaceDice() throws NoDiceInHandException {
+        getDiceInHand().oppositeValue();
+    }
+
+    void increaseOrDecrease(boolean increase) throws ValueDiceWrongException, NoDiceInHandException {
+        getDiceInHand().increaseOrDecrease(increase);
+    }
+
+    void setValueDiceHand(int value) throws ValueDiceWrongException, NoDiceInHandException {
+        getDiceInHand().setValue(value);
+    }
+
+    // ---- window
+
     /**
-     * the player roll the active dice (index=0) in hand. Available when using a tool card
+     * Places the die in hand.
      *
-     * @param increase true if the player want to increase the value, false for decrease
+     * @param drafted true for the die drafted in this turn, only one for each turn can be placed.
      */
-    void increaseOrDecrease(boolean increase) throws NoDiceException, ValueDiceWrongException, NoDiceInHandException {
-        if (handDice.isEmpty()) throw new NoDiceInHandException();
-        handDice.getDice(0).increaseOrDecrease(increase);
+    void insertDice(int line, int column, boolean adjacentRestriction, boolean colorRestriction,
+                    boolean valueRestriction, boolean drafted) throws GameException {
+        if (drafted && hasPlaceANewDice) throw new AlreadyPlaceANewDiceException();
+        playerWindowPattern.insertDice(line, column, getDiceInHand(), adjacentRestriction, colorRestriction, valueRestriction);
+        handDice.removeFirst();
+        if (drafted) hasPlaceANewDice = true;
     }
 
-
-    void setValueDiceHand(int value) throws NoDiceException, ValueDiceWrongException, NoDiceInHandException {
-        if (handDice.isEmpty()) throw new NoDiceInHandException();
-        handDice.getDice(0).setValue(value);
+    void removeDiceFromWindowAndAddToHand(int line, int column) throws WindowRestriction {
+        handDice.addFirst(playerWindowPattern.removeDice(line, column));
     }
 
-
-    /**
-     * the player can now place a new dice but the second turn will be skipped. Available when using a tool card
-     */
-    public void endSpecialFirstTurn() throws GameException {
-        if (!firstTurn) throw new GameException("non puoi usare questo effetto adesso");
-        hasUsedToolCard = true;
-        hasDrawNewDice = false;
-        hasPlaceANewDice = false;
-        firstTurn = false;
+    void putBackDiceInWindow(int line, int column) throws GameException {
+        playerWindowPattern.putBackDice(line, column, getDiceInHand());
+        handDice.removeFirst();
     }
 }

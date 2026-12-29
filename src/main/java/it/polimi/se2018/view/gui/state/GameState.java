@@ -1,0 +1,442 @@
+package it.polimi.se2018.view.gui.state;
+
+import it.polimi.se2018.list_event.event_received_by_view.event_from_model.ViewModelVisitor;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_model.notify_connection.UpdatePlayerConnectionDuringGame;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_model.notify_connection.UpdatePlayerConnectionSetUp;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_model.setup.*;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_model.update_game.*;
+import it.polimi.se2018.model.dice.DiceStack;
+
+import java.util.concurrent.TimeUnit;
+import java.util.*;
+import java.util.function.UnaryOperator;
+
+/**
+ * All that this client knows about the game, without any JavaFX: the scene is drawn from here.
+ * Every update stands on its own, so the events can arrive in any order, as when a player comes back.
+ */
+public class GameState implements ViewModelVisitor {
+
+    private int me;
+    private final List<PlayerState> players = new ArrayList<>();
+    private final Set<String> offline = new HashSet<>();
+    private final Set<String> lobby = new LinkedHashSet<>();
+
+    private List<WindowState> windowChoices = List.of();
+    private final List<CardState> toolCards = new ArrayList<>();
+    private List<CardState> publicObjectives = List.of();
+    private CardState privateObjective;
+    private List<Die> draftPool = List.of();
+    private final List<List<Die>> roundTrack = new ArrayList<>();
+
+    private int turn = 1;
+    private OptionalInt points = OptionalInt.empty();
+    private Podium podium;
+
+    private long deadline;
+    private int turnId;
+    private boolean paused;
+    private boolean started;
+    private boolean ended;
+    private boolean myTurn;
+    private int currentPlayer = -1;
+    private Request request = Request.NONE;
+    private Notice notice = Notice.NOTHING;
+
+    //------------------------------------------------------------------------------------------------------------------
+    // FLOW OF THE GAME
+    //------------------------------------------------------------------------------------------------------------------
+
+    public void setMe(int index) {
+        me = index;
+    }
+
+    /**
+     * The windows are chosen, the board can be shown.
+     */
+    public void start() {
+        started = true;
+    }
+
+    /**
+     * @param seconds time left, 0 if there is nothing to wait for.
+     */
+    public void setCountdown(int seconds) {
+        deadline = seconds == 0 ? 0 : System.nanoTime() + TimeUnit.SECONDS.toNanos(seconds);
+    }
+
+    /**
+     * @param id number of the turn of this player for the server, the moves must carry it.
+     */
+    public void setTurnId(int id) {
+        turnId = id;
+    }
+
+    public int getTurnId() {
+        return turnId;
+    }
+
+    public void pause() {
+        closeTurn();
+        notice = Notice.NOTHING;
+        paused = true;
+    }
+
+    public void startMyTurn() {
+        changeTurn();
+        myTurn = true;
+        request = Request.MOVE;
+    }
+
+    public void waitFor(int player) {
+        changeTurn();
+        currentPlayer = player;
+    }
+
+    private void changeTurn() {
+        started = true;
+        closeTurn();
+        if (notice.kind() != Notice.Kind.WARNING) notice = Notice.NOTHING;
+    }
+
+    private void closeTurn() {
+        paused = false;
+        myTurn = false;
+        currentPlayer = -1;
+        request = Request.NONE;
+    }
+
+    public void timeOver() {
+        closeTurn();
+        notice = new Notice("Il tempo a disposizione è scaduto: il turno è passato.", Notice.Kind.WARNING);
+    }
+
+    public void end() {
+        closeTurn();
+        deadline = 0;
+        ended = true;
+    }
+
+    public void ask(Request newRequest) {
+        paused = false;
+        request = newRequest;
+    }
+
+    /**
+     * The player has answered: until the server replies there is nothing to choose.
+     */
+    public void answered() {
+        request = Request.NONE;
+        notice = Notice.NOTHING;
+    }
+
+    public void accepted(String message, boolean backToMoves) {
+        notice = Notice.of(message, "Mossa eseguita.", Notice.Kind.INFO);
+        if (backToMoves) backToMoves();
+    }
+
+    public void rejected(String message, boolean backToMoves) {
+        notice = Notice.of(message, "La mossa non è valida.", Notice.Kind.ERROR);
+        if (backToMoves) backToMoves();
+    }
+
+    private void backToMoves() {
+        if (myTurn) request = Request.MOVE;
+    }
+
+    //------------------------------------------------------------------------------------------------------------------
+    // UPDATES FROM THE MODEL
+    //------------------------------------------------------------------------------------------------------------------
+
+    @Override
+    public void visit(UpdatePlayerConnectionSetUp event) {
+        if (event.isConnected()) lobby.add(event.getNickname());
+        else lobby.remove(event.getNickname());
+    }
+
+    /**
+     * The first player that comes back ends the pause, even for who has nothing to choose.
+     */
+    @Override
+    public void visit(UpdatePlayerConnectionDuringGame event) {
+        if (event.isConnected()) {
+            offline.remove(event.getName());
+            paused = false;
+        } else {
+            offline.add(event.getName());
+        }
+    }
+
+    @Override
+    public void visit(UpdateNamePlayers event) {
+        String[] names = event.getPlayerNames();
+        for (int i = 0; i < names.length; i++) {
+            String name = names[i];
+            changePlayer(i, player -> player.withName(name));
+        }
+    }
+
+    @Override
+    public void visit(UpdateInitDimRound event) {
+        roundTrack.clear();
+        for (DiceStack dice : event.getRoundTrack()) roundTrack.add(Die.listOf(dice));
+    }
+
+    @Override
+    public void visit(UpdateAllToolCard event) {
+        toolCards.clear();
+        Arrays.stream(event.getToolCard()).map(CardState::of).forEach(toolCards::add);
+    }
+
+    @Override
+    public void visit(UpdateAllPublicObject event) {
+        publicObjectives = Arrays.stream(event.getPublicCards()).map(CardState::of).toList();
+    }
+
+    @Override
+    public void visit(UpdateSinglePrivateObject event) {
+        privateObjective = CardState.of(event.getPrivateCard());
+    }
+
+    @Override
+    public void visit(UpdateInitialWindowPatternCard event) {
+        windowChoices = Arrays.stream(event.getInitialWindowPatternCard()).map(WindowState::of).toList();
+    }
+
+    /**
+     * When a player comes back the others may not have a window yet.
+     */
+    @Override
+    public void visit(UpdateSingleWindow event) {
+        if (event.getWindowPatternCard() == null) return;
+        WindowState window = WindowState.of(event.getWindowPatternCard());
+        changePlayer(event.getIndexPlayer(), player -> player.withWindow(window));
+    }
+
+    @Override
+    public void visit(UpdateSinglePlayerHand event) {
+        List<Die> hand = Die.listOf(event.getHandPlayer());
+        changePlayer(event.getIndexPlayer(), player -> player.withHand(hand));
+    }
+
+    @Override
+    public void visit(UpdateSingleCell event) {
+        if (player(event.getIndexPlayer()).window() == null) return;
+        CellState cell = new CellState(Die.of(event.getDice()), event.getValueRestriction(), event.getColorRestriction());
+        changePlayer(event.getIndexPlayer(),
+                player -> player.withWindow(player.window().with(event.getLine(), event.getColumn(), cell)));
+    }
+
+    /**
+     * The first dice are drawn when all the windows are chosen.
+     */
+    @Override
+    public void visit(UpdateDicePool event) {
+        draftPool = Die.listOf(event.getDicePool());
+        if (!draftPool.isEmpty()) started = true;
+    }
+
+    /**
+     * The round is read from the round track: see {@link #getRound()}.
+     */
+    @Override
+    public void visit(UpdateInfoCurrentTurn event) {
+        turn = event.getCurrentTurn();
+    }
+
+    @Override
+    public void visit(UpdateSinglePlayerToken event) {
+        changePlayer(event.getIndexInGame(), player -> player.withTokens(event.getFavorToken()));
+    }
+
+    @Override
+    public void visit(UpdateSingleToolCardCost event) {
+        int index = event.getIndexToolCard();
+        if (index < toolCards.size()) toolCards.set(index, toolCards.get(index).withAmount(event.getCostToolCard()));
+    }
+
+    @Override
+    public void visit(UpdateSingleTurnRoundTrack event) {
+        while (roundTrack.size() <= event.getIndexRound()) roundTrack.add(List.of());
+        roundTrack.set(event.getIndexRound(), Die.listOf(event.getRoundDice()));
+    }
+
+    /**
+     * The total is the last number.
+     */
+    @Override
+    public void visit(UpdateCurrentPoint event) {
+        points = OptionalInt.of(event.getInfo(event.getInfo().length - 1));
+    }
+
+    @Override
+    public void visit(UpdateStatPodium event) {
+        draftPool = List.of(); //the last dice are on the round track
+        podium = Podium.of(event.getSortedPlayer(), event::getDescription);
+        end();
+    }
+
+    private void changePlayer(int index, UnaryOperator<PlayerState> change) {
+        while (players.size() <= index) players.add(PlayerState.UNKNOWN);
+        players.set(index, change.apply(players.get(index)));
+    }
+
+    //------------------------------------------------------------------------------------------------------------------
+    // WHAT THE SCENE SHOWS
+    //------------------------------------------------------------------------------------------------------------------
+
+    /**
+     * @return the only thing the player has to know to go on.
+     */
+    public String getPrompt() {
+        if (ended) return "La partita è finita.";
+        if (paused) return "Partita in pausa: si aspetta il rientro di " + String.join(", ", offline) + ".";
+        if (!started) return setUpPrompt();
+        if (myTurn) return turnPrompt();
+        if (currentPlayer < 0) return "Attendi il prossimo turno.";
+        return "Tocca a " + player(currentPlayer).name();
+    }
+
+    private String setUpPrompt() {
+        if (request == Request.WINDOW) return "Scegli la vetrata con cui giocare.";
+        if (me().window() != null) return "Vetrata scelta. Attendi che scelgano anche gli altri giocatori.";
+        return "Attendi un momento.";
+    }
+
+    private String turnPrompt() {
+        return switch (request) {
+            case MOVE -> me().hand().isEmpty()
+                    ? "Tocca a te: piazza un dado, usa una carta strumento o passa il turno."
+                    : "Tocca a te: hai un dado in mano da piazzare.";
+            case TOOL_CARD -> "Scegli la carta strumento da usare.";
+            case DRAFT_DIE -> "Scegli un dado della riserva.";
+            case CELL -> me().hand().isEmpty()
+                    ? "Scegli nella tua vetrata il dado da spostare."
+                    : "Scegli la casella in cui piazzare il dado che hai in mano.";
+            case TRACK_DIE -> "Scegli un dado del tracciato dei round.";
+            case VALUE -> "Scegli il valore del dado che hai in mano.";
+            case STEP -> "Aumenta o diminuisci di 1 il dado che hai in mano.";
+            case NONE, WINDOW -> "Tocca a te. Attendi la risposta del server.";
+        };
+    }
+
+    /**
+     * @return true if the request of the server can be answered with this cell of the window of the player.
+     */
+    public boolean isSelectable(CellState cell) {
+        return request == Request.CELL && me().hand().isEmpty() == (cell.die() != null);
+    }
+
+    /**
+     * @return the round being played, from 1: each finished round has left at least a die on the track.
+     */
+    public int getRound() {
+        int finished = (int) roundTrack.stream().filter(dice -> !dice.isEmpty()).count();
+        return Math.min(finished + 1, getNumberOfRounds());
+    }
+
+    public int getNumberOfRounds() {
+        return Math.max(roundTrack.size(), 1);
+    }
+
+    public int getTurn() {
+        return Math.min(turn, getNumberOfTurns());
+    }
+
+    public int getNumberOfTurns() {
+        return 2 * players.size();
+    }
+
+    /**
+     * @return the seconds left, nothing if there is no countdown.
+     */
+    public OptionalInt getSecondsLeft() {
+        if (deadline == 0) return OptionalInt.empty();
+        long left = Math.max(0, deadline - System.nanoTime());
+        return OptionalInt.of((int) Math.ceilDiv(left, TimeUnit.SECONDS.toNanos(1)));
+    }
+
+    private PlayerState player(int index) {
+        return index < players.size() ? players.get(index) : PlayerState.UNKNOWN;
+    }
+
+    public PlayerState me() {
+        return player(me);
+    }
+
+    public int getMe() {
+        return me;
+    }
+
+    public List<PlayerState> getPlayers() {
+        return List.copyOf(players);
+    }
+
+    public boolean isOnline(int player) {
+        return !offline.contains(player(player).name());
+    }
+
+    public boolean isPlaying(int player) {
+        return myTurn ? player == me : player == currentPlayer;
+    }
+
+    public List<String> getLobby() {
+        return List.copyOf(lobby);
+    }
+
+    public List<WindowState> getWindowChoices() {
+        return windowChoices;
+    }
+
+    public List<CardState> getToolCards() {
+        return List.copyOf(toolCards);
+    }
+
+    /**
+     * @return the public objectives and then the private one, as far as they are known.
+     */
+    public List<CardState> getObjectives() {
+        List<CardState> objectives = new ArrayList<>(publicObjectives);
+        if (privateObjective != null) objectives.add(privateObjective);
+        return objectives;
+    }
+
+    public List<Die> getDraftPool() {
+        return draftPool;
+    }
+
+    public List<List<Die>> getRoundTrack() {
+        return List.copyOf(roundTrack);
+    }
+
+    public OptionalInt getPoints() {
+        return points;
+    }
+
+    /**
+     * @return null until the end of the game, or if the game ends without a ranking.
+     */
+    public Podium getPodium() {
+        return podium;
+    }
+
+    public boolean isStarted() {
+        return started;
+    }
+
+    public boolean isEnded() {
+        return ended;
+    }
+
+    public boolean isMyTurn() {
+        return myTurn;
+    }
+
+    public Request getRequest() {
+        return request;
+    }
+
+    public Notice getNotice() {
+        return notice;
+    }
+}

@@ -4,16 +4,14 @@ import it.polimi.se2018.list_event.event_received_by_server.event_for_game.Contr
 import it.polimi.se2018.list_event.event_received_by_server.event_for_game.EventController;
 
 /**
- * Extends EventController, the controller receives the command to end the turn from the player
+ * The player interrupts the move in progress
  *
  * @author Luca Genoni
  * @author Matteo Formentin
  */
 public class ControllerUndoDiceInsert extends EventController {
-
     @Override
     public void acceptInGame(ControllerVisitor visitor) {
         visitor.visit(this);
     }
-
 }

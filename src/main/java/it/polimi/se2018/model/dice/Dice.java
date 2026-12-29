@@ -6,102 +6,68 @@ import java.io.Serializable;
 import java.util.Random;
 
 /**
- * Class that define the dice with a color and a value
+ * A die: its color never changes, its value does.
  *
  * @author Luca Genoni
  */
 public class Dice implements Serializable {
-    private int value;
-    private DiceColor color;
+    public static final int MIN_VALUE = 1;
+    public static final int MAX_VALUE = 6;
 
-    /**
-     * create a dice, in a game this constructor shouldn't be called.
-     * Only the factory should create a dice!, but for testing reason it's public.
-     *
-     * @param color of the dice
-     */
-    public Dice(DiceColor color) {
-        rollDice();
+    private final DiceColor color;
+    private int value;
+
+    public Dice(DiceColor color, int value) {
         this.color = color;
+        this.value = value;
     }
 
     /**
-     * get the Value of the dice
-     *
-     * @return the value of the dice
+     * Creates a die and rolls it.
      */
+    public Dice(DiceColor color, Random random) {
+        this.color = color;
+        rollDice(random);
+    }
+
+    public Dice copy() {
+        return new Dice(color, value);
+    }
+
     public int getValue() {
         return value;
     }
 
-    /**
-     * set a value for the dice
-     *
-     * @param value to set on the dice
-     */
     public void setValue(int value) throws ValueDiceWrongException {
-        if (value > 0 && value < 7) this.value = value;
-        else throw new ValueDiceWrongException();
+        if (value < MIN_VALUE || value > MAX_VALUE) throw new ValueDiceWrongException();
+        this.value = value;
     }
 
-    /**
-     * get the color of the dice
-     *
-     * @return the color of the dice
-     */
     public DiceColor getColor() {
         return color;
     }
 
-
-    /**
-     * generates a random number belonging to the right domain [1,6], this method don't set the value on the Dice.
-     */
-    public void rollDice() {
-        Random r = new Random();
-        value = r.nextInt(6) + 1;
+    public void rollDice(Random random) {
+        value = random.nextInt(MIN_VALUE, MAX_VALUE + 1);
     }
 
     /**
-     * return the opposite value of the dice, this method don't set the value on the Dice.
-     *
-     * @return the opposite value of the die
+     * Turns the die upside down, the opposite faces of a die always add up to 7.
      */
-    public int oppositeValue() {
-        switch (value) {
-            case 1:
-                value = 6;
-                break;
-            case 2:
-                value = 5;
-                break;
-            case 3:
-                value = 4;
-                break;
-            case 4:
-                value = 3;
-                break;
-            case 5:
-                value = 2;
-                break;
-            case 6:
-                value = 1;
-                break;
-            default:
-                value = 0;
-        }
-        return value;
+    public void oppositeValue() {
+        value = MIN_VALUE + MAX_VALUE - value;
     }
 
+    /**
+     * @param increase true to add 1 to the value, false to subtract 1.
+     * @throws ValueDiceWrongException if a 6 would become 1 or a 1 would become 6.
+     */
     public void increaseOrDecrease(boolean increase) throws ValueDiceWrongException {
-        if (increase) {
-            if (value == 6) throw new ValueDiceWrongException();
-            value++;
-        } else {//decrease
-            if (value == 1) throw new ValueDiceWrongException();
-            value--;
-        }
+        setValue(increase ? value + 1 : value - 1);
     }
 
-
+    @Override
+    public String toString() {
+        return color + " " + value;
+    }
 }

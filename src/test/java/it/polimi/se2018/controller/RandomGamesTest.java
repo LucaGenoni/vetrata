@@ -1,0 +1,242 @@
+package it.polimi.se2018.controller;
+
+import it.polimi.se2018.list_event.event_received_by_server.event_for_game.event_controller.ControllerMoveUseToolCard;
+import it.polimi.se2018.list_event.event_received_by_view.EventClient;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_controller.EndGame;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_input.*;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_model.setup.*;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_model.update_game.*;
+import it.polimi.se2018.model.GameBoard;
+import it.polimi.se2018.model.Player;
+import it.polimi.se2018.model.card.ToolCard;
+import it.polimi.se2018.model.card.window_pattern_card.Cell;
+import it.polimi.se2018.model.card.window_pattern_card.WindowPatternCard;
+import it.polimi.se2018.model.dice.BalancedFactoryDice;
+import it.polimi.se2018.model.dice.DiceStack;
+import org.junit.jupiter.api.Test;
+
+import java.lang.reflect.Field;
+import java.util.*;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/**
+ * Plays whole games with random moves, right and wrong, and after each one checks that no die is lost, that the windows
+ * respect the rules and that a client that only listens to the events sees the same game as the server.
+ * The number of games can be changed with -Dgames.
+ */
+class RandomGamesTest {
+    private static final int GAMES = Integer.getInteger("games", 300);
+
+    @Test
+    void randomGamesFollowTheRules() {
+        IntStream.range(0, GAMES).parallel().forEach(seed -> {
+            try {
+                new Game(seed).play();
+            } catch (Throwable ex) {
+                throw new AssertionError("Seed " + seed + ": " + ex, ex);
+            }
+        });
+    }
+
+    private static class Game {
+        private final Random random;
+        private final int players;
+        private final Table table;
+        private final GameBoard board;
+        private final Mirror[] mirrors;
+        private final boolean[] online;
+        private final int[] read;
+
+        Game(long seed) {
+            random = new Random(seed);
+            players = 2 + random.nextInt(3);
+            table = new Table(players, seed);
+            board = table.board;
+            mirrors = new Mirror[players];
+            Arrays.setAll(mirrors, i -> new Mirror());
+            online = new boolean[players];
+            Arrays.fill(online, true);
+            read = new int[players];
+        }
+
+        void play() throws ReflectiveOperationException {
+            int steps = 0;
+            while (table.endings == 0) {
+                assertTrue(++steps < 20_000, "the game never ends");
+                step();
+                check();
+            }
+            if (board.isOver()) checkPodium();
+            for (int i = 0; i < players; i++) if (online[i]) table.assertLast(i, EndGame.class);
+        }
+
+        private void step() {
+            int choice = random.nextInt(1000);
+            if (choice < 3) disconnect(random.nextInt(players));
+            else if (choice < 20) reconnect(random.nextInt(players));
+            else if (choice < 30) table.timer.expire();
+            else if (!board.isEveryWindowSet()) table.chooseWindow(random.nextInt(players), random.nextInt(-1, 5));
+            else if (choice < 80) move(random.nextInt(players));
+            else move(table.current());
+        }
+
+        private void disconnect(int player) {
+            if (!online[player]) return;
+            online[player] = false;
+            table.controller.playerDown(player);
+        }
+
+        private void reconnect(int player) {
+            if (online[player]) return;
+            online[player] = true;
+            mirrors[player] = new Mirror();
+            read[player] = table.received.get(player).size();
+            table.controller.playerUp(player);
+        }
+
+        private void move(int player) {
+            if (!online[player]) return;
+            EventClient request = table.last(player);
+            int choice = random.nextInt(100);
+            if (choice < 4) table.endTurn(player);
+            else if (choice < 7) table.interrupt(player);
+            else if (request instanceof SelectCellOfWindow) table.answer(player, random.nextInt(-1, 5), random.nextInt(-1, 6));
+            else if (request instanceof SelectDiceFromDraftPool) table.answer(player, random.nextInt(-1, 10));
+            else if (request instanceof SelectDiceFromRoundTrack) table.answer(player, random.nextInt(-1, 10), random.nextInt(-1, 5));
+            else if (request instanceof SelectIncrementOrDecreaseDice) table.answer(player, random.nextInt(-2, 3));
+            else if (request instanceof SelectValueDice) table.answer(player, random.nextInt(0, 8));
+            else if (request instanceof SelectToolCard) table.useTool(player, random.nextInt(-1, 4));
+            else if (choice < 50) table.placeDie(player);
+            else if (choice < 85) table.send(player, new ControllerMoveUseToolCard());
+            else table.endTurn(player);
+        }
+
+        private void check() throws ReflectiveOperationException {
+            assertEquals(90, countDice());
+            for (int i = 0; i < players; i++) {
+                WindowPatternCard window = board.getPlayer(i).getPlayerWindowPattern();
+                if (window != null) assertNoTwinNeighbours(window.getMatrix());
+                List<EventClient> events = table.received.get(i);
+                for (; read[i] < events.size(); read[i]++) mirrors[i].receive(events.get(read[i]));
+                // nobody is told about a turn after the last one
+                if (board.isOver()) mirrors[i].turn = board.getCurrentRound() + "/" + board.getCurrentTurn();
+                if (online[i]) assertEquals(stateOf(board), mirrors[i].state());
+            }
+        }
+
+        private int countDice() throws ReflectiveOperationException {
+            Field bag = GameBoard.class.getDeclaredField("factoryDice");
+            bag.setAccessible(true);
+            int count = ((BalancedFactoryDice) bag.get(board)).getNumberOfDice();
+            // after the last round the draft pool is on the round track
+            if (!board.isOver()) count += board.getDicePool().size();
+            for (DiceStack round : board.getRoundTrack()) if (round != null) count += round.size();
+            for (Player player : board.getPlayer()) {
+                count += player.getHandDice().size();
+                if (player.getPlayerWindowPattern() != null) count += player.getPlayerWindowPattern().getNumberOfCellWithDice();
+            }
+            return count;
+        }
+
+        private void assertNoTwinNeighbours(Cell[][] cells) {
+            for (int row = 0; row < 4; row++)
+                for (int column = 0; column < 5; column++) {
+                    if (row > 0) assertDifferent(cells[row][column], cells[row - 1][column]);
+                    if (column > 0) assertDifferent(cells[row][column], cells[row][column - 1]);
+                }
+        }
+
+        private void assertDifferent(Cell one, Cell other) {
+            if (one.getDice() == null || other.getDice() == null) return;
+            assertNotEquals(one.getDice().getColor(), other.getDice().getColor());
+            assertNotEquals(one.getDice().getValue(), other.getDice().getValue());
+        }
+
+        /**
+         * The points of the podium, in decreasing order, must be the ones counted by {@link PointCounter}.
+         */
+        private void checkPodium() {
+            int reader = IntStream.range(0, players).filter(i -> online[i]).findFirst().orElseThrow();
+            UpdateStatPodium podium = table.received.get(reader).stream().filter(UpdateStatPodium.class::isInstance)
+                    .map(UpdateStatPodium.class::cast).findFirst().orElseThrow();
+            int[][] ranking = podium.getSortedPlayer();
+            assertEquals(players, Arrays.stream(ranking).map(row -> row[0]).distinct().count());
+            int[] ids = Arrays.stream(board.getObjectivePublicCard()).mapToInt(card -> card.getId()).toArray();
+            for (int i = 0; i < players; i++) {
+                Player player = board.getPlayer(ranking[i][0]);
+                int total = ranking[i][ranking[i].length - 1];
+                assertEquals(PointCounter.total(player, ids), total);
+                if (i > 0) assertTrue(ranking[i - 1][ranking[i].length - 1] >= total);
+            }
+        }
+    }
+
+    /**
+     * What a client knows, built only from the events.
+     */
+    private static class Mirror {
+        private final Map<Integer, String[][]> windows = new TreeMap<>();
+        private final Map<Integer, String> hands = new TreeMap<>();
+        private final Map<Integer, Integer> tokens = new TreeMap<>();
+        private final Map<Integer, String> rounds = new TreeMap<>();
+        private int[] costs;
+        private String pool = "[]";
+        private String turn;
+
+        void receive(EventClient event) {
+            switch (event) {
+                case UpdateSingleWindow e -> windows.put(e.getIndexPlayer(), texts(e.getWindowPatternCard()));
+                case UpdateSingleCell e -> windows.get(e.getIndexPlayer())[e.getLine()][e.getColumn()] = String.valueOf(e.getDice());
+                case UpdateSinglePlayerHand e -> hands.put(e.getIndexPlayer(), e.getHandPlayer().toString());
+                case UpdateSinglePlayerToken e -> tokens.put(e.getIndexInGame(), e.getFavorToken());
+                case UpdateDicePool e -> pool = e.getDicePool().toString();
+                case UpdateInfoCurrentTurn e -> turn = e.getCurrentRound() + "/" + e.getCurrentTurn();
+                case UpdateSingleTurnRoundTrack e -> rounds.put(e.getIndexRound(), e.getRoundDice().toString());
+                case UpdateInitDimRound e -> {
+                    for (int i = 0; i < e.getRoundTrack().length; i++)
+                        if (e.getRoundTrack(i) != null) rounds.put(i, e.getRoundTrack(i).toString());
+                }
+                case UpdateAllToolCard e -> costs = Arrays.stream(e.getToolCard()).mapToInt(ToolCard::getFavorToken).toArray();
+                case UpdateSingleToolCardCost e -> costs[e.getIndexToolCard()] = e.getCostToolCard();
+                default -> {
+                }
+            }
+        }
+
+        static String[][] texts(WindowPatternCard window) {
+            return Arrays.stream(window.getMatrix())
+                    .map(row -> Arrays.stream(row).map(cell -> String.valueOf(cell.getDice())).toArray(String[]::new))
+                    .toArray(String[][]::new);
+        }
+
+        String state() {
+            String cells = windows.entrySet().stream().map(e -> e.getKey() + Arrays.deepToString(e.getValue()))
+                    .collect(Collectors.joining());
+            Map<Integer, String> fullHands = new TreeMap<>(hands);
+            for (Integer player : windows.keySet()) fullHands.putIfAbsent(player, "[]");
+            return cells + fullHands + tokens + rounds + Arrays.toString(costs) + (turn == null ? "" : pool + turn);
+        }
+    }
+
+    private static String stateOf(GameBoard board) {
+        Mirror real = new Mirror();
+        for (int i = 0; i < board.getPlayer().length; i++) {
+            Player player = board.getPlayer(i);
+            if (player.getPlayerWindowPattern() == null) continue;
+            real.windows.put(i, Mirror.texts(player.getPlayerWindowPattern()));
+            real.hands.put(i, player.getHandDice().toString());
+            real.tokens.put(i, player.getFavorToken());
+        }
+        for (int i = 0; i < board.getRoundTrack().length; i++)
+            if (board.getRoundTrack()[i] != null) real.rounds.put(i, board.getRoundTrack()[i].toString());
+        real.costs = Arrays.stream(board.getToolCard()).mapToInt(ToolCard::getFavorToken).toArray();
+        if (board.isEveryWindowSet()) {
+            real.pool = board.getDicePool().toString();
+            real.turn = board.getCurrentRound() + "/" + board.getCurrentTurn();
+        }
+        return real.state();
+    }
+}

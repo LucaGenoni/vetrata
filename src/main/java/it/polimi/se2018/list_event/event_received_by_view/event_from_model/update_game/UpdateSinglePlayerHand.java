@@ -5,14 +5,14 @@ import it.polimi.se2018.list_event.event_received_by_view.event_from_model.ViewM
 import it.polimi.se2018.model.dice.DiceStack;
 
 /**
- * Extends EventClient, updates the hand of the player
+ * Updates the hand of the player
  *
  * @author Luca Genoni
  * @author Matteo Formentin
  */
 public class UpdateSinglePlayerHand extends EventClientFromModel {
-    private int indexPlayer;
-    private DiceStack handPlayer;
+    private final int indexPlayer;
+    private final DiceStack handPlayer;
 
     public UpdateSinglePlayerHand(int indexPlayer, DiceStack handPlayer) {
         this.indexPlayer = indexPlayer;
@@ -31,5 +31,4 @@ public class UpdateSinglePlayerHand extends EventClientFromModel {
     public void acceptModelEvent(ViewModelVisitor visitor) {
         visitor.visit(this);
     }
-
 }

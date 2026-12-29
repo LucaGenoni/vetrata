@@ -1,18 +1,16 @@
 package it.polimi.se2018.view.gui;
 
-import it.polimi.se2018.view.gui.stage.ConfirmBox;
+import it.polimi.se2018.network.ConnectionSettings;
+import it.polimi.se2018.network.client.ClientFactory;
+import it.polimi.se2018.network.discovery.ServerFinder;
+import it.polimi.se2018.network.server.LocalServer;
+import it.polimi.se2018.network.server.room.RoomSettings;
 import javafx.application.Application;
-import javafx.application.Platform;
-import javafx.geometry.Pos;
+import javafx.scene.Parent;
 import javafx.scene.Scene;
-import javafx.scene.control.Button;
-import javafx.scene.image.Image;
-import javafx.scene.layout.*;
 import javafx.stage.Stage;
-import javafx.stage.StageStyle;
 
-import java.io.FileInputStream;
-import java.io.IOException;
+import java.util.Objects;
 
 /**
  * Main class for the Gui, where the JavaFx Application start.
@@ -20,100 +18,42 @@ import java.io.IOException;
  * @author Luca Genoni
  */
 public class GuiMain extends Application {
+
+    private static final double WIDTH = 1280;
+    private static final double HEIGHT = 720;
+
     private ControllerGUI controllerGUI;
-    private ConfirmBox exitGame;
-    private Stage thisPrimaryStage;
 
     /**
-     * method for start the Application
+     * Starts the application and waits until the window is closed.
      */
     public static void launchGui() {
         launch();
     }
 
-    /**
-     * The start of the JavaFx thread and set up of the game
-     *
-     * @param primaryStage received by the Application.launch() method
-     * @throws Exception if something goes wrong during the construction of the application
-     */
     @Override
-    public void start(Stage primaryStage) throws Exception {
-        thisPrimaryStage = primaryStage;
-        //design menu stage
-        primaryStage.initStyle(StageStyle.UNIFIED);
-        primaryStage.setTitle("Launcher Sagrada");
-        primaryStage.setResizable(false);
-        primaryStage.setAlwaysOnTop(true);
-        primaryStage.centerOnScreen();
-        primaryStage.setOnCloseRequest(e -> {
-            e.consume();
-            closeApplication();
+    public void start(Stage stage) {
+        ClientFactory factory = new ClientFactory();
+        HostedServer hosted = new HostedServer(() -> LocalServer.start(ConnectionSettings.load(), RoomSettings.load()));
+        controllerGUI = new ControllerGUI(factory::createClient, new ServerFinder(), hosted,
+                getHostServices()::showDocument);
+        stage.setTitle("Vetrata");
+        stage.setScene(createScene(controllerGUI.getRoot()));
+        stage.setOnCloseRequest(event -> {
+            event.consume();
+            controllerGUI.closeWindow(stage::close);
         });
-        exitGame = new ConfirmBox("Sei sicuro di voler uscire dal gioco?");
-
-        //TODO creare un substage del primary per mostrare il caricamento in corso, chiudere una volta concluso il caricamento.
-        // servono 2 classi 1 per il caricamento e l'altra per lo start attuale del gioco e non fare show sul primary stage
-     /* Text loadingText = new Text("Caricamento del gioco in corso");
-        Pane loadingPane = new Pane(loadingText);
-        Scene sceneLoading= new Scene(loadingPane);
-        stage.setScene(sceneLoading);*/
-
-
-        //caricare tutte le info di gioco prima di mostrarle
-        VBox menu = new VBox();
-        //carica il backgound della gui
-        Scene startMenu;
-        boolean flag;
-        String pathBefore="";
-        do {
-            try {
-                startMenu = new Scene(menu, 779, 261);
-                Image home = new Image(new FileInputStream(pathBefore+"src/resources/Immagine.jpg"), 779, 261, true,
-                        true);
-                BackgroundImage backgroundImage = new BackgroundImage(home,
-                        BackgroundRepeat.NO_REPEAT, BackgroundRepeat.NO_REPEAT, BackgroundPosition.CENTER, BackgroundSize.DEFAULT);
-                menu.setBackground(new Background(backgroundImage));
-                flag = false;
-            } catch (IOException ex) {
-                //TODO mettere qui la richiesta di selezionare il percorso della cartella resources
-                //input percorso pakage risorse
-                  startMenu = new Scene(menu);
-                flag = true;
-            }
-        } while (flag);
-
-        primaryStage.setScene(startMenu);
-        Stage second = new Stage();
-        second.initOwner(primaryStage);
-        controllerGUI = new ControllerGUI(second);
-
-        // add button to the menu
-        menu.setAlignment(Pos.CENTER);
-        menu.setSpacing(20);
-        Button connectionButton = new Button("MultiPlayer Online");
-        connectionButton.setOnAction(e -> controllerGUI.intiConnection(primaryStage));
-        Button close = new Button();
-        close.setText("Exit");
-        close.setOnAction(e -> closeApplication());
-        menu.getChildren().addAll(connectionButton, close);
-
-
-        //show the stage after the setup
-        primaryStage.show();
-        primaryStage.setAlwaysOnTop(false);
+        stage.show();
     }
 
-    /**
-     * Method for close the application
-     */
-    private void closeApplication() {
-        if (exitGame.displayMessage(thisPrimaryStage)) {
-            thisPrimaryStage.close();
-            Platform.exit();
-            System.out.println("Sei uscito dal gioco con successo. \n Per fare l'upgrade mettere un do while nel launcher per riproporre la scelta");
-        }
+    static Scene createScene(Parent root) {
+        Scene scene = new Scene(root, WIDTH, HEIGHT);
+        scene.getStylesheets().add(Objects.requireNonNull(GuiMain.class.getResource("/gui/style.css")).toExternalForm());
+        return scene;
     }
 
-
+    @Override
+    public void stop() {
+        controllerGUI.shutDown();
+    }
 }

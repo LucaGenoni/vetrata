@@ -1,166 +1,58 @@
 package it.polimi.se2018.view.gui.stage;
 
-import it.polimi.se2018.view.gui.classes_database.PlayerOnline;
-import javafx.collections.FXCollections;
-import javafx.collections.ObservableList;
-import javafx.geometry.Insets;
-import javafx.geometry.Pos;
-import javafx.scene.Cursor;
-import javafx.scene.Scene;
-import javafx.scene.control.*;
-import javafx.scene.control.cell.PropertyValueFactory;
+import it.polimi.se2018.view.gui.PlayerActions;
+import it.polimi.se2018.view.gui.gamestage.Texts;
+import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
-import javafx.scene.paint.Color;
-import javafx.stage.Modality;
-import javafx.stage.Stage;
-import javafx.stage.StageStyle;
 
-import static it.polimi.se2018.alternative_network.client.ClientFactory.getClientFactory;
+import java.util.List;
+import java.util.OptionalInt;
 
 /**
- * Class for handle the waiting room
+ * The waiting room, with the players already there.
  *
  * @author Luca Genoni
  */
-public class WaitGame {
-    // private
-    TableView<PlayerOnline> tableView;
-    TextField nameInput;
-    ObservableList<PlayerOnline> listPlayer;
-    private Stage stage;
-    Scene scene;
+public class WaitGame extends Form {
 
-    /**
-     * Constructor
-     *
-     * @param messageWait the owner of the waiting stage
-     */
-    public WaitGame(String messageWait) {
-        Label waitMessage = new Label(messageWait);
-        waitMessage.setAlignment(Pos.CENTER);
+    private final Label start = Texts.label("");
+    private final VBox players = new VBox(4);
+    private final HBox invites;
 
-        TableColumn<PlayerOnline, String> nameColumn = new TableColumn<>("Nickname");
-        nameColumn.setMinWidth(100);
-        nameColumn.setCellValueFactory(new PropertyValueFactory<>("nickname"));
-
-
-        TableColumn<PlayerOnline, String> stateConnection = new TableColumn<>("connected");
-        stateConnection.setMinWidth(100);
-        stateConnection.setCellValueFactory(new PropertyValueFactory<>("connected"));
-
-        tableView = new TableView<>(getPlayerOnlineSingleton());
-        tableView.getColumns().addAll(nameColumn, stateConnection);
-        nameInput = new TextField();
-        nameInput.setMinWidth(100);
-
-        //Button
-        Button login = new Button("EventPreGame");
-        Button disconnect = new Button("Disconnect");
-
-
-        HBox hBox = new HBox();
-        hBox.setPadding(new Insets(10, 10, 10, 10));
-        hBox.setSpacing(10);
-        hBox.getChildren().addAll(nameInput, login, disconnect);
-
-        VBox pane = new VBox();
-        pane.getChildren().addAll(waitMessage, tableView, hBox);
-        scene = new Scene(pane, 400, 200, Color.RED);
-        scene.setCursor(Cursor.WAIT);
-
+    public WaitGame(PlayerActions actions) {
+        super("Sala d'attesa");
+        invites = new HBox(8, Texts.button("Invita con il telefono", actions::inviteWithPhone),
+                Texts.button("Da un'altra rete", actions::inviteFromAnotherNetwork));
+        addAll(start,
+                Texts.label("Giocatori collegati", "strong"), players, invites,
+                new HBox(8, Texts.button("Come si gioca", actions::showGuide), Texts.button("Esci", actions::leaveGame)));
+        updateTime(OptionalInt.empty());
+        setHost(false);
     }
 
     /**
-     * for get the stage of the waiting
-     *
-     * @return the stage where the waiting is running
+     * @param host true if the server is inside this program, so this player can invite the others.
      */
-    public Stage getStage() {
-        return stage;
+    public final void setHost(boolean host) {
+        invites.setVisible(host);
+        invites.setManaged(host);
     }
 
     /**
-     * show the stage for wait something
-     *
-     * @param owner the message to show while the waiting is shown
+     * @param seconds time to the start of the game, nothing if there are not enough players.
      */
-    public void displayWaiting(Stage owner) {
-        stage = new Stage(StageStyle.UTILITY);
-        stage.initModality(Modality.APPLICATION_MODAL);
-        stage.initOwner(owner);
-        stage.setTitle("Waiting Room");
-        stage.setResizable(false);
-        stage.setOnCloseRequest(e -> {
-            getClientFactory().getAbstractClient().shutDownClient2();
-        });
-        stage.setScene(scene);
-        stage.show();
+    public void updateTime(OptionalInt seconds) {
+        start.setText(seconds.isEmpty() ? "Si gioca da 2 a 4: manca almeno un giocatore."
+                : "La partita comincia fra " + Texts.count(seconds.getAsInt(), "secondo", "secondi") + ".");
     }
 
     /**
-     * Method for add the player to the list of the player connected
-     *
-     * @param nickname  of the player in the game
-     * @param connected true if the player is connected, false otherwise
+     * @param nickname name of this player, in the list even if the server has not sent it yet.
      */
-    public void addPlayerOnline(String nickname, boolean connected) {
-        PlayerOnline player = new PlayerOnline();
-        player.setNickname(nickname);
-        player.setConnected(connected);
-        tableView.getItems().add(player);
-    }
-
-
-    /**
-     * Method for delete the player from the list
-     *
-     * @param nickname of the player that need to remove
-     */
-    public void deletePlayerKicked(String nickname) {
-        ObservableList<PlayerOnline> allPlayerOnline;
-        allPlayerOnline = tableView.getItems();
-        for (PlayerOnline x : allPlayerOnline) {
-            if (x.getNickname().equals(nickname)) allPlayerOnline.remove(x);
-        }
-    }
-
-    /**
-     * Method for delete All the player from the list for reset the list
-     */
-    public void deletePlayerKicked() {
-        ObservableList<PlayerOnline> allPlayerOnline;
-        allPlayerOnline = tableView.getItems();
-        for (PlayerOnline x : allPlayerOnline) {
-            allPlayerOnline.remove(x);
-        }
-    }
-
-
-    /**
-     * Method for get all the player in the game
-     *
-     * @return a ObservableList<PlayerOnline> of all the player in game
-     */
-    ObservableList<PlayerOnline> getPlayerOnlineSingleton() {
-        if (listPlayer == null) {
-            listPlayer = FXCollections.observableArrayList();
-        }
-        return listPlayer;
-    }
-
-    public void setOnline(String nickname,boolean connected){
-        ObservableList<PlayerOnline> allPlayerOnline;
-        allPlayerOnline = tableView.getItems();
-        for (PlayerOnline x : allPlayerOnline) {
-            if (x.getNickname().equals(nickname)) x.setConnected(connected);
-        }
-    }
-
-    /**
-     * close the stage of the waiting room
-     */
-    public void closeWait() {
-        stage.close();
+    public void update(String nickname, List<String> others) {
+        players.getChildren().setAll(Texts.label(nickname + " (tu)"));
+        others.stream().filter(name -> !name.equals(nickname))
+                .forEach(name -> players.getChildren().add(Texts.label(name)));
     }
 }

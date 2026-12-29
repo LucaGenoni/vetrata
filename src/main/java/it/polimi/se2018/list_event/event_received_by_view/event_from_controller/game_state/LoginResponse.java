@@ -4,10 +4,9 @@ import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.ViewControllerVisitor;
 
 public class LoginResponse extends EventClientFromController {
-
-    private boolean loginSuccessFull;
-    private boolean login;
-    private String cause;
+    private final boolean loginSuccessFull;
+    private final boolean login;
+    private final String cause;
     private String nickname;
 
     public LoginResponse(boolean loginSuccessFull, String cause,boolean login) {

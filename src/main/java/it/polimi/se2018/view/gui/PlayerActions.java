@@ -1,0 +1,62 @@
+package it.polimi.se2018.view.gui;
+
+/**
+ * What the player can do from the scene. The components know only this, not the network.
+ */
+public interface PlayerActions {
+
+    /**
+     * @param ip         address of the server, empty for the default one.
+     * @param port       port of the server, 0 for the default one.
+     * @param rmi0socket1 0 to use RMI, 1 to use a socket.
+     */
+    void connect(String ip, int port, int rmi0socket1);
+
+    /**
+     * Starts a server inside this program and enters.
+     */
+    void hostGame();
+
+    void login(String nickname);
+
+    /**
+     * Leaves the server and goes back to the first screen.
+     */
+    void disconnect();
+
+    /**
+     * Leaves the game, after asking for a confirmation if it is still being played.
+     */
+    void leaveGame();
+
+    void showGuide();
+
+    /**
+     * Shows how to enter with a phone of the same network. Only for who hosts the game.
+     */
+    void inviteWithPhone();
+
+    /**
+     * Opens in the browser the page that lets in who is on another network. Only for who hosts the game.
+     */
+    void inviteFromAnotherNetwork();
+
+    void chooseWindow(int index);
+
+    void placeDie();
+
+    void useToolCard();
+
+    void selectToolCard(int index);
+
+    /**
+     * Answers to the last request of the server.
+     *
+     * @param info a position (row and column, or round and index), an index or a value.
+     */
+    void answer(int... info);
+
+    void cancelMove();
+
+    void endTurn();
+}
