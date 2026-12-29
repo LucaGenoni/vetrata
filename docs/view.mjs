@@ -31,6 +31,7 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
   let helper = null;       // the dialog that explains a card
   let lookingAtTable = false;
   let drawn = new Map();
+  let verdict = null;      // of the game that is over: { ok, code, reason }
   let chosen = null;       // the card whose text is shown, with the dice that give the points if it is an objective: { kind, index }
   let scheme = false;      // the window is shown without its dice
   let pointed = null;      // the cell under the mouse or the finger, [row, column]
@@ -543,7 +544,7 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
   function renderEnd() {
     const position = view.podium.rows.findIndex((row) => row.player === view.me);
     const winner = view.players[view.podium.rows[0]?.player]?.name;
-    draw(page, [view.podium, view.players, view.notice], () => [
+    draw(page, [view.podium, view.players, view.notice, verdict], () => [
       el("h1", { tabindex: "-1" }, position === 0 ? "Hai vinto." : `Ha vinto ${winner}.`),
       position > 0 && el("p", {}, `Sei al posto numero ${position + 1}.`),
       view.notice?.text && el("p", { class: `notice ${view.notice.kind}` }, view.notice.text),
@@ -553,6 +554,7 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
         el("span", { class: "total" }, count(values.at(-1), "punto", "punti")),
         el("dl", {}, view.podium.columns.slice(0, -1).map((name, i) => el("div", {}, el("dt", {}, name), el("dd", {}, String(values[i])))))))),
       el("p", { class: "muted" }, TIE_RULE),
+      verdictLine(),
       el("div", { class: "row" },
         again && button("Nuova partita", again, { class: "primary" }),
         button("Guarda il tavolo", () => { lookingAtTable = true; render(); }),
@@ -560,6 +562,20 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
       !again && el("p", { class: "muted" }, "Chi ha aperto la stanza può cominciare una nuova partita."),
     ]);
     use(page);
+  }
+
+  /** Whether the game was played by the rules, as this device found out by playing it again. */
+  function verdictLine() {
+    const { ok, code, reason } = verdict ?? {};
+    const line = (kind, ...content) => el("p", { class: `verdict-line ${kind}`, role: ok === false ? "alert" : "status" }, content);
+    if (ok) return line("yes", el("strong", {}, "✓ Partita verificata"), ` Dadi, mosse e punti sono giusti. Codice ${code}: se è uguale per tutti, avete visto la stessa partita.`);
+    if (ok === false) return line("no", el("strong", {}, "✗ La partita non torna"), ` ${reason} Può essere una manomissione o un errore del gioco.`);
+    return line("", reason ?? "");
+  }
+
+  function setVerdict(next) {
+    verdict = next;
+    render();
   }
 
   // ---- others
@@ -589,5 +605,5 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
     time.classList.toggle("last", left <= LAST_SECONDS);
   }
 
-  return { update, tick, secondsLeft };
+  return { update, tick, secondsLeft, setVerdict };
 }

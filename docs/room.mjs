@@ -1,3 +1,5 @@
+const LUCK_TIME = 3000; // a page of before does not know how to answer
+
 /* The room as the host sees it: which phone sits where. A phone acts only for the seat it holds. */
 
 export const NAME_LENGTH = 20;
@@ -49,6 +51,8 @@ const isToken = (token) => typeof token === "string" && token.length >= 16 && to
 export function createSeats(host) {
   let guests = []; // { seat, token, name, peer, view }
   let started = false;
+  let dealing = null; // called when a player gives his number
+  let proof = []; // messages, when the game is over
 
   const refuse = (peer, text) => peer.send({ t: "refused", text });
 
@@ -59,7 +63,7 @@ export function createSeats(host) {
       comeBack(known, peer);
       return;
     }
-    if (started) {
+    if (started || dealing) {
       refuse(peer, "La partita è già cominciata.");
       return;
     }
@@ -96,6 +100,7 @@ export function createSeats(host) {
     peer.send({ t: "welcome", seat: guest.seat });
     if (guest.view) peer.send({ t: "view", view: guest.view });
     if (started) host.up(guest.seat);
+    proof.forEach((message) => peer.send(message));
   }
 
   function gone(peer) {
@@ -129,24 +134,51 @@ export function createSeats(host) {
     add(peer) {
       peer.onMessage = (message) => {
         if (message?.t === "hello") hello(peer, message);
-        if (message?.t !== "action") return;
         const guest = guests.find((one) => one.peer === peer);
+        if (message?.t === "luck" && guest && dealing) {
+          guest.luck ??= message.number;
+          dealing();
+        }
+        if (message?.t !== "action") return;
         const action = cleanAction(message.action);
         if (guest && action) host.action(guest.seat, action);
       };
       peer.onClose = () => gone(peer);
     },
 
-    start() {
-      const error = host.start();
-      if (!error) started = true;
+    /**
+     * Asks everybody for a number, so that nobody alone decides cards and dice.
+     * @param number of who opened the room, in the first seat.
+     * @returns why the game can't start, null if it is started.
+     */
+    async start(number) {
+      if (started || dealing) return null;
+      guests.forEach((guest) => { guest.luck = null; });
+      await new Promise((ready) => {
+        dealing = () => { if (guests.every(({ peer, luck }) => !peer || luck)) ready(); };
+        guests.forEach(({ peer }) => peer?.send({ t: "deal", commit: host.commit }));
+        dealing();
+        setTimeout(ready, LUCK_TIME);
+      });
+      const luck = [number];
+      for (const guest of guests) luck[guest.seat] = guest.luck;
+      const error = await host.start(luck);
+      dealing = null;
+      started = !error;
       return error;
+    },
+
+    /** The game is over: everybody can check it, also who comes back later. */
+    prove(messages) {
+      proof = messages;
+      for (const { peer } of guests) messages.forEach((message) => peer?.send(message));
     },
 
     /** Another game with who is still here. */
     restart(newHost) {
       host = newHost;
       started = false;
+      proof = [];
       early.clear();
       const here = guests.filter((guest) => guest.peer);
       guests = [];

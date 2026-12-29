@@ -256,6 +256,13 @@ class GuiDriver {
                 .map(Labeled::getText).toList());
     }
 
+    /**
+     * @return the texts that are too similar to what is behind them.
+     */
+    List<String> paleTexts() {
+        return onFx(() -> Contrast.tooLow(scene.getRoot()));
+    }
+
     private static boolean isCut(Labeled node) {
         return !(node.lookup(".text") instanceof Text text) || !text.getText().equals(node.getText());
     }

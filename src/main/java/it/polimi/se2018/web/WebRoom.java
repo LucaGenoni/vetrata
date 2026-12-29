@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.Random;
 
 /**
  * A room inside a web page: the players are seats and each one receives the whole view of the game at every change.
@@ -97,15 +98,26 @@ public class WebRoom implements GameListener {
         showAll();
     }
 
+    public String start() {
+        return start(new Random());
+    }
+
+    /**
+     * @param seed decides the cards and the dice, see {@link SeededRandom}: with it the same moves give the same game.
+     */
+    public String start(String seed) {
+        return start(new SeededRandom(seed));
+    }
+
     /**
      * @return why the game can't start, null if it is started.
      */
-    public String start() {
+    private String start(Random random) {
         if (controller != null) return "La partita è già iniziata.";
         if (players.size() < RoomSettings.MIN_PLAYERS)
             return "Servono almeno " + RoomSettings.MIN_PLAYERS + " giocatori.";
         String[] names = players.stream().map(player -> player.name).toArray(String[]::new);
-        controller = new Controller(names, this, timer, settings.game());
+        controller = new Controller(names, this, timer, settings.game(), random, List.of());
         controller.startController();
         showAll();
         return null;

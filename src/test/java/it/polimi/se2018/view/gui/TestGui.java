@@ -51,6 +51,7 @@ class TestGui {
 
     private static void assertClean(GuiDriver player) {
         assertEquals(List.of(), player.brokenTexts());
+        assertEquals(List.of(), player.paleTexts());
         assertEquals(0, player.countImages());
     }
 
@@ -470,18 +471,27 @@ class TestGui {
     }
 
     @Test
+    void theAddressCanBeWritten() {
+        GuiDriver ada = new GuiDriver(server);
+        ada.press("Inserisci l'indirizzo");
+        ada.awaitText("Tipo di collegamento");
+        assertClean(ada);
+    }
+
+    @Test
     void theGuideIsReadPageByPage() {
         GuiDriver ada = new GuiDriver(server);
         ada.press("Come si gioca");
-        for (String title : new String[]{"Lo scopo", "Dove piazzare i dadi", "Colori e valori", "Il tuo turno"}) {
+        for (String title : new String[]{"Lo scopo", "Il primo dado", "Gli altri dadi", "Le caselle", "I dadi vicini", "Il round",
+                "Il tuo turno", "Le carte strumento", "Se cambi idea", "I punti"}) {
             ada.awaitText(title);
             assertClean(ada);
             ada.press("Avanti");
         }
-        ada.awaitText("I punti");
+        ada.awaitText("Se si pareggia");
         assertClean(ada);
-        ada.press("Chiudi");
-        GuiDriver.await(() -> !ada.shows("I punti"));
+        ada.press("Ho capito");
+        GuiDriver.await(() -> !ada.shows("Se si pareggia"));
     }
 
     @Test

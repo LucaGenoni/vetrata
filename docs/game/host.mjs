@@ -59,7 +59,8 @@ export async function createHost({ onView, clock = browserClock, engine }) {
       const answer = room.join(String(name ?? ""));
       return /^\d+$/.test(answer) ? { seat: Number(answer) } : { error: answer };
     },
-    start: () => room.start(),
+    /** @param seed 32 bytes in hexadecimal that decide cards and dice; without it nobody can play the same game again. */
+    start: (seed = "") => room.start(seed),
     leave: withSeat((seat) => room.leave(seat)),
     action: withSeat((seat, action) => room.action(seat, toJson(action))),
     down: withSeat((seat) => room.down(seat)),

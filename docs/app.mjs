@@ -2,6 +2,7 @@ import { button, el, openDialog, setText, svg } from "./dom.mjs";
 import { openBridge } from "./bridge.mjs";
 import { PROGRAM_PAGE, PUBLIC_PAGE } from "./config.mjs";
 import { changes } from "./changes.mjs";
+import { collector, createFairHost, createWitness, split } from "./fair.mjs";
 import { openGuide } from "./guide.mjs";
 import { joinByHand, joinRoom, keepAwake, linkKind, openRoom } from "./p2p/p2p.mjs";
 import { report } from "./p2p/report.mjs";
@@ -12,6 +13,7 @@ import { createTable } from "./view.mjs";
 import { findServer, joinServer } from "./ws.mjs";
 
 const RETRY_SECONDS = [0, 1, 2, 4, 8, 8, 8];
+const PROOF_TIME = 20000;
 
 const app = document.getElementById("app");
 const live = document.getElementById("live");
@@ -22,6 +24,7 @@ let server = null;   // the Java program that serves this page, if there is one
 let session = null;  // { host: true, room, seats, … }, { host: false, peer, … } or { bridge: true, room, … }
 let table = null;
 let lastView = null;
+let witness = null;  // compares the game with what this page saw, when it is over
 let lobby = null;    // the waiting screen, while it is shown
 let lobbyClock = null; // draws the countdown of the waiting screen
 
@@ -201,6 +204,7 @@ function leave() {
   const old = session;
   session = null;
   lastView = null;
+  witness?.forget();
   setBanner();
   store.remove("sessionStorage", "inside");
   if (old?.host || old?.bridge) {
@@ -219,17 +223,42 @@ function leave() {
 
 /** Loads a new game. The views of the previous one no longer count. */
 async function newHost(current) {
-  const { createHost } = await import("./game/host.mjs");
   const id = current.gameId = {};
   current.seat = current.early = null;
-  return createHost({
+  witness = createWitness();
+  let over = false;
+  const game = await createFairHost({
     onView(seat, view) {
       if (session !== current || current.gameId !== id) return;
-      if (seat === current.seat) receive(view);
+      if (view.phase === "end" && !over) {
+        over = true;
+        setTimeout(() => { if (session === current && current.gameId === id) prove(current, game); });
+      }
+      if (seat === current.seat) {
+        witness.saw(view);
+        receive(view);
+      }
       else if (current.seat == null) current.early = view;
       else current.seats?.deliver(seat, view);
     },
   });
+  return game;
+}
+
+/** Everybody receives what is needed to play the game again, this page too: it would find out our own mistakes. */
+async function prove(current, game) {
+  const proof = await game.proof();
+  if (session !== current || current.game !== game) return;
+  current.seats.prove(split(proof));
+  judge(proof, current.seat);
+}
+
+/** @param proof null if it did not come. */
+async function judge(proof, seat) {
+  const asked = witness;
+  const shown = table;
+  const verdict = proof ? await asked.check(proof, seat) : { ok: null, reason: "Chi ospita non ha mandato i dati per controllare la partita." };
+  if (asked === witness && shown === table) table?.setVerdict(verdict);
 }
 
 async function open(name) {
@@ -275,7 +304,13 @@ function hostLobby(current) {
   const state = el("p", { class: "state", role: "status" }, current.state ?? "");
   const problem = el("p", { class: "notice error", role: "alert" });
   const list = el("ol", { class: "players" });
-  const start = button("Comincia", () => { problem.textContent = current.seats.start() ?? ""; }, { class: "primary" });
+  const start = button("Comincia", async () => {
+    start.disabled = true;
+    problem.textContent = "";
+    const error = await current.seats.start(witness.deal(current.game.commit));
+    problem.textContent = error ?? "";
+    start.disabled = false;
+  }, { class: "primary" });
   const { link } = current.room;
   const hand = el("div", { class: "by-hand", id: "by-hand", hidden: true });
   const handButton = button("Collega a mano", () => {
@@ -359,6 +394,8 @@ async function playAgain() {
 
 async function join(name) {
   const current = session = { host: false, name, link: location.href, kind: linkKind(location.href) ?? "server" };
+  witness = createWitness({ get: () => store.get("sessionStorage", "witness"), set: (text) => store.set("sessionStorage", "witness", text) });
+  if (store.get("sessionStorage", "inside") !== placeOf(current)) witness.forget(); // what it remembers is of another room
   current.say = waiting("Cerco la partita.", leave);
   try {
     await connect(current);
@@ -409,14 +446,29 @@ const isProgram = (current) => current.kind === "server" || current.behindBridge
 function hear(current, message) {
   if (message?.t === "server") {
     current.behindBridge = true;
+  } else if (message?.t === "deal") {
+    current.peer.send({ t: "luck", number: witness.deal(message.commit) });
+  } else if (message?.t === "proof") {
+    const proof = (current.collect ??= collector())(message);
+    if (proof) {
+      clearTimeout(current.noProof);
+      judge(proof, current.seat);
+    }
   } else if (message?.t === "welcome") {
+    current.seat = message.seat;
     current.inside = true;
     current.sleep ??= keepAwake();
     store.set("sessionStorage", "inside", placeOf(current));
     setBanner();
     app.inert = false;
   } else if (message?.t === "view" && message.view) {
+    if (message.view.phase === "lobby" && lastView?.phase === "end") witness.forget();
+    witness.saw(message.view);
     receive(message.view);
+    if (message.view.phase === "end" && witness.isWaiting) {
+      clearTimeout(current.noProof);
+      current.noProof = setTimeout(() => { if (session === current) judge(null); }, PROOF_TIME);
+    }
   } else if (message?.t === "refused") {
     if (current.inside && lastView?.phase === "end") {
       const { peer } = current;
@@ -641,6 +693,7 @@ function act(action) {
   blockedUntil = Date.now() + 250;
   alertLine.textContent = "";
   const signed = { ...action, turnId: lastView.turnId }; // a late move must not count in the next turn
+  witness?.sent(signed);
   if (session?.host) session.game.action(session.seat, signed);
   else session?.peer?.send({ t: "action", action: signed });
 }

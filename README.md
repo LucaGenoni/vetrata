@@ -14,6 +14,10 @@ few seconds the messages go through the broker too, encrypted with a key that on
 The public STUN servers of Google and Cloudflare tell each device its own address; who plays together can see the
 address of the others.
 
+Who opens the room could cheat with a modified page, so at the end every page checks the game (`docs/fair.mjs`): the
+dice come from a number of each player, and the whole list of moves is played again with the same Java code and
+compared with what the page saw. It can't find out who looks at the hidden cards on his own device.
+
 ## Run
 
 It needs Java 25 and Maven. The JAR contains JavaFX for the operating system where it is built.
@@ -59,11 +63,11 @@ the game board to the players, Factory for the dice and the clients.
 
 ## Tests
 
-`mvn test` runs 350 tests in about 50 seconds. One of them plays 300 random games, with right and wrong moves, and
+`mvn test` runs 377 tests in about 50 seconds. One of them plays 300 random games, with right and wrong moves, and
 after each move checks that every die is there once, that dice with the same color or value never touch, and that every client
 sees the same game as the server. The points are counted a second time in another way. Another test plays two games at
 the same time through RMI and sockets, and another one mixes them with two web pages. `scripts/web-test.mjs` plays
-whole games in WebAssembly, `scripts/p2p-test.mjs` tries the connections between browsers. For more random games: `mvn
+whole games in WebAssembly, `scripts/fair-test.mjs` cheats in many ways, `scripts/p2p-test.mjs` tries the connections between browsers. For more random games: `mvn
 test -Dtest=RandomGamesTest -DargLine=-Dgames=5000`.
 
 ## Rights

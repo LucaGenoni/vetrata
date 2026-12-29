@@ -111,13 +111,12 @@ class WindowView extends VBox {
         }
     }
 
-    /**
-     * Highlights a cell without making it a choice.
-     *
-     * @param index position of the cell, by row.
-     */
-    void mark(int index) {
-        grid.getChildren().get(index).getStyleClass().add("marked");
+    List<Node> cells() {
+        return grid.getChildren();
+    }
+
+    Node cell(int row, int column) {
+        return grid.getChildren().get(grid.getColumnCount() * row + column);
     }
 
     /**

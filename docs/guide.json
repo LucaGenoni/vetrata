@@ -1,0 +1,164 @@
+{
+  "ties": "A parità di punti vince chi ne ha di più con l'obiettivo segreto, poi chi ha più segnalini rimasti, poi chi ha cominciato più tardi l'ultimo round.",
+  "drawings": {
+    "yes": [40, "M11 21l7 7 12-15"],
+    "no": [40, "M13 13l14 14M27 13l-14 14"],
+    "right": [40, "M4 20h30M24 10l10 10-10 10"],
+    "left": [40, "M36 20H6M16 10L6 20l10 10"],
+    "turn": [56, "M4 14h18q12 0 12 14t-12 14H8M17 32L7 42l10 10"]
+  },
+  "pages": [
+    {
+      "title": "Lo scopo",
+      "text": "Riempi la tua vetrata di dadi: dopo 10 round vince chi ha più punti.",
+      "scene": {
+        "window": ["R5 B3 G1 Y6 P2", "G2 Y6 P4 B5 R3", "P4 R1 B3 G2 Y6", "Y1 . r . 2"],
+        "reserve": ["G5", "B2", "R6", "P4"],
+        "steps": [
+          { "die": 0, "to": [3, 1], "ok": true, "say": "Un dado alla volta…" },
+          { "die": 2, "to": [3, 2], "ok": true, "say": "…rispettando le regole…" },
+          { "die": 3, "to": [3, 3], "ok": true, "say": "…riempi tutte le caselle" },
+          { "die": 1, "to": [3, 4], "ok": true, "say": "Vetrata completa!" }
+        ]
+      }
+    },
+    {
+      "title": "Il primo dado",
+      "text": "Il primo dado va sul bordo.",
+      "scene": {
+        "window": [". . . . .", ". . . . .", ". . . . .", ". . . . ."],
+        "reserve": ["B4"],
+        "steps": [
+          { "die": 0, "to": [1, 2], "ok": false, "say": "In mezzo no" },
+          { "die": 0, "to": [0, 1], "ok": true, "say": "Sul bordo sì" }
+        ]
+      }
+    },
+    {
+      "title": "Gli altri dadi",
+      "text": "Ogni altro dado deve toccarne uno già piazzato, anche in diagonale.",
+      "scene": {
+        "window": [". B4 . . .", ". . . . .", ". . . . .", ". . . . ."],
+        "reserve": ["R2", "G3"],
+        "steps": [
+          { "die": 0, "to": [2, 3], "ok": false, "say": "Qui non tocca nessun dado" },
+          { "die": 0, "to": [1, 2], "ok": true, "say": "Tocca in diagonale" },
+          { "die": 1, "to": [1, 1], "ok": true, "say": "Tocca di lato" }
+        ]
+      }
+    },
+    {
+      "title": "Le caselle",
+      "text": "Una casella colorata vuole un dado di quel colore, una con i punti vuole quel valore.",
+      "scene": {
+        "window": [". . b . .", ". Y3 . 5 .", ". . P1 . .", ". . . . ."],
+        "reserve": ["R4", "B2", "G6", "G5"],
+        "steps": [
+          { "die": 0, "to": [0, 2], "ok": false, "say": "La casella è blu, il dado è rosso" },
+          { "die": 1, "to": [0, 2], "ok": true, "say": "Blu su blu" },
+          { "die": 2, "to": [1, 3], "ok": false, "say": "La casella vuole un 5" },
+          { "die": 3, "to": [1, 3], "ok": true, "say": "Un 5 di qualsiasi colore" }
+        ]
+      }
+    },
+    {
+      "title": "I dadi vicini",
+      "text": "Fianco a fianco non possono stare due dadi dello stesso colore o dello stesso valore.",
+      "scene": {
+        "window": [". B2 . . .", ". . . . .", ". . . . .", ". . . . ."],
+        "reserve": ["B6", "G2", "P6"],
+        "steps": [
+          { "die": 0, "to": [0, 2], "ok": false, "say": "Stesso colore" },
+          { "die": 1, "to": [0, 2], "ok": false, "say": "Stesso valore" },
+          { "die": 2, "to": [0, 2], "ok": true, "say": "Colore e valore diversi" },
+          { "die": 0, "to": [1, 2], "ok": false, "say": "Due 6, uno sopra l'altro" },
+          { "die": 0, "to": [1, 0], "ok": true, "say": "In diagonale può ripetersi" }
+        ]
+      }
+    },
+    {
+      "title": "Il round",
+      "text": "In ogni round giochi due volte: si va avanti fino all'ultimo, poi si torna indietro.",
+      "scene": {
+        "round": ["Tu", "Bea", "Leo"],
+        "steps": [
+          { "turn": 0, "gets": "G5", "say": "Cominci tu" },
+          { "turn": 1, "gets": "Y1", "say": "Avanti: tocca a Bea" },
+          { "turn": 2, "gets": "B6", "say": "Leo è l'ultimo…" },
+          { "turn": 3, "gets": "P3", "say": "…quindi gioca due volte di fila" },
+          { "turn": 4, "gets": "R2", "say": "Indietro: di nuovo Bea" },
+          { "turn": 5, "gets": "R4", "say": "E di nuovo tu" }
+        ]
+      }
+    },
+    {
+      "title": "Il tuo turno",
+      "text": "Scegli fra ciò che ha il bordo dorato: un dado, una carta strumento o tutti e due.",
+      "scene": {
+        "window": [". Y3 . . .", ". B2 P6 . .", ". . . . .", ". . . . ."],
+        "reserve": ["R4", "G5", "Y1"],
+        "card": 0,
+        "steps": [
+          { "choose": "all", "say": "Puoi giocare tutto questo" },
+          { "choose": 1, "cells": [[0, 0], [0, 2], [0, 3], [1, 0], [1, 3], [2, 0], [2, 1], [2, 2], [2, 3]], "say": "Prendi un dado: ecco dove può andare" },
+          { "die": 1, "to": [1, 3], "ok": true, "say": "Piazzato. Poi passi il turno" }
+        ]
+      }
+    },
+    {
+      "title": "Le carte strumento",
+      "text": "Una carta cambia o sposta i dadi: costa 1 segnalino, oppure 2 se qualcuno l'ha già usata.",
+      "scene": {
+        "window": [". Y3 . . .", ". G4 5 . .", ". . . . .", ". . . . ."],
+        "reserve": ["B2"],
+        "card": 9,
+        "tokens": 4,
+        "steps": [
+          { "die": 0, "to": [1, 2], "ok": false, "say": "Serve un 5, ma questo è un 2" },
+          { "use": 0, "value": 5, "cost": 1, "say": "Capriola lo gira: il 2 diventa 5" },
+          { "die": 0, "to": [1, 2], "ok": true, "say": "Ora va bene" }
+        ]
+      }
+    },
+    {
+      "title": "Se cambi idea",
+      "text": "Finché non passi il turno puoi tornare indietro, tranne dopo aver rilanciato o pescato un dado.",
+      "scene": {
+        "window": [". Y3 . . .", ". B2 P6 . .", ". . . . .", ". . . . ."],
+        "reserve": ["R4", "G5"],
+        "steps": [
+          { "die": 0, "to": [0, 2], "ok": true, "say": "Lo metto qui…" },
+          { "back": 0, "say": "…anzi no, torno indietro" },
+          { "die": 0, "to": [2, 1], "ok": true, "say": "Meglio qui" }
+        ]
+      }
+    },
+    {
+      "title": "I punti",
+      "text": "Alla fine si sommano gli obiettivi pubblici, uguali per tutti, il tuo obiettivo segreto e i segnalini rimasti.",
+      "scene": {
+        "window": ["R5 B3 G1 Y6 P2", "G2 Y6 P4 B5 R3", "P4 R1 B3 . Y6", "Y1 G5 R6 P4 ."],
+        "tokens": 3,
+        "total": true,
+        "steps": [
+          { "goal": 1, "points": 15, "cells": [[0, 0], [1, 0], [2, 0], [3, 0], [0, 1], [1, 1], [2, 1], [3, 1], [0, 2], [1, 2], [2, 2], [3, 2]], "say": "Pubblico: tre colonne di colori diversi" },
+          { "goal": 4, "points": 4, "cells": [[0, 2], [1, 0], [2, 1], [0, 4]], "say": "Pubblico: due coppie di 1 e 2" },
+          { "secret": "RED", "points": 15, "cells": [[0, 0], [1, 4], [2, 1], [3, 2]], "say": "Segreto: la somma dei tuoi dadi rossi" },
+          { "left": "tokens", "points": 3, "cells": [], "say": "1 punto per ogni segnalino rimasto" },
+          { "left": "cells", "points": -2, "cells": [[2, 3], [3, 4]], "say": "1 punto in meno per ogni casella vuota" }
+        ]
+      }
+    },
+    {
+      "title": "Se si pareggia",
+      "text": "A parità di punti contano l'obiettivo segreto, poi i segnalini, poi chi ha cominciato più tardi l'ultimo round.",
+      "scene": {
+        "ranking": { "names": ["Tu", "Bea"], "rows": [["Punti", 58, 58], ["Segreto", 22, 20]] },
+        "steps": [
+          { "row": 0, "say": "Stessi punti…" },
+          { "row": 1, "winner": 0, "say": "…ma tu ne hai di più con il segreto: vinci tu" }
+        ]
+      }
+    }
+  ]
+}

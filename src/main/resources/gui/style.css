@@ -15,9 +15,9 @@
     -warning: #ffb86b;
     -dark: #14181c;
 
-    -dice-red: #d8402f;
+    -dice-red: #d03a2a;
     -dice-yellow: #f0c02e;
-    -dice-green: #26925a;
+    -dice-green: #1f8350;
     -dice-blue: #2f74cf;
     -dice-purple: #8a50b3;
 
@@ -134,9 +134,24 @@
     -fx-padding: 7;
 }
 .text-field:focused { -fx-border-color: -accent; -fx-border-width: 2; -fx-padding: 6; }
+.radio-button { -fx-text-fill: -ink; }
 .radio-button > .radio { -fx-background-color: -ink-muted, -surface; -fx-background-insets: 0, 1; }
 .radio-button:focus-visible > .radio { -fx-background-color: -accent, -surface; -fx-background-insets: 0, 2; }
 .radio-button:selected > .radio > .dot { -fx-background-color: -accent; }
+
+/* Guide */
+.film { -fx-spacing: 8; -fx-padding: 14; -fx-background-color: -ground; }
+.film .wrong { -fx-text-fill: -danger; }
+.film .turn { -fx-padding: 8; -fx-border-color: -line; -fx-border-width: 2; }
+.film .turn.now { -fx-border-color: -accent; -fx-background-color: -mine; }
+.film .turn-die { -fx-border-color: -line; -fx-border-style: dashed; }
+.film .arrow { -fx-fill: transparent; -fx-stroke: -accent; -fx-stroke-width: 5; -fx-stroke-line-cap: round; -fx-stroke-line-join: round; }
+.film .rank { -fx-border-color: transparent transparent -line transparent; }
+.film .rank.now { -fx-background-color: -mine; }
+.verdict > .disc { -fx-stroke: -dark; -fx-stroke-width: 2; }
+.verdict.yes > .disc { -fx-fill: #6fd39b; }
+.verdict.no > .disc { -fx-fill: -danger; }
+.verdict > .sign { -fx-fill: transparent; -fx-stroke: -dark; -fx-stroke-width: 5; -fx-stroke-line-cap: round; -fx-stroke-line-join: round; }
 
 /* Dice */
 .die > .face { -fx-fill: -face; -fx-stroke: rgba(0, 0, 0, 0.35); -fx-stroke-type: inside; }
@@ -190,7 +205,7 @@
 .die.blue.v1 { -face: #8ebdfe; -mark: #14181c; }
 .die.blue.v2 { -face: #66a6fe; -mark: #14181c; }
 .die.blue.v3 { -face: #438ef4; -mark: #14181c; }
-.die.blue.v4 { -face: #2c78dc; -mark: #ffffff; }
+.die.blue.v4 { -face: #2873d5; -mark: #ffffff; }
 .die.blue.v5 { -face: #1162c4; -mark: #ffffff; }
 .die.blue.v6 { -face: #004ea6; -mark: #ffffff; }
 .die.purple.v1 { -face: #d3a1ff; -mark: #14181c; }

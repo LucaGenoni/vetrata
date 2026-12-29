@@ -26,7 +26,10 @@ public final class WebHost {
 
         void leave(int seat);
 
-        String start();
+        /**
+         * @param seed 32 bytes in hexadecimal, or empty for any game.
+         */
+        String start(String seed);
 
         void action(int seat, String json);
 
@@ -52,8 +55,8 @@ public final class WebHost {
         }
 
         @Override
-        public String start() {
-            return room.start();
+        public String start(String seed) {
+            return seed.isEmpty() ? room.start() : room.start(seed);
         }
 
         @Override

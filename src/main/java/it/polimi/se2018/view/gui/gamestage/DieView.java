@@ -15,7 +15,10 @@ class DieView extends Pane {
 
     private static final double CORNER = 0.2;
 
+    private final Die die;
+
     DieView(Die die, double size) {
+        this.die = die;
         double bandHeight = Math.max(12, size * 0.26);
         double faceHeight = size - bandHeight;
         getStyleClass().addAll("die", Texts.colorStyle(die.color()), "v" + die.value());
@@ -36,5 +39,9 @@ class DieView extends Pane {
 
         getChildren().addAll(face, new Pips(die.value(), size, faceHeight), sign);
         setAccessibleText(Texts.colorName(die.color()) + " " + die.value());
+    }
+
+    Die getDie() {
+        return die;
     }
 }

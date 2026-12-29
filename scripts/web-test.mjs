@@ -2,6 +2,7 @@
 // node scripts/web-test.mjs [games] [wasm|js] [first seed]
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { goodAction, ManualClock, randomFrom, selectable } from "./player.mjs";
 
 const GAMES = Number(process.argv[2] ?? 60);
 const ENGINE = process.argv[3] ?? "wasm";
@@ -22,36 +23,6 @@ const MALFORMED = [
   { type: "answer", info: Array(5000).fill(1) }, { type: "toolCard", index: "1" }, { type: "window", index: {} },
   { type: "x".repeat(100000) }, { type: "answer", info: [[1]] }, JSON.parse("[".repeat(3000) + "]".repeat(3000)),
 ];
-
-function randomFrom(seed) {
-  let state = seed;
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
-  };
-}
-
-// Time that passes only when the test says so.
-class ManualClock {
-  time = 0;
-  tasks = new Map();
-  last = 0;
-  now = () => this.time;
-  schedule = (task, milliseconds) => {
-    this.tasks.set(++this.last, { task, at: this.time + milliseconds });
-    return this.last;
-  };
-  cancel = (id) => this.tasks.delete(id);
-
-  advance(seconds) {
-    this.time += seconds * 1000;
-    for (const [id, { task, at }] of [...this.tasks]) {
-      if (at <= this.time && this.tasks.delete(id)) task();
-    }
-  }
-}
 
 class Game {
   views = [];
@@ -202,7 +173,7 @@ class Game {
     this.count.requests.add(this.views[seat].request);
     const good = this.random() >= 0.1;
     const { request } = this.views[seat];
-    const action = good ? this.goodAction(this.views[seat]) : this.anyAction();
+    const action = good ? goodAction(this.views[seat], this.random) : this.anyAction();
     this.change(() => this.host.action(seat, action));
     // what is shown as possible is never refused
     if (good && ["MOVE", "CELL"].includes(request)) assert.notEqual(this.views[seat].notice.kind, "error", JSON.stringify(action));
@@ -216,34 +187,6 @@ class Game {
       { type: "answer", info: [] }, { type: "answer", info: [number()] }, { type: "answer", info: [number(), number()] },
       { type: "cancel" }, { type: "enough" }, { type: "endTurn" },
     ]);
-  }
-
-  // Something that the page would let the player do.
-  goodAction(view) {
-    const index = (list) => this.below(list.length);
-    if (view.request === "WINDOW") return { type: "window", index: index(view.windows) };
-    if (view.request === "MOVE") {
-      const { dice, cards, onlyPass } = view.choices;
-      const actions = [...dice.flatMap((free, index) => (free ? [{ type: "place", index }] : [])),
-        ...cards.flatMap((card, index) => (card.usable ? [{ type: "toolCard", index }] : []))];
-      assert.equal(onlyPass, actions.length === 0);
-      return actions.length && this.random() < 0.8 ? this.pick(actions) : { type: "endTurn" };
-    }
-    if (view.choices.back && this.random() < 0.1) return { type: "cancel" };
-    if (view.choices.enough && this.random() < 0.3) return { type: "enough" };
-    if (view.request === "TOOL_CARD") return { type: "toolCard", index: index(view.toolCards) };
-    if (view.request === "DRAFT_DIE") return { type: "answer", info: [index(view.draftPool)] };
-    if (view.request === "VALUE") return { type: "answer", info: [1 + this.below(6)] };
-    if (view.request === "STEP") return { type: "answer", info: [this.pick([1, -1])] };
-    if (view.request === "TRACK_DIE") {
-      const rounds = view.roundTrack.flatMap((dice, round) => (dice.length ? [round] : []));
-      if (rounds.length === 0) return { type: "cancel" };
-      const round = this.pick(rounds);
-      return { type: "answer", info: [round, index(view.roundTrack[round])] };
-    }
-    assert.equal(view.request, "CELL");
-    const cells = selectable(view);
-    return cells.length ? { type: "answer", info: this.pick(cells) } : { type: view.choices.back ? "cancel" : "endTurn" };
   }
 
   check() {
@@ -310,11 +253,6 @@ function assertSame(actual, expected) {
 }
 
 const secret = (view) => view.objectives.find((objective) => objective.color !== null);
-
-function selectable(view) {
-  const rows = view.players[view.me].window?.rows ?? [];
-  return rows.flatMap((row, i) => row.flatMap((cell, j) => (cell.selectable ? [[i, j]] : [])));
-}
 
 const withoutChoice = (window) => window && { ...window, rows: window.rows.map((row) => row.map(({ selectable, ...cell }) => cell)) };
 

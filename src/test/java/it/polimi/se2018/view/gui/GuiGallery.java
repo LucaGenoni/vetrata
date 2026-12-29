@@ -65,7 +65,8 @@ class GuiGallery {
 
     private void picture(GuiDriver player, String name) {
         player.savePicture(folder, name);
-        List<String> texts = player.brokenTexts();
+        List<String> texts = new ArrayList<>(player.brokenTexts());
+        texts.addAll(player.paleTexts());
         System.out.println(name + ": zoom " + player.getZoom());
         if (!texts.isEmpty()) {
             broken = true;
@@ -80,9 +81,9 @@ class GuiGallery {
         first.awaitText("Nessun server trovato");
         picture(first, "01-nessun-server");
         first.press("Come si gioca");
-        for (int i = 1; i <= 5; i++) {
+        for (int i = 1; i <= 11; i++) {
             picture(first, "00-guida-" + i);
-            if (i < 5) first.press("Avanti");
+            if (i < 11) first.press("Avanti");
         }
         first.press("Chiudi");
         first.press("Inserisci l'indirizzo");
