@@ -2,7 +2,7 @@ package it.polimi.se2018.model.card.objective_public_card;
 
 import it.polimi.se2018.model.card.window_pattern_card.WindowPatternCard;
 
-import java.util.Arrays;
+import java.util.List;
 
 /**
  * Points for every set with one die for each color, or for each value, anywhere in the window.
@@ -18,7 +18,7 @@ public class DifferentSet extends ObjectivePublicCard {
     }
 
     @Override
-    int count(WindowPatternCard window) {
-        return Arrays.stream(feature.countEach(window.getDice())).min().orElse(0);
+    public List<List<Integer>> groups(WindowPatternCard window) {
+        return DiceFeature.oneOfEach(feature.positionsOfEach(window));
     }
 }

@@ -41,7 +41,7 @@ export function openGuide() {
     el("h3", {}, "I punti"),
     el("p", {}, "Alla fine si sommano:"),
     el("dl", { class: "terms" },
-      term("Obiettivi pubblici", "uguali per tutti: ognuno dà punti ogni volta che lo raggiungi"),
+      term("Obiettivi pubblici", "uguali per tutti: ognuno dà punti ogni volta che lo raggiungi. Se ne scegli uno, la vetrata mostra quali dadi li danno"),
       term("Obiettivo segreto", "la somma dei tuoi dadi di un colore, che gli altri non conoscono"),
       term("Segnalini rimasti", "1 punto ciascuno"),
       term("Caselle vuote", "1 punto in meno ciascuna")),

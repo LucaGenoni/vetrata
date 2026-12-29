@@ -50,6 +50,13 @@ class MyPanel extends HBox {
         window.showGains(state);
     }
 
+    /**
+     * @param objective index of the objective that the player looks at, or -1.
+     */
+    void showSources(GameState state, int objective) {
+        window.showSources(state, objective);
+    }
+
     private void updatePoints(Points now) {
         points.setVisible(now != null);
         if (now == null) return;

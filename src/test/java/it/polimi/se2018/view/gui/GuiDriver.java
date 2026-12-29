@@ -17,6 +17,7 @@ import javafx.scene.control.TextField;
 import javafx.scene.image.ImageView;
 import javafx.scene.image.PixelReader;
 import javafx.scene.image.WritableImage;
+import javafx.scene.layout.Region;
 import javafx.scene.text.Text;
 import javafx.stage.Stage;
 
@@ -43,7 +44,7 @@ class GuiDriver {
 
     private static final long PATIENCE = TimeUnit.SECONDS.toMillis(10);
 
-    private final Scene scene;
+    private Scene scene;
     private final ControllerGUI gui;
 
     GuiDriver(MemoryServer server) {
@@ -219,6 +220,28 @@ class GuiDriver {
 
     private boolean isOutside(Node node) {
         return !scene.getRoot().localToScene(scene.getRoot().getLayoutBounds()).contains(node.localToScene(node.getLayoutBounds()));
+    }
+
+    /**
+     * Moves the game in a scene of this size, without a window: the ones of the headless toolkit change size only once.
+     */
+    void resize(double width, double height) {
+        onFx(() -> {
+            Region root = (Region) scene.getRoot();
+            scene.setRoot(new Region());
+            List<String> styles = List.copyOf(scene.getStylesheets());
+            scene = new Scene(root, width, height);
+            scene.getStylesheets().setAll(styles);
+            root.resize(width, height);
+            return null;
+        });
+    }
+
+    double getZoom() {
+        return onFx(() -> {
+            layout();
+            return ((Zoom) scene.getRoot()).getZoom();
+        });
     }
 
     /**

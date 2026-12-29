@@ -3,6 +3,7 @@ package it.polimi.se2018.model.card.objective_public_card;
 import it.polimi.se2018.model.card.window_pattern_card.WindowPatternCard;
 
 import java.io.Serializable;
+import java.util.List;
 
 /**
  * An objective shared by all the players. The subclasses decide how a window scores.
@@ -42,11 +43,13 @@ public abstract class ObjectivePublicCard implements Serializable {
     }
 
     public int calculatePoint(WindowPatternCard window) {
-        return point * count(window);
+        return point * groups(window).size();
     }
 
     /**
-     * @return how many times the window reaches the objective.
+     * The dice that reach the objective, one group for each time. No die is in two groups.
+     *
+     * @return the positions of the dice, see {@link WindowPatternCard#positionsWhere}.
      */
-    abstract int count(WindowPatternCard window);
+    public abstract List<List<Integer>> groups(WindowPatternCard window);
 }

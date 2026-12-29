@@ -115,8 +115,20 @@ public record ViewWriter(GameState state, boolean dealt, Integer secondsLeft) {
     private Map<String, Object> score() {
         Points points = state.getPoints();
         if (points == null) return null;
-        return Map.of("objectives", points.objectives(), "tokens", points.tokens(), "emptyCells", points.emptyCells(),
+        return Map.of("objectives", points.objectives(), "sources", sources(), "tokens", points.tokens(), "emptyCells", points.emptyCells(),
                 "total", points.total());
+    }
+
+    /**
+     * For each objective, the mark of the cells that give its points, by "row,column".
+     */
+    private List<Map<String, Object>> sources() {
+        int columns = state.me().window().rows().getFirst().size();
+        return IntStream.range(0, state.getObjectives().size()).mapToObj(objective -> {
+            Map<String, Object> marks = new LinkedHashMap<>();
+            state.getSources(objective).forEach((cell, mark) -> marks.put(cell / columns + "," + cell % columns, mark));
+            return marks;
+        }).toList();
     }
 
     private Map<String, Object> window(WindowState window, WindowPatternCard.CellCondition selectable) {

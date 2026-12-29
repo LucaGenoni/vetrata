@@ -16,6 +16,7 @@ final class CardView extends HBox {
     private static final double PICTURE = 40;
     private static final String IN_USE = "in-use";
     private static final String GAINING = "gaining";
+    private static final String LOOKED_AT = "looked-at";
 
     private final Label status = Texts.label("", "card-status");
 
@@ -61,6 +62,11 @@ final class CardView extends HBox {
         if (!header.getChildren().contains(now)) header.getChildren().add(now);
     }
 
+    void setLookedAt(boolean lookedAt) {
+        getStyleClass().remove(LOOKED_AT);
+        if (lookedAt) getStyleClass().add(LOOKED_AT);
+    }
+
     /**
      * @param points what the die in hand would add to the objective, 0 for nothing.
      */
@@ -87,9 +93,12 @@ final class CardView extends HBox {
      * Only the private objective has a color.
      */
     static CardView objective(CardState card) {
-        if (card.color() == null) return new CardView(card, Texts.badge(Texts.count(card.amount(), "punto", "punti"), "quiet"));
-        CardView view = new CardView(card, Texts.badge("Segreto: " + Texts.colorName(card.color()).toLowerCase(Locale.ROOT), "color-badge"));
-        view.getStyleClass().add(Texts.colorStyle(card.color()));
+        boolean secret = card.color() != null;
+        CardView view = new CardView(card, secret
+                ? Texts.badge("Segreto: " + Texts.colorName(card.color()).toLowerCase(Locale.ROOT), "color-badge")
+                : Texts.badge(Texts.count(card.amount(), "punto", "punti"), "quiet"));
+        view.getStyleClass().add("objective");
+        if (secret) view.getStyleClass().add(Texts.colorStyle(card.color()));
         return view;
     }
 }

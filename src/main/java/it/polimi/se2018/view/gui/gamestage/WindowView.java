@@ -13,6 +13,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * A window: its name, its difficulty and its cells.
@@ -126,6 +127,20 @@ class WindowView extends VBox {
     void showGains(GameState state) {
         for (Node cell : grid.getChildren()) {
             ((CellView) cell).showGain(state.getGain(GridPane.getRowIndex(cell), GridPane.getColumnIndex(cell)));
+        }
+    }
+
+    /**
+     * Points out the dice that give the points of an objective, and fades the others.
+     *
+     * @param objective index of the objective, or -1 for none.
+     */
+    void showSources(GameState state, int objective) {
+        Map<Integer, String> marks = state.getSources(objective);
+        for (int i = 0; i < grid.getChildren().size(); i++) {
+            CellView cell = (CellView) grid.getChildren().get(i);
+            cell.showSource(marks.get(i));
+            if (objective >= 0) Clickable.fade(cell, !marks.containsKey(i));
         }
     }
 

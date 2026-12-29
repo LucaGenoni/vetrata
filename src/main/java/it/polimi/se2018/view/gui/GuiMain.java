@@ -6,10 +6,10 @@ import it.polimi.se2018.network.discovery.ServerFinder;
 import it.polimi.se2018.network.server.LocalServer;
 import it.polimi.se2018.network.server.room.RoomSettings;
 import javafx.application.Application;
-import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.Region;
 import javafx.stage.Stage;
 
 import java.util.Objects;
@@ -21,8 +21,8 @@ import java.util.Objects;
  */
 public class GuiMain extends Application {
 
-    private static final double WIDTH = 1280;
-    private static final double HEIGHT = 720;
+    private static final double MIN_WIDTH = 960;
+    private static final double MIN_HEIGHT = 600;
 
     private ControllerGUI controllerGUI;
 
@@ -49,11 +49,14 @@ public class GuiMain extends Application {
             event.consume();
             controllerGUI.closeWindow(stage::close);
         });
+        stage.setMinWidth(MIN_WIDTH);
+        stage.setMinHeight(MIN_HEIGHT);
+        stage.setMaximized(true);
         stage.show();
     }
 
-    static Scene createScene(Parent root) {
-        Scene scene = new Scene(root, WIDTH, HEIGHT);
+    static Scene createScene(Region content) {
+        Scene scene = new Scene(new Zoom(content), Zoom.WIDTH, Zoom.HEIGHT);
         scene.getStylesheets().add(Objects.requireNonNull(GuiMain.class.getResource("/gui/style.css")).toExternalForm());
         return scene;
     }

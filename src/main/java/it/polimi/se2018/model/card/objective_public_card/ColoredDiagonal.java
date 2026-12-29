@@ -4,6 +4,8 @@ import it.polimi.se2018.model.card.window_pattern_card.Cell;
 import it.polimi.se2018.model.card.window_pattern_card.WindowPatternCard;
 import it.polimi.se2018.model.dice.Dice;
 
+import java.util.List;
+
 /**
  * One point for every die that touches diagonally another die of the same color.
  *
@@ -12,17 +14,13 @@ import it.polimi.se2018.model.dice.Dice;
 public class ColoredDiagonal extends ObjectivePublicCard {
 
     ColoredDiagonal() {
-        super(8, "Colori in diagonale", "Per ogni dado che ne tocca in diagonale uno dello stesso colore", 1);
+        super(8, "Colori in diagonale", "Per ogni dado che ne tocca in diagonale uno dello stesso colore: tre in fila valgono 3", 1);
     }
 
     @Override
-    int count(WindowPatternCard window) {
+    public List<List<Integer>> groups(WindowPatternCard window) {
         Cell[][] matrix = window.getMatrix();
-        int counter = 0;
-        for (int row = 0; row < matrix.length; row++)
-            for (int column = 0; column < matrix[row].length; column++)
-                if (touchesSameColor(matrix, row, column)) counter++;
-        return counter;
+        return window.positionsWhere((row, column) -> touchesSameColor(matrix, row, column)).stream().map(List::of).toList();
     }
 
     private boolean touchesSameColor(Cell[][] matrix, int row, int column) {

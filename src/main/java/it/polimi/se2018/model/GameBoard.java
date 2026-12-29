@@ -23,6 +23,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /**
  * Class that represents the game board for a game that contains all the information of the game.
@@ -227,6 +228,18 @@ public class GameBoard {
 
     Score calculatePoint(int indexPlayer) {
         return Score.of(indexPlayer, player[indexPlayer], objectivePublicCard);
+    }
+
+    /**
+     * @return the dice that give points for each public objective and then for the private one, in groups of positions:
+     * each group reaches the objective once, a die of the private objective is a group.
+     */
+    int[][][] sourcesOfPoints(int indexPlayer) {
+        WindowPatternCard window = player[indexPlayer].getPlayerWindowPattern();
+        Stream<List<List<Integer>>> fromPublic = Arrays.stream(objectivePublicCard).map(card -> card.groups(window));
+        List<List<Integer>> fromPrivate = player[indexPlayer].getPrivateObject().positions(window).stream().map(List::of).toList();
+        return Stream.concat(fromPublic, Stream.of(fromPrivate)).map(groups -> groups.stream()
+                .map(group -> group.stream().mapToInt(Integer::intValue).toArray()).toArray(int[][]::new)).toArray(int[][][]::new);
     }
 
     /**

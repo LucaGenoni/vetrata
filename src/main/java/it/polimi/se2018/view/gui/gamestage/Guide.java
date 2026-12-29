@@ -128,7 +128,7 @@ public class Guide extends StackPane {
 
     private static Node points() {
         return page("I punti", "Alla fine si sommano:",
-                line("Obiettivi pubblici", "uguali per tutti: ognuno dà punti ogni volta che lo raggiungi"),
+                line("Obiettivi pubblici", "uguali per tutti: ognuno dà punti ogni volta che lo raggiungi. Se ne scegli uno, la vetrata mostra quali dadi li danno"),
                 line("Obiettivo segreto", "la somma dei tuoi dadi di un colore, che gli altri non conoscono"),
                 line("Segnalini rimasti", "1 punto ciascuno"),
                 line("Caselle vuote", "1 punto in meno ciascuna"));

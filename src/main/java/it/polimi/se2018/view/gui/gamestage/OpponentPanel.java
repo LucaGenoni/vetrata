@@ -12,7 +12,7 @@ import javafx.scene.layout.VBox;
  */
 class OpponentPanel extends VBox {
 
-    private static final double WIDTH = 296;
+    private static final double WIDTH = 276;
 
     private final int index;
     private final Label name = Texts.label("", "name");

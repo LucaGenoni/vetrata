@@ -36,6 +36,7 @@ public class GameState implements ViewModelVisitor {
 
     private int turn = 1;
     private Points points;
+    private int[][][] sources = {};
     private Podium podium;
 
     private long deadline;
@@ -293,6 +294,7 @@ public class GameState implements ViewModelVisitor {
     @Override
     public void visit(UpdateCurrentPoint event) {
         points = Points.of(event.getInfo());
+        sources = event.getSources();
     }
 
     @Override
@@ -392,6 +394,32 @@ public class GameState implements ViewModelVisitor {
         return IntStream.range(0, gains.length).boxed()
                 .flatMap(row -> IntStream.range(0, gains[row].length).mapToObj(column -> getGain(row, column)))
                 .filter(Objects::nonNull).max(Comparator.comparingInt(Points::total)).orElse(null);
+    }
+
+    /**
+     * The mark of each die that gives points for an objective, by the position of its cell. Alone it has its points,
+     * in a group it has the letter of the group.
+     *
+     * @param objective index in {@link #getObjectives()}.
+     */
+    public Map<Integer, String> getSources(int objective) {
+        Map<Integer, String> marks = new TreeMap<>();
+        if (objective < 0 || objective >= sources.length) return marks;
+        int[][] groups = sources[objective];
+        CardState card = getObjectives().get(objective);
+        for (int group = 0; group < groups.length; group++) {
+            for (int cell : groups[group]) {
+                if (dieAt(cell) == null) continue; //just taken away, the new points are coming
+                marks.put(cell, groups[group].length > 1 ? String.valueOf((char) ('A' + group))
+                        : signed(card.color() == null ? card.amount() : dieAt(cell).value()));
+            }
+        }
+        return marks;
+    }
+
+    private Die dieAt(int position) {
+        List<List<CellState>> rows = me().window().rows();
+        return rows.get(position / rows.getFirst().size()).get(position % rows.getFirst().size()).die();
     }
 
     /**

@@ -2,10 +2,8 @@ package it.polimi.se2018.model.card.objective_public_card;
 
 import it.polimi.se2018.model.card.window_pattern_card.Cell;
 import it.polimi.se2018.model.card.window_pattern_card.WindowPatternCard;
-import it.polimi.se2018.model.dice.Dice;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -24,23 +22,21 @@ public class DifferentLine extends ObjectivePublicCard {
     }
 
     @Override
-    int count(WindowPatternCard window) {
+    public List<List<Integer>> groups(WindowPatternCard window) {
         Cell[][] matrix = window.getMatrix();
         int lines = byRow ? matrix.length : matrix[0].length;
         int length = byRow ? matrix[0].length : matrix.length;
-        int counter = 0;
+        List<List<Integer>> groups = new ArrayList<>();
         for (int line = 0; line < lines; line++) {
-            List<Dice> dice = new ArrayList<>();
-            for (int i = 0; i < length; i++) {
-                Cell cell = byRow ? matrix[line][i] : matrix[i][line];
-                if (cell.getDice() != null) dice.add(cell.getDice());
-            }
-            if (dice.size() == length && allDifferent(dice)) counter++;
+            int current = line;
+            List<Integer> full = window.positionsWhere((row, column) ->
+                    (byRow ? row : column) == current && matrix[row][column].getDice() != null);
+            if (full.size() == length && allDifferent(full, window)) groups.add(full);
         }
-        return counter;
+        return groups;
     }
 
-    private boolean allDifferent(List<Dice> dice) {
-        return Arrays.stream(feature.countEach(dice)).allMatch(times -> times <= 1);
+    private boolean allDifferent(List<Integer> positions, WindowPatternCard window) {
+        return positions.stream().map(position -> feature.of(window.getDice(position))).distinct().count() == positions.size();
     }
 }

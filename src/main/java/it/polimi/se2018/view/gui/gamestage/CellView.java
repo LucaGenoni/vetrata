@@ -12,15 +12,18 @@ import javafx.scene.layout.StackPane;
 class CellView extends StackPane {
 
     private static final double MARGIN = 6;
+    private static final String SOURCE = "source-cell";
 
     private final double size;
     private final Label gain = Texts.badge("", "gain");
+    private final Label source = Texts.badge("", "source");
     private CellState shown;
 
     CellView(double size) {
         this.size = size;
         getStyleClass().add("cell");
         StackPane.setAlignment(gain, Pos.BOTTOM_RIGHT);
+        StackPane.setAlignment(source, Pos.TOP_RIGHT);
         setMinSize(size, size);
         setMaxSize(size, size);
     }
@@ -44,6 +47,18 @@ class CellView extends StackPane {
         if (points == null) return;
         gain.setText(Texts.signed(points.total()));
         getChildren().add(gain);
+    }
+
+    /**
+     * @param mark what this die is in the objective that the player looks at, or null.
+     */
+    void showSource(String mark) {
+        getChildren().remove(source);
+        getStyleClass().remove(SOURCE);
+        if (mark == null) return;
+        source.setText(mark);
+        getChildren().add(source);
+        getStyleClass().add(SOURCE);
     }
 
     private void showRestriction(CellState cell) {

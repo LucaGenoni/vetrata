@@ -32,6 +32,8 @@ class GuiGallery {
 
     private static final String[] NAMES = {"Luca", "Massimiliano-Giorgio", "Maria Antonietta B.", "Ada"};
 
+    private static final int[][] WINDOWS = {{1920, 1009}, {1366, 700}, {960, 600}, {1000, 900}, {1600, 600}};
+
     private static final int TOOL_CARDS = 12;
     private static final long SEED = 3;
 
@@ -63,6 +65,7 @@ class GuiGallery {
     private void picture(GuiDriver player, String name) {
         player.savePicture(folder, name);
         List<String> texts = player.brokenTexts();
+        System.out.println(name + ": zoom " + player.getZoom());
         if (!texts.isEmpty()) {
             broken = true;
             System.out.println(name + ": " + texts);
@@ -190,6 +193,7 @@ class GuiGallery {
         picture(first, "12-pausa-di-un-altro");
         picture(players.get(1), "12-pausa");
         players.get(1).press("Riprendi");
+        GuiDriver.await(() -> !first.shows("in pausa"));
         first.awaitText("La stai usando");
         server.expireTurn();
         first.awaitText("scaduto");
@@ -213,6 +217,14 @@ class GuiGallery {
         first.press("Guarda il tavolo");
         first.awaitText("La partita è finita");
         picture(first, "18-tavolo-finale");
+        for (int i = 0; i < 4; i++) {
+            first.click(".card.objective", i);
+            picture(first, "18-tavolo-obiettivo-" + i);
+        }
+        for (int[] size : WINDOWS) {
+            first.resize(size[0], size[1]);
+            picture(first, "19-tavolo-" + size[0] + "x" + size[1]);
+        }
         server.dropConnection(1);
         players.get(1).awaitText("posto numero");
     }

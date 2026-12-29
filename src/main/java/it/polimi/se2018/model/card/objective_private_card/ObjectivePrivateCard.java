@@ -5,6 +5,7 @@ import it.polimi.se2018.model.dice.Dice;
 import it.polimi.se2018.model.dice.DiceColor;
 
 import java.io.Serializable;
+import java.util.List;
 
 /**
  * The secret objective of a player: one point for every value on the dice of its color.
@@ -45,9 +46,16 @@ public class ObjectivePrivateCard implements Serializable {
     }
 
     public int calculatePoint(WindowPatternCard window) {
-        return window.getDice().stream()
-                .filter(dice -> dice.getColor() == diceColor)
-                .mapToInt(Dice::getValue)
-                .sum();
+        return positions(window).stream().mapToInt(position -> window.getDice(position).getValue()).sum();
+    }
+
+    /**
+     * @return where the dice of its color are, see {@link WindowPatternCard#positionsWhere}.
+     */
+    public List<Integer> positions(WindowPatternCard window) {
+        return window.positionsWhere((row, column) -> {
+            Dice dice = window.getCell(row, column).getDice();
+            return dice != null && dice.getColor() == diceColor;
+        });
     }
 }

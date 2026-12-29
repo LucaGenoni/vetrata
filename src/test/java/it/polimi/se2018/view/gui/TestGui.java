@@ -141,6 +141,25 @@ class TestGui {
         return players;
     }
 
+    /**
+     * The board is large in a large window, and never ends out of a small one.
+     */
+    @Test
+    void theBoardFollowsTheSizeOfTheWindow() {
+        GuiDriver ada = startGameWith("Lima").getFirst();
+        assertEquals(1, ada.getZoom(), "The board does not fit in the size it was designed for");
+        ada.resize(2160, 1080);
+        assertEquals(1.5, ada.getZoom());
+        assertClean(ada);
+        ada.resize(960, 600);
+        assertTrue(ada.getZoom() <= 0.75);
+        assertClean(ada);
+        ada.resize(1000, 900);
+        assertClean(ada);
+        ada.resize(1600, 600);
+        assertClean(ada);
+    }
+
     @Test
     void aToolCardCanBeUsedOrLeft() {
         GuiDriver ada = startGameWith("Lima").getFirst();
@@ -442,6 +461,13 @@ class TestGui {
         ada.press("Guarda il tavolo");
         ada.awaitText("La partita è finita");
         assertTrue(ada.shows("Round 10 di 10"));
+        assertEquals(1, ada.getZoom());
+        assertClean(ada);
+        ada.click(".card.objective", 3);
+        assertTrue(ada.count(".cell.source-cell") > 0, "The dice of the secret objective are pointed out");
+        assertClean(ada);
+        ada.click(".card.objective", 3);
+        assertEquals(0, ada.count(".cell.source-cell"));
         server.dropConnection(0);
         ada.press("Classifica");
         ada.press("Torna all'inizio");

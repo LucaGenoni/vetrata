@@ -43,6 +43,24 @@ class ScoreTest {
         assertEquals(0, diagonals.calculatePoint(Windows.empty()));
     }
 
+    /**
+     * The diagonals count the dice, not the pairs, and a die in the middle only once.
+     */
+    @Test
+    void threeDiceOnADiagonalGiveThreePoints() {
+        WindowPatternCard window = Windows.of("R1 .. .. .. ..", ".. R2 .. .. ..", ".. .. R3 .. ..", ".. .. .. .. ..");
+        assertEquals(3, CARDS.get(8).calculatePoint(window));
+        assertEquals(List.of(List.of(0), List.of(6), List.of(12)), CARDS.get(8).groups(window));
+    }
+
+    @Test
+    void noDieIsInTwoGroups() {
+        for (ObjectivePublicCard card : CARDS) {
+            List<Integer> dice = card.groups(Windows.full()).stream().flatMap(List::stream).toList();
+            assertEquals(dice.size(), dice.stream().distinct().count(), card.getName());
+        }
+    }
+
     @Test
     void privateObjectiveAddsTheValuesOfItsColor() {
         List<Integer> points = Stream.of(DiceColor.values())

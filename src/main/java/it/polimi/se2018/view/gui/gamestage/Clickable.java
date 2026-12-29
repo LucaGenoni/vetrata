@@ -17,6 +17,13 @@ final class Clickable {
     static void enable(Node node, Runnable action) {
         disable(node);
         node.getStyleClass().add(STYLE);
+        listen(node, action);
+    }
+
+    /**
+     * For what only shows something: it is not a move, so it has not the look of one.
+     */
+    static void listen(Node node, Runnable action) {
         node.setFocusTraversable(true);
         node.setOnMouseClicked(event -> action.run());
         node.setOnKeyPressed(event -> {

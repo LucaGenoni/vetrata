@@ -128,7 +128,7 @@ public class UpdaterView {
      */
     private void updatePoints(int player) {
         send(player, new UpdateCurrentPoint(gameBoard.calculatePoint(player).toArray(),
-                Score.description(gameBoard.getObjectivePublicCard())));
+                Score.description(gameBoard.getObjectivePublicCard()), gameBoard.sourcesOfPoints(player)));
     }
 
     void updateStatPodium() {

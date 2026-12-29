@@ -8,6 +8,7 @@ import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
+import java.util.stream.IntStream;
 
 /**
  * The window of a player, it checks the placement rules.
@@ -58,6 +59,22 @@ public class WindowPatternCard implements Serializable {
         for (Cell[] row : matrix)
             for (Cell cell : row) if (cell.getDice() != null) dice.add(cell.getDice());
         return dice;
+    }
+
+    /**
+     * @param position see {@link #positionsWhere}.
+     */
+    public Dice getDice(int position) {
+        return matrix[position / matrix[0].length][position % matrix[0].length].getDice();
+    }
+
+    /**
+     * @return the positions of the cells that respect the condition, counted by row from the first one.
+     */
+    public List<Integer> positionsWhere(CellCondition condition) {
+        int columns = matrix[0].length;
+        return IntStream.range(0, matrix.length * columns)
+                .filter(position -> condition.test(position / columns, position % columns)).boxed().toList();
     }
 
     public int getNumberOfCellWithDice() {

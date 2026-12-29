@@ -85,6 +85,9 @@
 .card.selectable:hover, .card.selectable:focus-visible { -fx-background-color: #3a3420; }
 
 .card.in-use { -fx-border-color: -accent; -fx-border-width: 3; -fx-padding: 4 8 4 8; -fx-background-color: -mine; }
+.card.looked-at { -fx-border-color: -ink; }
+.badge.source { -fx-background-color: -ink; -fx-text-fill: -dark; -fx-font-weight: bold; -fx-padding: 0 4 0 4; }
+.cell.source-cell { -fx-border-color: -ink; -fx-border-width: 3; }
 .card.gaining { -fx-background-color: -mine; -fx-border-color: -accent; }
 .label.card-status { -fx-font-size: 12px; -fx-font-weight: bold; }
 .label.card-status.usable { -fx-text-fill: -play; }

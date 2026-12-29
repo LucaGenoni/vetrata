@@ -27,6 +27,7 @@ import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
+import javafx.geometry.Orientation;
 import javafx.scene.Node;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.StackPane;
@@ -43,7 +44,7 @@ import java.util.function.Consumer;
 public class ControllerGUI extends StateUpdater implements UIInterface, PlayerActions {
 
     private final StackPane root = new StackPane();
-    private final ScrollPane scroll = new ScrollPane();
+    private final ScrollPane scroll = new ScreenPane();
     private final ServerConnection.ClientMaker clientMaker;
     private final HostedServer hosted;
     private final Consumer<String> browser;
@@ -81,6 +82,22 @@ public class ControllerGUI extends StateUpdater implements UIInterface, PlayerAc
         clock.getKeyFrames().add(new KeyFrame(Duration.millis(200), _ -> updateTime()));
         clock.setCycleCount(Animation.INDEFINITE);
         clock.play();
+    }
+
+    /**
+     * The scroll bars are only for what can't be made smaller, so it asks for all the height of the screen it shows.
+     */
+    private static class ScreenPane extends ScrollPane {
+
+        @Override
+        public Orientation getContentBias() {
+            return Orientation.HORIZONTAL;
+        }
+
+        @Override
+        protected double computePrefHeight(double width) {
+            return getContent() == null ? 0 : getContent().prefHeight(width);
+        }
     }
 
     StackPane getRoot() {

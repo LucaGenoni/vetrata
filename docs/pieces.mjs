@@ -59,23 +59,25 @@ function cellLabel(cell, row, column) {
  * The 4x5 cells of a window.
  * @param onPick called with row and column; without it no cell can be chosen.
  * @param gains  for each cell, how the die in hand changes the points there ({ total }), or null.
+ * @param sources for each "row,column" of a die that gives the points looked at, its mark; null if none is looked at.
  * @param marks  set of "row,column" to point out.
  */
-export function windowGrid(window, { label, small = false, onPick = null, marks = new Set(), gains = [] }) {
+export function windowGrid(window, { label, small = false, onPick = null, marks = new Set(), gains = [], sources = null }) {
   const cells = window.rows.flatMap((line, row) => line.map((cell, column) => {
     const pick = onPick && cell.selectable;
     const gain = gains[row]?.[column]?.total;
     const marked = marks.has(`${row},${column}`);
+    const source = sources?.[`${row},${column}`];
     const kind = cell.die ? "full" : cell.color ? colorClass(cell.color) : cell.value ? "value" : "";
     return el(pick ? "button" : "span", {
       type: pick ? "button" : null,
       role: pick ? null : "img",
-      class: `cell ${kind}${pick ? " pick" : ""}${marked ? " marked" : ""}`,
-      "aria-label": cellLabel(cell, row, column) + (marked ? ", ultima mossa" : "") + (gain == null ? "" : `, ${signed(gain)} punti`),
+      class: `cell ${kind}${pick ? " pick" : ""}${marked ? " marked" : ""}${source ? " source" : sources && !pick ? " out" : ""}`,
+      "aria-label": cellLabel(cell, row, column) + (marked ? ", ultima mossa" : "") + (source ? `, dà punti: ${source}` : "") + (gain == null ? "" : `, ${signed(gain)} punti`),
       "data-row": row, "data-column": column, "data-key": `cell-${row}-${column}`,
       onclick: pick ? () => onPick(row, column) : null,
     }, cell.die ? dieFace(cell.die, small) : restriction(cell, small),
-      gain != null && el("span", { class: "gain", "aria-hidden": "true" }, signed(gain)));
+      gain != null && el("span", { class: "gain", "aria-hidden": "true" }, signed(gain)), source && el("span", { class: "source-mark", "aria-hidden": "true" }, source));
   }));
   return el("div", { class: `window${small ? " small" : ""}`, role: "group", "aria-label": label }, cells);
 }

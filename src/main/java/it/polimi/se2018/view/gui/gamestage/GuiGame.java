@@ -3,6 +3,7 @@ package it.polimi.se2018.view.gui.gamestage;
 import it.polimi.se2018.view.gui.PlayerActions;
 import it.polimi.se2018.view.gui.state.GameState;
 import it.polimi.se2018.view.gui.state.Points;
+import it.polimi.se2018.view.gui.state.Request;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -22,14 +23,17 @@ import java.util.List;
 public class GuiGame extends BorderPane {
 
     private static final double GAP = 12;
+    private static final int NONE = -1;
 
     private final RoundTrack roundTrack;
     private final StatusBar status;
     private final MyPanel me;
     private final DraftPool draftPool;
     private final ActionBar actionBar;
-    private final CardColumn cards;
+    private final CardColumns cards;
     private final VBox opponents = new VBox(8);
+    private int objective = NONE;
+    private Request request;
 
     /**
      * @param showRanking what to do to go back to the final ranking.
@@ -41,7 +45,7 @@ public class GuiGame extends BorderPane {
         me = new MyPanel(actions);
         draftPool = new DraftPool(actions);
         actionBar = new ActionBar(actions, showRanking);
-        cards = new CardColumn(actions);
+        cards = new CardColumns(actions);
 
         Button guide = Texts.button("Guida", actions::showGuide);
         Button leave = Texts.button("Esci", actions::leaveGame);
@@ -65,6 +69,8 @@ public class GuiGame extends BorderPane {
     }
 
     public void update(GameState state) {
+        if (state.getRequest() != request) objective = NONE;
+        request = state.getRequest();
         roundTrack.update(state);
         status.update(state);
         me.update(state);
@@ -72,11 +78,24 @@ public class GuiGame extends BorderPane {
         actionBar.update(state);
         cards.update(state);
         updateOpponents(state);
+        cards.setOnObjective(index -> lookAt(state, index));
+        cards.showChosen(objective);
+        me.showSources(state, objective);
         explain(state, state.getBestGain());
         me.setOnLook((row, column) -> {
             if (state.canChooseCell(row, column)) explain(state, state.getGain(row, column));
         }, () -> explain(state, state.getBestGain()));
         for (Node part : List.of(me, draftPool, cards, opponents, roundTrack)) Clickable.fade(part, state.isOnBreak());
+    }
+
+    /**
+     * Points out in the window the dice that give the points of an objective, until it is chosen again.
+     */
+    private void lookAt(GameState state, int index) {
+        objective = objective == index ? NONE : index;
+        me.update(state);
+        me.showSources(state, objective);
+        cards.showChosen(objective);
     }
 
     /**
