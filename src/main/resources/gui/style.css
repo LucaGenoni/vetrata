@@ -115,6 +115,7 @@
 
 .button.small { -fx-padding: 2 8 2 8; -fx-font-size: 12px; }
 .button.small:focus-visible { -fx-padding: 1 7 1 7; }
+.label.in-hand { -fx-text-fill: -accent; -fx-font-size: 12px; }
 .label.standing { -fx-text-fill: -ink-muted; -fx-padding: 2 0 0 0; }
 
 .server { -fx-alignment: center-left; -fx-border-color: -accent; -fx-padding: 9 12 9 12; }

@@ -83,10 +83,9 @@ public class GuiGame extends BorderPane {
         draftPool.update(state);
         actionBar.update(state);
         cards.update(state);
-        updateOpponents(state);
         cards.setOnObjective(index -> lookAt(state, index));
         cards.showChosen(objective);
-        me.showSources(state, objective);
+        showSources(state);
         explain(state, state.getBestGain());
         me.setOnLook((row, column) -> {
             if (state.canChooseCell(row, column)) explain(state, state.getGain(row, column));
@@ -115,7 +114,7 @@ public class GuiGame extends BorderPane {
     private void redrawWindow(GameState state) {
         me.setScheme(scheme);
         me.update(state);
-        me.showSources(state, objective);
+        showSources(state);
         cards.showChosen(objective);
     }
 
@@ -129,6 +128,15 @@ public class GuiGame extends BorderPane {
 
     public void updateTime(GameState state) {
         status.updateTime(state);
+    }
+
+    /**
+     * Everybody's points of the public objectives can be counted on the table, the private one shows only its owner's.
+     */
+    private void showSources(GameState state) {
+        updateOpponents(state);
+        me.showSources(state, objective);
+        opponents.getChildren().forEach(panel -> ((OpponentPanel) panel).showSources(state, objective));
     }
 
     private void updateOpponents(GameState state) {

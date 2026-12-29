@@ -174,6 +174,8 @@ class GuiGallery {
         first.click(".die.selectable", 0);
         first.awaitText("Scegli la casella");
         picture(first, "08-scelta-casella");
+        GuiDriver.await(() -> players.get(1).shows("In mano"));
+        picture(players.get(1), "08-dado-di-un-altro");
         server.deliver(0, new MessageError("Il dado deve toccare un altro dado, anche in diagonale", false));
         GuiDriver.await(() -> first.count(".notice.error") == 1);
         picture(first, "09-mossa-rifiutata");
@@ -209,6 +211,7 @@ class GuiGallery {
     private void play() {
         GuiDriver first = players.getFirst();
         for (int turn = 0; !first.shows("Punti Totali") && !first.shows("Punti totali"); turn++) {
+            if (turn > 400) throw new IllegalStateException("Nobody can move: " + players.stream().map(GuiDriver::prompt).toList());
             for (GuiDriver player : players) AutoPlayer.playTurn(player);
             if (turn == 9) picture(first, "15-meta-partita");
         }

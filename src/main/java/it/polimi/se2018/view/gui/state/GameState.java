@@ -36,6 +36,7 @@ public class GameState implements ViewModelVisitor {
 
     private int turn = 1;
     private Points points;
+    private Die taken;
     private int[][][] sources = {};
     private Podium podium;
 
@@ -246,6 +247,7 @@ public class GameState implements ViewModelVisitor {
     @Override
     public void visit(UpdateSinglePlayerHand event) {
         List<Die> hand = Die.listOf(event.getHandPlayer());
+        if (event.getIndexPlayer() == me && player(me).hand().isEmpty() && !hand.isEmpty()) taken = hand.getFirst();
         changePlayer(event.getIndexPlayer(), player -> player.withHand(hand));
     }
 
@@ -299,7 +301,7 @@ public class GameState implements ViewModelVisitor {
 
     @Override
     public void visit(UpdatePublicPoint event) {
-        changePlayer(event.getIndexPlayer(), player -> player.withPublicPoints(event.getPoints()));
+        changePlayer(event.getIndexPlayer(), player -> player.withPublicPoints(event.getPoints(), event.getSources()));
     }
 
     @Override
@@ -367,10 +369,20 @@ public class GameState implements ViewModelVisitor {
                 : "Tocca a te: non ci sono altre mosse, passa il turno.";
     }
 
+    /**
+     * What a card has done to the die in hand: it can become equal to another one of the draft pool, and it would look
+     * like a copy.
+     */
+    private String placePrompt() {
+        Die now = me().hand().getFirst();
+        if (taken == null || now.equals(taken)) return "Scegli la casella in cui piazzare il dado.";
+        return taken.label() + " ora è " + now.label().toLowerCase(Locale.ROOT) + ". Scegli la casella.";
+    }
+
     private String cellPrompt() {
         boolean emptyHand = me().hand().isEmpty();
         if (Arrays.stream(cells).anyMatch(row -> IntStream.range(0, row.length).anyMatch(i -> row[i])))
-            return emptyHand ? "Scegli nella tua vetrata il dado da spostare." : "Scegli la casella in cui piazzare il dado.";
+            return emptyHand ? "Scegli nella tua vetrata il dado da spostare." : placePrompt();
         if (emptyHand) return "Nella tua vetrata non ci sono dadi da spostare.";
         return back == TurnOptions.Back.NONE
                 ? "Il dado non entra in nessuna casella. Se passi il turno torna nella riserva."
@@ -413,25 +425,35 @@ public class GameState implements ViewModelVisitor {
      * The mark of each die that gives points for an objective, by the position of its cell. Alone it has its points,
      * in a group it has the letter of the group.
      *
+     * @param player    index of the player: nothing is known about the private objective of the others.
      * @param objective index in {@link #getObjectives()}.
      */
-    public Map<Integer, String> getSources(int objective) {
+    public Map<Integer, String> getSources(int player, int objective) {
         Map<Integer, String> marks = new TreeMap<>();
-        if (objective < 0 || objective >= sources.length) return marks;
-        int[][] groups = sources[objective];
+        int[][][] known = player == me ? sources : player(player).sources();
+        if (!knowsSources(player, objective)) return marks;
+        int[][] groups = known[objective];
         CardState card = getObjectives().get(objective);
         for (int group = 0; group < groups.length; group++) {
             for (int cell : groups[group]) {
-                if (dieAt(cell) == null) continue; //just taken away, the new points are coming
+                Die die = dieAt(player, cell);
+                if (die == null) continue; //just taken away, the new points are coming
                 marks.put(cell, groups[group].length > 1 ? String.valueOf((char) ('A' + group))
-                        : signed(card.color() == null ? card.amount() : dieAt(cell).value()));
+                        : signed(card.color() == null ? card.amount() : die.value()));
             }
         }
         return marks;
     }
 
-    private Die dieAt(int position) {
-        List<List<CellState>> rows = me().window().rows();
+    /**
+     * @return false if no objective is looked at, or if it is the private one and the player is another.
+     */
+    public boolean knowsSources(int player, int objective) {
+        return objective >= 0 && objective < (player == me ? sources : player(player).sources()).length;
+    }
+
+    private Die dieAt(int player, int position) {
+        List<List<CellState>> rows = player(player).window().rows();
         return rows.get(position / rows.getFirst().size()).get(position % rows.getFirst().size()).die();
     }
 

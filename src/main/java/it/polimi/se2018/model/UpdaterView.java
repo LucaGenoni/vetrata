@@ -130,7 +130,7 @@ public class UpdaterView {
     }
 
     private EventClient publicPoints(int player) {
-        return new UpdatePublicPoint(player, gameBoard.calculatePoint(player).publicTotal());
+        return new UpdatePublicPoint(player, gameBoard.calculatePoint(player).publicTotal(), gameBoard.publicSourcesOfPoints(player));
     }
 
     /**

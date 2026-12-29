@@ -9,8 +9,10 @@ import it.polimi.se2018.list_event.event_received_by_view.event_from_model.ViewM
 public class UpdatePublicPoint extends EventClientFromModel {
     private final int indexPlayer;
     private final int points;
+    private final int[][][] sources;
 
-    public UpdatePublicPoint(int indexPlayer, int points) {
+    public UpdatePublicPoint(int indexPlayer, int points, int[][][] sources) {
+        this.sources = sources;
         this.indexPlayer = indexPlayer;
         this.points = points;
     }
@@ -21,6 +23,13 @@ public class UpdatePublicPoint extends EventClientFromModel {
 
     public int getPoints() {
         return points;
+    }
+
+    /**
+     * @return for each public objective, the groups of cells that give the points.
+     */
+    public int[][][] getSources() {
+        return sources;
     }
 
     @Override

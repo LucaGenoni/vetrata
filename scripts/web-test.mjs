@@ -321,8 +321,12 @@ const withoutChoice = (window) => window && { ...window, rows: window.rows.map((
 // What is on the table, the same for all the players.
 function common(view) {
   const { phase, secondsLeft, round, turn, toolCards, draftPool, roundTrack, podium } = view;
-  const players = view.players.map((player) => ({ ...player, window: withoutChoice(player.window) }));
   const objectives = view.objectives.filter((objective) => objective.color === null);
+  // the points of the private objective come only to its owner
+  view.players.forEach((player, index) => assert.ok(index === view.me || player.sources.length <= objectives.length, "A secret has been told"));
+  const players = view.players.map((player) => ({
+    ...player, window: withoutChoice(player.window), sources: player.sources.slice(0, objectives.length),
+  }));
   return { phase, secondsLeft, round, turn, toolCards, draftPool, roundTrack, podium, players, objectives };
 }
 

@@ -46,10 +46,10 @@ class TestGameState {
     void whoHasTheSamePublicPointsHasTheSamePlace() {
         GameState table = new GameState();
         table.visit(new UpdateNamePlayers(new String[]{"Ada", "Bea", "Carla", "Dora"}));
-        table.visit(new UpdatePublicPoint(0, -3));
-        table.visit(new UpdatePublicPoint(1, 5));
-        table.visit(new UpdatePublicPoint(2, 5));
-        table.visit(new UpdatePublicPoint(3, 9));
+        table.visit(new UpdatePublicPoint(0, -3, new int[0][][]));
+        table.visit(new UpdatePublicPoint(1, 5, new int[0][][]));
+        table.visit(new UpdatePublicPoint(2, 5, new int[0][][]));
+        table.visit(new UpdatePublicPoint(3, 9, new int[0][][]));
         assertEquals(List.of(4, 2, 2, 1), IntStream.range(0, 4).mapToObj(table::getPosition).toList());
     }
 

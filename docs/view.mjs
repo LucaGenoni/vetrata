@@ -134,14 +134,17 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
     const onBreak = view.breakOwner != null;
     status.className = `status${onBreak ? " on-break" : playing ? " mine-turn" : ""}`;
     root.classList.toggle("stopped", onBreak);
-    draw(status, [view.breakOwner, view.choices.changeBreak, view.phase, view.round, view.rounds, playing, view.prompt, shown, kind], () => [
+    // on a phone the windows of the others are too small to have a die beside them
+    const rival = !playing && !isWide() && !onBreak && !text ? view.players.find((player) => player.playing && player.hand.length) : null;
+    draw(status, [rival?.hand, view.breakOwner, view.choices.changeBreak, view.phase, view.round, view.rounds, playing, view.prompt, shown, kind], () => [
       view.phase === "play" && el("p", { class: "round" },
         `Round ${view.round} di ${view.rounds}${playing && !view.prompt.startsWith("Tocca a te") ? ", tocca a te" : ""}`),
       el("div", { class: "clock" }, time, view.choices.changeBreak && button(view.breakOwner == null ? "Pausa" : "Riprendi",
         () => act({ type: view.breakOwner == null ? "pause" : "resume" }),
         { "data-key": "break", class: view.breakOwner == null ? "quiet" : "primary" })),
       el("p", { class: "prompt" }, view.prompt),
-      el("p", { class: `notice ${text ? kind : "info"}${!text && gainShown() ? " gain-text" : ""}` }, shown),
+      rival ? el("p", { class: "notice info rival-hand" }, "Ha in mano", rival.hand.map((die) => dieView(die)))
+        : el("p", { class: `notice ${text ? kind : "info"}${!text && gainShown() ? " gain-text" : ""}` }, shown),
     ]);
   }
 
@@ -187,7 +190,7 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
         + `segnalini ${signed(score.tokens)}, vuote ${signed(-score.emptyCells)}`),
       me.hand.length > 0 && el("p", { class: "hand" }, "In mano", me.hand.map((die) => dieView(die))),
     ]);
-    const sources = chosen?.kind === "goal" ? score?.sources[chosen.index] : null;
+    const sources = chosen?.kind === "goal" ? me.sources[chosen.index] : null;
     draw(parts.mine, [me.window, request, view.choices.gains, sources, scheme], () => me.window && windowGrid(me.window, {
       label: `La tua vetrata, ${me.window.name}`,
       gains: view.choices.gains,
@@ -206,11 +209,11 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
       !view.draftPool.length && el("p", { class: "muted" }, "La riserva è vuota."),
     ]);
     draw(parts.actions, [request, me.playing, me.hand[0]?.value, view.phase, Boolean(view.podium), choices.back, choices.enough, choices.onlyPass, view.breakOwner, chosen, choices.cards], actions);
-    draw(parts.opponents, [view.players, [...marks].map(([player, cells]) => [player, ...cells])], opponents);
+    draw(parts.opponents, [chosen, view.players, [...marks].map(([player, cells]) => [player, ...cells])], opponents);
     draw(parts.tools, [view.toolCards, choices.cards], () => [heading("Carte strumento"), toolList(true)]);
     renderObjectives();
     renderStrip();
-    draw(parts.note, [chosen, view.toolCards, view.objectives, view.score, choices.cards, me.tokens], note);
+    draw(parts.note, [panel, chosen, view.toolCards, view.objectives, view.score, choices.cards, me.tokens], note);
     draw(parts["rounds-strip"], [view.roundTrack, view.round, view.phase, panel === "track"], roundsStrip);
     draw(parts.stamps, [view.players, [...marks].map(([player, cells]) => [player, ...cells]), panel === "opponents"], stamps);
     draw(parts.track, [view.roundTrack, view.round, view.turn, view.turns, view.phase, request], track);
@@ -286,7 +289,9 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
     const card = cardOf(chosen.kind, chosen.index);
     return [
       el("h2", {}, card.name),
-      button("Chiudi", () => look(null), { class: "quiet", "data-key": "close-note" }),
+      el("div", { class: "note-buttons" }, button("Chiudi", () => look(null), { class: "quiet", "data-key": "close-note" }),
+        chosen.kind === "goal" && !card.color && button(panel === "opponents" ? "La tua" : "Avversari",
+          () => show(panel === "opponents" ? "" : "opponents", true), { class: "quiet", "data-key": "note-opponents" })),
       el("p", {}, card.description.replaceAll("\n", ". ")),
       el("p", { class: "facts-line" }, factsOf(chosen.kind, chosen.index)),
     ];
@@ -397,9 +402,10 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
       player.publicPoints != null && el("p", { class: "standing" }, standing(player)),
       el("p", { class: "facts" },
         el("span", {}, count(player.tokens, "segnalino", "segnalini")),
-        !player.online ? el("span", { class: "away" }, "Assente") : player.playing && el("span", { class: "now" }, "Di turno"),
-        player.hand.map((die) => dieView(die, true))),
-      player.window && windowGrid(player.window, { label: `Vetrata di ${player.name}`, small: true, marks: marks.get(index) }))))];
+        !player.online ? el("span", { class: "away" }, "Assente") : player.playing && el("span", { class: "now" }, "Di turno")),
+      el("div", { class: "beside" }, player.window && windowGrid(player.window, { label: `Vetrata di ${player.name}`, small: true, marks: marks.get(index),
+        sources: chosen?.kind === "goal" ? player.sources[chosen.index] : null }),
+        player.hand.length > 0 && el("p", { class: "rival-hand" }, "In mano", player.hand.map((die) => dieView(die)))))))];
   }
 
   function toolList(inTurn = false) {
@@ -475,10 +481,11 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
     }
   }
 
-  function show(name) {
+  /** @param keep true if the text of the objective stays, to see the points of the others. */
+  function show(name, keep = false) {
     panel = name;
     opened = false;
-    chosen = null;
+    if (!keep) chosen = null;
     renderTable();
     if (name) parts[name].scrollTop = 0;
   }

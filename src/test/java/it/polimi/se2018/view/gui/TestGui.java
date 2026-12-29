@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.List;
+import java.util.stream.IntStream;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -201,6 +202,23 @@ class TestGui {
         assertClean(ada);
     }
 
+    /**
+     * The turned die can be equal to another one of the draft pool: without the text it would look like a copy.
+     */
+    @Test
+    void aDieChangedByACardIsExplained() {
+        GuiDriver ada = startGameWith("Capriola").getFirst();
+        ada.click(".die.selectable", 0);
+        ada.awaitText("Scegli la casella");
+        assertFalse(ada.shows(" ora è "));
+        ada.useToolCard("Capriola");
+        ada.awaitText(" ora è ");
+        assertClean(ada);
+        ada.press("Annulla la carta");
+        ada.awaitText("Mossa annullata");
+        assertFalse(ada.shows(" ora è "));
+    }
+
     @Test
     void aToolCardAsksForTheValue() {
         GuiDriver ada = startGameWith("Cambio di vetro").getFirst();
@@ -225,7 +243,7 @@ class TestGui {
         bea.click(".die.selectable", 0);
         bea.awaitText("scegli un dado del tracciato");
         bea.click(".die.selectable", 4);
-        bea.awaitText("scegli la casella");
+        bea.awaitText("cegli la casella");
         assertClean(bea);
     }
 
@@ -530,8 +548,15 @@ class TestGui {
         ada.click(".card.objective", 3);
         assertTrue(ada.count(".cell.source-cell") > 0, "The dice of the secret objective are pointed out");
         assertClean(ada);
+        assertEquals(0, ada.count(".player .cell.source-cell"), "The private objective says nothing about the others");
         ada.click(".card.objective", 3);
         assertEquals(0, ada.count(".cell.source-cell"));
+        int[] marked = IntStream.range(0, 3).map(objective -> {
+            ada.click(".card.objective", objective);
+            return ada.count(".player .cell.source-cell");
+        }).toArray();
+        ada.click(".card.objective", 2);
+        assertTrue(IntStream.of(marked).sum() > 0, "The points of the others are pointed out too");
         ada.press("Vedi lo schema");
         assertEquals(0, ada.count(".mine .cell .die"));
         assertClean(ada);

@@ -13,7 +13,12 @@ import it.polimi.se2018.model.card.ToolCard;
 import it.polimi.se2018.model.card.window_pattern_card.Cell;
 import it.polimi.se2018.model.card.window_pattern_card.WindowPatternCard;
 import it.polimi.se2018.model.dice.BalancedFactoryDice;
+import it.polimi.se2018.model.dice.Dice;
+import it.polimi.se2018.model.dice.DiceColor;
 import it.polimi.se2018.model.dice.DiceStack;
+import it.polimi.se2018.view.gui.state.Die;
+import it.polimi.se2018.view.gui.state.GameState;
+import it.polimi.se2018.web.Seat;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
@@ -48,6 +53,7 @@ class RandomGamesTest {
         private final Table table;
         private final GameBoard board;
         private final Mirror[] mirrors;
+        private final Seat[] seats;
         private final boolean[] online;
         private final int[] read;
         private String turn;
@@ -61,6 +67,8 @@ class RandomGamesTest {
             board = table.board;
             mirrors = new Mirror[players];
             Arrays.setAll(mirrors, i -> new Mirror());
+            seats = new Seat[players];
+            Arrays.setAll(seats, i -> new Seat());
             online = new boolean[players];
             Arrays.fill(online, true);
             read = new int[players];
@@ -98,6 +106,7 @@ class RandomGamesTest {
             if (online[player]) return;
             online[player] = true;
             mirrors[player] = new Mirror();
+            seats[player] = new Seat();
             read[player] = table.received.get(player).size();
             table.controller.playerUp(player);
         }
@@ -106,6 +115,10 @@ class RandomGamesTest {
             if (!online[player]) return;
             EventClient request = table.last(player);
             if (player == table.current() && !board.isStopGame()) checkTheBeginning(player);
+            if (random.nextInt(100) < 25) {
+                changeMind(player);
+                return;
+            }
             int choice = random.nextInt(100);
             if (choice < 4) table.endTurn(player);
             else if (choice < 12) table.interrupt(player);
@@ -120,6 +133,16 @@ class RandomGamesTest {
             else if (choice < 50) table.takeDie(player, random.nextInt(-1, 10));
             else if (choice < 85) table.send(player, new ControllerMoveUseToolCard());
             else table.endTurn(player);
+        }
+
+        /**
+         * As the clients do: a card or another die is touched at any moment, also with a die in hand.
+         */
+        private void changeMind(int player) {
+            int choice = random.nextInt(100);
+            if (choice < 50) table.useTool(player, random.nextInt(3));
+            else if (choice < 95) table.takeDie(player, random.nextInt(9));
+            else table.placeDie(player);
         }
 
         /**
@@ -154,30 +177,69 @@ class RandomGamesTest {
         }
 
         private void check() throws ReflectiveOperationException {
-            assertEquals(90, countDice());
+            assertEveryDieIsThereOnce();
             for (int i = 0; i < players; i++) {
                 WindowPatternCard window = board.getPlayer(i).getPlayerWindowPattern();
                 if (window != null) assertNoTwinNeighbours(window.getMatrix());
                 List<EventClient> events = table.received.get(i);
-                for (; read[i] < events.size(); read[i]++) mirrors[i].receive(events.get(read[i]));
+                for (; read[i] < events.size(); read[i]++) {
+                    mirrors[i].receive(events.get(read[i]));
+                    seats[i].receive(events.get(read[i]));
+                }
                 // nobody is told about a turn after the last one
                 if (board.isOver()) mirrors[i].turn = board.getCurrentRound() + "/" + board.getCurrentTurn();
-                if (online[i]) assertEquals(stateOf(board), mirrors[i].state());
+                if (online[i]) {
+                    assertEquals(stateOf(board), mirrors[i].state());
+                    assertScreenShowsEveryDieOnce(seats[i].getState());
+                }
             }
         }
 
-        private int countDice() throws ReflectiveOperationException {
+        /**
+         * There are 18 dice for each color, and no die is in two places.
+         */
+        @SuppressWarnings("unchecked")
+        private void assertEveryDieIsThereOnce() throws ReflectiveOperationException {
+            List<Dice> table = diceOnTheTable();
+            Set<Dice> different = Collections.newSetFromMap(new IdentityHashMap<>());
+            different.addAll(table);
+            assertEquals(table.size(), different.size(), "A die is in two places");
             Field bag = GameBoard.class.getDeclaredField("factoryDice");
             bag.setAccessible(true);
-            int count = ((BalancedFactoryDice) bag.get(board)).getNumberOfDice();
+            Field colors = BalancedFactoryDice.class.getDeclaredField("bag");
+            colors.setAccessible(true);
+            List<DiceColor> all = new ArrayList<>((List<DiceColor>) colors.get(bag.get(board)));
+            table.forEach(die -> all.add(die.getColor()));
+            for (DiceColor color : DiceColor.values()) assertEquals(18, Collections.frequency(all, color), color.name());
+        }
+
+        private List<Dice> diceOnTheTable() {
             // after the last round the draft pool is on the round track
-            if (!board.isOver()) count += board.getDicePool().size();
-            for (DiceStack round : board.getRoundTrack()) if (round != null) count += round.size();
+            List<Dice> dice = new ArrayList<>(board.isOver() ? List.of() : board.getDicePool());
+            for (DiceStack round : board.getRoundTrack()) if (round != null) dice.addAll(round);
             for (Player player : board.getPlayer()) {
-                count += player.getHandDice().size();
-                if (player.getPlayerWindowPattern() != null) count += player.getPlayerWindowPattern().getNumberOfCellWithDice();
+                dice.addAll(player.getHandDice());
+                if (player.getPlayerWindowPattern() != null) dice.addAll(player.getPlayerWindowPattern().getDice());
             }
-            return count;
+            return dice;
+        }
+
+        /**
+         * What the player sees, with the same code of the window and of the page.
+         */
+        private void assertScreenShowsEveryDieOnce(GameState screen) {
+            List<Die> shown = new ArrayList<>(screen.getDraftPool());
+            screen.getRoundTrack().forEach(shown::addAll);
+            screen.getPlayers().forEach(player -> {
+                shown.addAll(player.hand());
+                if (player.window() != null) player.window().rows().forEach(row -> row.stream()
+                        .map(cell -> cell.die()).filter(Objects::nonNull).forEach(shown::add));
+            });
+            assertEquals(sorted(diceOnTheTable().stream().map(die -> new Die(die.getValue(), die.getColor())).toList()), sorted(shown));
+        }
+
+        private static List<String> sorted(List<Die> dice) {
+            return dice.stream().map(Die::toString).sorted().toList();
         }
 
         private void assertNoTwinNeighbours(Cell[][] cells) {
@@ -198,7 +260,8 @@ class RandomGamesTest {
          * The points of the podium, in decreasing order, must be the ones counted by {@link PointCounter}.
          */
         private void checkPodium() {
-            int reader = IntStream.range(0, players).filter(i -> online[i]).findFirst().orElseThrow();
+            int reader = IntStream.range(0, players).filter(i -> online[i]).findFirst().orElse(-1);
+            if (reader < 0) return; //the last one has left just before the end
             UpdateStatPodium podium = table.received.get(reader).stream().filter(UpdateStatPodium.class::isInstance)
                     .map(UpdateStatPodium.class::cast).findFirst().orElseThrow();
             int[][] ranking = podium.getSortedPlayer();

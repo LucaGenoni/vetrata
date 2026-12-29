@@ -13,6 +13,7 @@ import javafx.scene.layout.VBox;
  */
 class OpponentPanel extends VBox {
 
+    private static final double HAND = 44;
     private static final double WIDTH = 276;
 
     private final int index;
@@ -33,6 +34,13 @@ class OpponentPanel extends VBox {
         getChildren().addAll(new HBox(8, name, standing), new HBox(8, window, facts));
     }
 
+    /**
+     * @param objective index of the objective that the player looks at, or -1.
+     */
+    void showSources(GameState state, int objective) {
+        window.showSources(state, index, objective);
+    }
+
     void update(GameState state) {
         PlayerState player = state.getPlayers().get(index);
         name.setText(player.name());
@@ -40,7 +48,8 @@ class OpponentPanel extends VBox {
         facts.getChildren().setAll(Texts.badge(Texts.count(player.tokens(), "segnalino", "segnalini"), "quiet"));
         if (!state.isOnline(index)) facts.getChildren().add(Texts.badge("Assente", "offline"));
         else if (state.isPlaying(index)) facts.getChildren().add(Texts.badge("Di turno", "turn"));
-        for (Die die : player.hand()) facts.getChildren().add(new DieView(die, 26));
+        if (!player.hand().isEmpty()) facts.getChildren().add(Texts.label("In mano", "in-hand"));
+        for (Die die : player.hand()) facts.getChildren().add(new DieView(die, HAND));
         window.update(player.window(), (_, _) -> false);
     }
 }

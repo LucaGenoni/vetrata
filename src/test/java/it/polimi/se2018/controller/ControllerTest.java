@@ -307,6 +307,7 @@ class ControllerTest {
                 .map(UpdatePublicPoint.class::cast).reduce((_, next) -> next).orElseThrow();
         assertEquals(0, seen.getIndexPlayer());
         assertEquals(own[own.length - 1] - own[1], seen.getPoints());
+        assertEquals(table.board.getObjectivePublicCard().length, seen.getSources().length, "The private objective is not there");
     }
 
     private static int points(Table table) {

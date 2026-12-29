@@ -1,6 +1,7 @@
 package it.polimi.se2018.view.gui.gamestage;
 
 import it.polimi.se2018.model.dice.DiceColor;
+import it.polimi.se2018.view.gui.state.Die;
 import it.polimi.se2018.view.gui.state.GameState;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -69,13 +70,7 @@ public final class Texts {
     }
 
     static String colorName(DiceColor color) {
-        return switch (color) {
-            case RED -> "Rosso";
-            case YELLOW -> "Giallo";
-            case GREEN -> "Verde";
-            case BLUE -> "Blu";
-            case PURPLE -> "Viola";
-        };
+        return Die.colorName(color);
     }
 
     /**

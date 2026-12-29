@@ -150,14 +150,15 @@ class WindowView extends VBox {
     /**
      * Points out the dice that give the points of an objective, and fades the others.
      *
+     * @param player    index of who has this window.
      * @param objective index of the objective, or -1 for none.
      */
-    void showSources(GameState state, int objective) {
-        Map<Integer, String> marks = state.getSources(objective);
+    void showSources(GameState state, int player, int objective) {
+        Map<Integer, String> marks = state.getSources(player, objective);
         for (int i = 0; i < grid.getChildren().size(); i++) {
             CellView cell = (CellView) grid.getChildren().get(i);
             cell.showSource(marks.get(i));
-            if (objective >= 0) Clickable.fade(cell, !marks.containsKey(i));
+            if (state.knowsSources(player, objective)) Clickable.fade(cell, !marks.containsKey(i));
         }
     }
 

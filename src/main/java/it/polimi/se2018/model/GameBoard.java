@@ -231,15 +231,27 @@ public class GameBoard {
     }
 
     /**
-     * @return the dice that give points for each public objective and then for the private one, in groups of positions:
-     * each group reaches the objective once, a die of the private objective is a group.
+     * @return the dice that give points for each public objective, in groups of positions: each group reaches the
+     * objective once.
+     */
+    int[][][] publicSourcesOfPoints(int indexPlayer) {
+        WindowPatternCard window = player[indexPlayer].getPlayerWindowPattern();
+        return Arrays.stream(objectivePublicCard).map(card -> toArrays(card.groups(window))).toArray(int[][][]::new);
+    }
+
+    /**
+     * @return the same as {@link #publicSourcesOfPoints}, and at the end the dice of the private objective: only for
+     * the player.
      */
     int[][][] sourcesOfPoints(int indexPlayer) {
-        WindowPatternCard window = player[indexPlayer].getPlayerWindowPattern();
-        Stream<List<List<Integer>>> fromPublic = Arrays.stream(objectivePublicCard).map(card -> card.groups(window));
-        List<List<Integer>> fromPrivate = player[indexPlayer].getPrivateObject().positions(window).stream().map(List::of).toList();
-        return Stream.concat(fromPublic, Stream.of(fromPrivate)).map(groups -> groups.stream()
-                .map(group -> group.stream().mapToInt(Integer::intValue).toArray()).toArray(int[][]::new)).toArray(int[][][]::new);
+        List<List<Integer>> secret = player[indexPlayer].getPrivateObject()
+                .positions(player[indexPlayer].getPlayerWindowPattern()).stream().map(List::of).toList();
+        return Stream.concat(Arrays.stream(publicSourcesOfPoints(indexPlayer)), Stream.<int[][]>of(toArrays(secret)))
+                .toArray(int[][][]::new);
+    }
+
+    private static int[][] toArrays(List<List<Integer>> groups) {
+        return groups.stream().map(group -> group.stream().mapToInt(Integer::intValue).toArray()).toArray(int[][]::new);
     }
 
     /**

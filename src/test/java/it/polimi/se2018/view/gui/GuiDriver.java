@@ -42,6 +42,8 @@ import java.util.stream.Stream;
  */
 class GuiDriver {
 
+    private static Boolean canDraw;
+
     private static final long PATIENCE = TimeUnit.SECONDS.toMillis(10);
 
     private Scene scene;
@@ -72,7 +74,12 @@ class GuiDriver {
     /**
      * @return false if the machine lacks what JavaFX needs to draw texts, on Linux the library Pango.
      */
-    static boolean startToolkit() {
+    static synchronized boolean startToolkit() {
+        if (canDraw == null) canDraw = tryToStart();
+        return canDraw;
+    }
+
+    private static boolean tryToStart() {
         System.setProperty("glass.platform", "Headless");
         System.setProperty("prism.order", "sw");
         CompletableFuture<Void> started = new CompletableFuture<>();
@@ -181,6 +188,31 @@ class GuiDriver {
             selected(selector).skip(index).findFirst().orElseThrow().getOnMouseClicked().handle(null);
             return null;
         });
+    }
+
+    /**
+     * Clicks a button or another node, if it is still there.
+     */
+    void use(String selector, int index) {
+        onFx(() -> {
+            selected(selector).skip(index).findFirst().ifPresent(node -> {
+                if (node instanceof Button button) button.fire();
+                else if (node.getOnMouseClicked() != null) node.getOnMouseClicked().handle(null);
+            });
+            return null;
+        });
+    }
+
+    String prompt() {
+        return onFx(() -> selected(".prompt").map(node -> ((Labeled) node).getText()).toList().toString());
+    }
+
+    /**
+     * @return the round written on the screen.
+     */
+    int round() {
+        return onFx(() -> nodes(Labeled.class).map(Labeled::getText).filter(text -> text.matches("Round \\d+ di \\d+"))
+                .map(text -> Integer.parseInt(text.split(" ")[1])).findFirst().orElse(0));
     }
 
     /**
