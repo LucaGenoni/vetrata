@@ -335,8 +335,8 @@ button.card .card-status { color: var(--play); font-weight: 600; }
   .table[data-request="VALUE"] .reserve, .table[data-request="STEP"] .reserve { display: none; }
   .table .actions { flex-wrap: nowrap; }
   .table .actions:has(.answers) { flex-wrap: wrap; }
-  .table .actions > button { padding: .25rem .625rem; font-size: .9375rem; }
-  .table .actions > .others { order: -1; margin-right: auto; }
+  .table .actions button { padding: .25rem .625rem; font-size: .9375rem; line-height: 1.15; }
+  .table .actions > .others { display: flex; flex: none; gap: .375rem; margin-right: auto; }
   .opponents, .tools, .objectives, .track, .more { display: none; }
   .table[data-panel="opponents"] .opponents,
   .table[data-panel="track"] .track { display: block; position: relative; grid-column: 1 / -1; grid-row: mine-start / strip-end; z-index: 3; contain: size; overflow-y: auto; overscroll-behavior: contain; padding: .5rem .25rem; background: var(--paper); border-top: 1px solid var(--ink); }
@@ -389,7 +389,7 @@ button.card .card-status { color: var(--play); font-weight: 600; }
 
 @media (min-width: 880px) and (min-height: 620px) {
   html:has(.table) { font-size: clamp(12px, min(100vw / 70, 100dvh / 53), 32px); }
-  .table > :is(.rounds-strip, .stamps, .strip, .note), .table .others, .held, .close-panel { display: none; }
+  .table > :is(.rounds-strip, .stamps, .strip, .note), .table .others, .let-in, .held, .close-panel { display: none; }
   .table:has(.note) > .me { visibility: visible; }
   .table { min-height: 0; align-content: start; gap: .5rem 1.5rem; padding-top: .75rem;
     grid-template: "track track more" auto "opponents status cards" auto "opponents me cards" auto "opponents mine cards" auto "opponents reserve cards" auto "opponents actions cards" auto "opponents . cards" 1fr / 12rem minmax(28rem, 1fr) minmax(24rem, 1.3fr); }
@@ -614,6 +614,7 @@ button.back { border-color: var(--accent); color: var(--accent); }
   .table[data-crowd] .reserve .dice { grid-auto-rows: 1.5rem; gap: .125rem; min-height: 3.125rem; }
   .table[data-crowd] .stamps { align-self: center; }
   .table[data-crowd] .mine .window { --cell: min((40vw - 2 * var(--edge)) / 5, (100dvh - 1.25rem) / 4); }
+  .table[data-crowd] .actions:has(> button + button) > .others { display: none; }
   .table[data-crowd][data-panel] .opponents { grid-column: 3 / -1; }
   .table[data-crowd][data-panel="opponents"]:not([data-request="CELL"]) .stamps { visibility: hidden; }
 }
@@ -661,6 +662,13 @@ button.back { border-color: var(--accent); color: var(--accent); }
 @media not all and (min-width: 880px) and (min-height: 620px) {
   /* As tall as with the others beside it: the text of a card covers these rows. */
   .table.solo > .me { grid-column: 1 / -1; min-height: 4.25rem; }
+}
+@media (max-width: 599.98px) {
+  /* A warning under a prompt of two lines must not make the page scroll. */
+  .table.solo .mine .window { --cell: clamp(1.75rem, min((100vw - 2 * var(--edge) - 12px) / 5, (100dvh - 30.5rem) / 4), 4.5rem); }
+}
+@media (max-height: 649.98px) and (max-width: 599.98px) {
+  .table.solo .mine .window { --cell: clamp(1.75rem, min((100vw - 2 * var(--edge) - 12px) / 5, (100dvh - 27.75rem) / 4), 4.5rem); }
 }
 @media (min-width: 880px) and (min-height: 620px) {
   /* Nobody else to show: the room goes to the cards. */

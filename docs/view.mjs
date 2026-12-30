@@ -214,7 +214,7 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
       !view.draftPool.length && el("p", { class: "muted" }, "La riserva è vuota."),
     ]);
     draw(parts.actions, [request, me.playing, me.hand[0]?.value, view.phase, Boolean(view.podium), choices.back, choices.enough, choices.onlyPass, view.breakOwner, chosen, choices.cards], actions);
-    draw(parts.opponents, [chosen, view.players, [...marks].map(([player, cells]) => [player, ...cells])], opponents);
+    draw(parts.opponents, [chosen, view.phase, view.players, [...marks].map(([player, cells]) => [player, ...cells])], opponents);
     draw(parts.tools, [view.toolCards, choices.cards], () => [heading("Carte strumento"), toolList(true)]);
     renderObjectives();
     renderStrip();
@@ -362,11 +362,6 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
       button("Esci", askToLeave)];
   }
 
-  function openOthers() {
-    const dialog = openDialog("Altro", el("h2", {}, "Altro"), el("div", { class: "row choices-row" }, others(), button("Chiudi", () => dialog.close())));
-    dialog.addEventListener("click", ({ target }) => { if (target.closest("button")) dialog.close(); });
-  }
-
   function renderObjectives() {
     draw(parts.objectives, [view.objectives, view.score, gainShown(), chosen], () => [heading("Obiettivi"), objectiveList()]);
   }
@@ -389,19 +384,22 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
     }
     const answer = (text, value, props) => button(text, () => act({ type: "answer", info: [value] }),
       { class: "primary", "data-key": `answer-${value}`, "data-pick": true, ...props });
+    const using = chosen?.kind === "tool" && view.choices.cards[chosen.index]?.usable;
     return [
+      // on a phone they are here, when the buttons of the move leave room
+      request !== "VALUE" && request !== "STEP" && [using, view.choices.back, view.choices.enough].filter(Boolean).length < 2 && el("div", { class: "others" },
+        button("Guida", openGuide, { class: "quiet", "data-key": "guide" }), button("Esci", askToLeave, { class: "quiet", "data-key": "leave" })),
       request === "VALUE" && el("div", { class: "answers", role: "group", "aria-label": "Valore del dado" },
         [1, 2, 3, 4, 5, 6].map((value) => answer(String(value), value))),
       request === "STEP" && el("div", { class: "answers" },
         answer("Diminuisci di 1", -1, { disabled: me.hand[0]?.value === 1 }),
         answer("Aumenta di 1", 1, { disabled: me.hand[0]?.value === 6 })),
-      chosen?.kind === "tool" && view.choices.cards[chosen.index]?.usable && button("Usa la carta",
+      using && button("Usa la carta",
         () => act({ type: "toolCard", index: chosen.index }), { "data-key": "use", class: "primary" }),
       view.choices.back && button(view.choices.back, () => act({ type: "cancel" }), { "data-key": "cancel", class: "back" }),
       view.choices.enough && button("Basta così", () => act({ type: "enough" }), { "data-key": "enough", class: "primary" }),
       button("Passa il turno", () => act({ type: "endTurn" }), {
         "data-key": "pass", disabled: !me.playing || view.breakOwner != null, class: view.choices.onlyPass ? "primary" : "quiet" }),
-      button("Altro", openOthers, { class: "others quiet", "data-key": "others" }),
     ];
   }
 
@@ -410,6 +408,7 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
     const me = view.players[view.me];
     return [heading("Avversari"), closePanel(),
       me.publicPoints != null && el("p", { class: "ranking-now" }, "Senza contare gli obiettivi segreti sei ", el("strong", {}, standing(me)), "."),
+      invite && view.phase === "play" && button("Fai rientrare un giocatore", invite, { class: "let-in quiet", "data-key": "let-in" }),
       el("div", { class: "opponent-list" }, others.map(({ player, index }) => el("article", { class: "opponent" },
       el("h3", {}, player.name),
       player.publicPoints != null && el("p", { class: "standing" }, standing(player)),
