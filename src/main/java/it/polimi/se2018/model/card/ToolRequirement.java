@@ -46,6 +46,17 @@ record ToolRequirement(int minDiceInWindow, boolean usesRoundTrack, Turn turn, D
         checkDraft(player);
     }
 
+    /**
+     * @return true if after paying the card with a die another die of the draft pool is needed.
+     */
+    boolean needsDraftPool(Player player) {
+        return switch (draft) {
+            case USES_DRAFTED_DIE -> player.getHandDice().isEmpty();
+            case BEFORE_DRAFTING, AFTER_DRAFTING -> true;
+            case EMPTY_HAND -> false;
+        };
+    }
+
     private void checkDraft(Player player) throws GameException {
         boolean emptyHand = player.getHandDice().isEmpty();
         switch (draft) {

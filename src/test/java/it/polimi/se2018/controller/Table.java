@@ -8,6 +8,7 @@ import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_controller.MessageOk;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_controller.TurnOptions;
 import it.polimi.se2018.model.GameBoard;
+import it.polimi.se2018.model.GameRules;
 import it.polimi.se2018.model.card.Deck;
 import it.polimi.se2018.model.card.ToolCard;
 import it.polimi.se2018.model.card.window_pattern_card.WindowPatternCard;
@@ -36,6 +37,20 @@ class Table implements GameListener {
         for (int i = 0; i < players; i++) received.add(new ArrayList<>());
         String[] names = IntStream.range(0, players).mapToObj(i -> "Player " + i).toArray(String[]::new);
         controller = new Controller(names, this, timer, TIMES, new Random(seed), List.of());
+        board = controller.getGameBoard();
+        controller.startController();
+    }
+
+    /**
+     * The solo mode, before the choice of the window.
+     */
+    static Table alone(int difficulty, long seed) {
+        return new Table(1, seed, GameRules.solo(difficulty));
+    }
+
+    private Table(int players, long seed, GameRules rules) {
+        for (int i = 0; i < players; i++) received.add(new ArrayList<>());
+        controller = new Controller(new String[]{"Player 0"}, this, timer, TIMES, new Random(seed), List.of(), rules);
         board = controller.getGameBoard();
         controller.startController();
     }

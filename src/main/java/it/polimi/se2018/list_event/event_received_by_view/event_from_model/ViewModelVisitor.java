@@ -33,6 +33,12 @@ public interface ViewModelVisitor {
 
     void visit(UpdateSingleWindow event);
 
+    /**
+     * Only in the solo mode, which is played only in the web page: the others ignore it.
+     */
+    default void visit(UpdateSoloRules event) {
+    }
+
     //during the game
     void visit(UpdateSinglePlayerHand event);
 

@@ -5,6 +5,7 @@ import it.polimi.se2018.list_event.event_received_by_view.EventClient;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.setup.*;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.update_game.*;
 import it.polimi.se2018.model.card.ToolCard;
+import it.polimi.se2018.model.card.ToolPrice;
 import it.polimi.se2018.model.card.window_pattern_card.Cell;
 import it.polimi.se2018.model.card.window_pattern_card.WindowPatternCard;
 import it.polimi.se2018.model.dice.Dice;
@@ -60,6 +61,8 @@ public class UpdaterView {
         send(player, new UpdateSinglePrivateObject(player, gameBoard.getPlayer(player).getPrivateObject()));
         send(player, new UpdateInitialWindowPatternCard(player, Arrays.stream(gameBoard.getPlayer(player).getThe4WindowPattern())
                 .map(WindowPatternCard::copy).toArray(WindowPatternCard[]::new)));
+        if (gameBoard.getRules().solo()) send(player, new UpdateSoloRules(
+                Arrays.stream(gameBoard.getToolCard()).map(card -> ToolPrice.of(card.getId())).toArray(ToolPrice[]::new)));
         send(player, new UpdateAllToolCard(
                 Arrays.stream(gameBoard.getToolCard()).map(ToolCard::copy).toArray(ToolCard[]::new)));
         send(player, new UpdateAllPublicObject(gameBoard.getObjectivePublicCard()));

@@ -636,3 +636,34 @@ button.back { border-color: var(--accent); color: var(--accent); }
   .table[data-crowd] .note h2 { font-size: .875rem; line-height: 1.15; }
   .table[data-crowd] .note button { min-height: 2rem; }
 }
+
+/* ---- solo mode */
+
+.levels { display: grid; gap: .5rem; width: min(100%, 24rem); }
+/* The score to beat takes the place of the clock: nothing covers it. */
+.target { display: grid; justify-items: center; min-width: 4.5rem; color: var(--muted); font-size: .75rem; line-height: 1.2; }
+.target strong { color: var(--ink); font: 600 1.375rem/1.3 var(--mono); }
+.page.solo .tool-list { grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); }
+/* Four or five cards in a row: the drawing and the die that pays, the name comes by touching. */
+.tiles.many { grid-template-columns: repeat(auto-fit, minmax(3rem, 1fr)); }
+.tiles.many .tile { grid-template-columns: minmax(0, 1fr); gap: 0; justify-items: center; text-align: center; }
+.tiles.many .picture { max-width: 2.25rem; }
+.tiles.many .tile-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.tiles.many .tile-note { white-space: nowrap; font-size: .6875rem; }
+.solo-result { font-size: 1.125rem; }
+.solo-points { width: min(100%, 24rem); border-top: 2px solid var(--ink); }
+.solo-points div { display: flex; justify-content: space-between; gap: .75rem; padding: .375rem 0; border-bottom: 1px solid var(--rule); }
+.solo-points dd { font-family: var(--mono); }
+.table.solo > :is(.stamps, .opponents) { display: none; }
+/* Only "Chiudi" beside the text, so the line with the die that pays is as wide as the screen. */
+.table.solo .note-buttons { grid-row: 1 / span 2; }
+.table.solo .note .facts-line { grid-column: 1 / -1; }
+@media not all and (min-width: 880px) and (min-height: 620px) {
+  /* As tall as with the others beside it: the text of a card covers these rows. */
+  .table.solo > .me { grid-column: 1 / -1; min-height: 4.25rem; }
+}
+@media (min-width: 880px) and (min-height: 620px) {
+  /* Nobody else to show: the room goes to the cards. */
+  .table.solo { grid-template: "track track more" auto "status cards cards" auto "me cards cards" auto "mine cards cards" auto "reserve cards cards" auto "actions cards cards" auto ". cards cards" 1fr / 28rem minmax(0, 1fr) auto; }
+  .table.solo > .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}

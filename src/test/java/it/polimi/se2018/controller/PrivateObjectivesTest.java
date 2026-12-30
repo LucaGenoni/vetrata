@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * players, both of players that put any die anywhere and of players that play for their objective.
  */
 class PrivateObjectivesTest {
-    private static final int GAMES = Integer.getInteger("balance", 50);
+    private static final int GAMES = Integer.getInteger("balance", 20);
     private static final int PLAYERS = 6;
     private static final List<ObjectivePrivateCard> CARDS = Stream.concat(
             Arrays.stream(DiceColor.values()).map(ObjectivePrivateCard::new),

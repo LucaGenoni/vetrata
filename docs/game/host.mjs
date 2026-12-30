@@ -62,6 +62,8 @@ export async function createHost({ onView, clock = browserClock, engine, times: 
     },
     /** @param seed 32 bytes in hexadecimal that decide cards and dice; without it nobody can play the same game again. */
     start: (seed = "") => room.start(seed),
+    /** The solo mode, after one player has joined. @param difficulty from 1, the hardest, to 5: the tool cards. */
+    startSolo: (difficulty, seed = "") => room.startSolo(Number.isInteger(difficulty) ? difficulty : 0, seed),
     leave: withSeat((seat) => room.leave(seat)),
     action: withSeat((seat, action) => room.action(seat, toJson(action))),
     down: withSeat((seat) => room.down(seat)),

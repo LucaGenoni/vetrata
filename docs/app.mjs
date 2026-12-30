@@ -4,6 +4,7 @@ import { PROGRAM_PAGE, PUBLIC_PAGE } from "./config.mjs";
 import { changes } from "./changes.mjs";
 import { collector, createFairHost, createWitness, split } from "./fair.mjs";
 import { openGuide } from "./guide.mjs";
+import { createHost } from "./game/host.mjs";
 import { joinByHand, joinRoom, keepAwake, linkKind, openRoom } from "./p2p/p2p.mjs";
 import { note, report } from "./p2p/report.mjs";
 import { qrMatrix } from "./p2p/qr.mjs";
@@ -24,7 +25,7 @@ const alertLine = document.getElementById("alert");
 const banner = document.getElementById("banner");
 
 let server = null;   // the Java program that serves this page, if there is one
-let session = null;  // { host: true, room, seats, … }, { host: false, peer, … } or { bridge: true, room, … }
+let session = null;  // { host: true, room, seats, … }, { host: false, peer, … }, { bridge: true, room, … } or { solo: true, game, … }
 let table = null;
 let lastView = null;
 let witness = null;  // compares the game with what this page saw, when it is over
@@ -140,7 +141,7 @@ function home(error = "") {
     if (!paste.hidden) paste.querySelector("input").focus();
   }, { "aria-expanded": "false", "aria-controls": "paste" });
 
-  let lead = "Da 2 a 6 giocatori, ognuno dal proprio telefono o computer.";
+  let lead = "Da 2 a 6 giocatori, ognuno dal proprio telefono o computer, oppure in solitario.";
   let main = "Crea una stanza";
   let submit = create;
   let others = [pasteButton];
@@ -161,7 +162,7 @@ function home(error = "") {
       el("label", { for: "name" }, "Il tuo nome"), input, problem,
       el("div", { class: "row" }, el("button", { type: "submit", class: "primary" }, main), others)),
     paste,
-    el("div", { class: "row" }, button("Guida", openGuide),
+    el("div", { class: "row" }, !invited && button("Gioca da solo", soloChoice), button("Guida", openGuide),
       !server && !invited && el("a", { class: "program", href: PROGRAM_PAGE }, "Gioca dal PC con il programma Java")),
     el("div", { class: "sample", "aria-hidden": "true" }, sampleWindow())));
 }
@@ -220,6 +221,41 @@ function leave() {
     store.remove("sessionStorage", "token");
   }
   forgetInvite();
+}
+
+// ---- the solo mode: everything stays in this page, without a room
+
+const DIFFICULTIES = ["Estrema", "Difficile", "Media", "Facile", "Molto facile"];
+
+function soloChoice() {
+  show(title("Gioca da solo"),
+    el("p", {}, "Il punteggio da battere è la somma dei dadi sul tracciato dei round, e ogni casella vuota toglie 3 punti."),
+    el("p", {}, "Ogni carta strumento si usa una volta sola e si paga con un dado della riserva. Con più carte la partita è più facile."),
+    el("div", { class: "levels", role: "group", "aria-label": "Difficoltà" }, DIFFICULTIES.map((name, index) => button(
+      `${name}: ${index === 0 ? "1 carta strumento" : `${index + 1} carte strumento`}`, () => playAlone(index + 1))).reverse()),
+    el("div", { class: "row" }, button("Guida", openGuide), button("Torna all'inizio", () => home())));
+}
+
+async function playAlone(difficulty) {
+  const current = session = { solo: true, seat: null };
+  witness = null; // there is nobody to check
+  lastView = null;
+  setBanner();
+  waiting("Preparo la partita.", leave);
+  try {
+    const game = await createHost({ onView(seat, view) { if (session === current) receive(view); } });
+    if (session !== current) return;
+    current.game = game;
+    current.seat = game.join("Tu").seat;
+    const error = game.startSolo(difficulty);
+    if (error != null) throw new Error(error);
+    current.sleep = keepAwake();
+  } catch (error) {
+    console.error(error);
+    if (session !== current) return;
+    session = null;
+    failure("La partita non è partita", "Ricarica la pagina e riprova.", button("Torna all'inizio", () => home()));
+  }
 }
 
 // ---- who opens the room
@@ -683,6 +719,7 @@ function receive(view) {
   const before = lastView;
   lastView = view;
   if (view.phase === "lobby") {
+    if (session.solo) return; // the game starts at once
     if (!lobby && !session.host) guestLobby();
     if (store.get("sessionStorage", "playing")) {
       store.remove("sessionStorage", "playing");
@@ -691,7 +728,7 @@ function receive(view) {
     lobby?.(view);
     return;
   }
-  if (!session.host) {
+  if (!session.host && !session.solo) {
     if (view.phase === "end") store.remove("sessionStorage", "playing");
     else store.set("sessionStorage", "playing", "yes");
   }
@@ -699,7 +736,7 @@ function receive(view) {
     lobby = lobbyClock = null;
     app.replaceChildren();
     document.body.classList.add("playing");
-    table = createTable(app, { act, leave, hosting: session.host, again: session.host ? playAgain : isProgram(session) ? enterAgain : null,
+    table = createTable(app, { act, leave, hosting: session.host, again: session.solo ? soloChoice : session.host ? playAgain : isProgram(session) ? enterAgain : null,
       invite: session.host ? inviteAgain : null });
   }
   const what = changes(before, view);
@@ -724,7 +761,7 @@ function act(action) {
   alertLine.textContent = "";
   const signed = { ...action, turnId: lastView.turnId }; // a late move must not count in the next turn
   witness?.sent(signed);
-  if (session?.host) session.game.action(session.seat, signed);
+  if (session?.host || session?.solo) session.game.action(session.seat, signed);
   else session?.peer?.send({ t: "action", action: signed });
 }
 
@@ -741,6 +778,7 @@ setInterval(() => {
 addEventListener("beforeunload", (event) => {
   if (session?.bridge && session.guests > 0) event.preventDefault();
   if (session?.host && lastView && lastView.phase !== "end" && lastView.players.length > 1) event.preventDefault();
+  if (session?.solo && lastView && lastView.phase !== "end") event.preventDefault();
 });
 
 // Opening another invite in the same tab changes only the hash.

@@ -1,6 +1,6 @@
 # Vetrata
 
-A game of dice and stained glass windows in Java, for 2 to 4 players over the network, from computers and phones.
+A game of dice and stained glass windows in Java, for 2 to 6 players over the network, from computers and phones, or for one alone.
 Play it at [lucagenoni.github.io/vetrata](https://lucagenoni.github.io/vetrata/). Matteo Formentin, Luca Genoni and Davide Mammarella wrote it together in 2018 for the final project of Software
 Engineering at Politecnico di Milano, inspired by the board game Sagrada. The code was revised in 2026.
 
@@ -29,7 +29,7 @@ It needs Java 25 and Maven, at least the update 25.0.5.1: the ones before have a
 
 A window opens. "Ospita una partita" starts a server inside the program and enters; the others find it in their list,
 or play from a phone with one of the QR codes in the waiting room. From a terminal add `server`, `cli`, or `menu`. The
-game starts when 4 players are in the room, or 30 seconds after the last one enters, if they are at least 2; the first player
+game starts when 6 players are in the room, or 30 seconds after the last one enters, if they are at least 2; the first player
 can start it before.
 
 A player who loses the connection can come back with the same name, from a browser in the same tab. The others go on,
@@ -41,9 +41,18 @@ same games of the other clients, through a WebSocket. Only the page served by th
 is on another network, `http://localhost:8080/#bridge` makes an invitation; it works as long as that tab stays open.
 
 - Ports, address and times are in `src/main/resources/configurations`.
+- With 5 or 6 players the bag holds 22 or 26 dice of each color, and the deck adds six secret objectives based on
+  positions and twelve more windows.
 - The window pattern cards are made by `scripts/make-windows.py`, that also measures how difficult they are.
 - To add your own window pattern cards, put their JSON files in a folder named `custom_window_pattern_card` where you
   start the server. The format is the one of the files in `src/main/resources/json_window_pattern_card`.
+
+## Solo mode
+
+In the web page "Gioca da solo" starts a game for one, with no room and no connection. The difficulty is the number of
+tool cards, from 1 (hardest) to 5. There are no tokens and no time limit: each tool card is used once and paid with a
+die of the draft pool, of the color or value written on it, which leaves the game. Four dice are drawn in each round.
+At the end each empty cell costs 3 points, and you win only with more points than the sum of the round track.
 
 ## Code
 
@@ -65,11 +74,11 @@ the game board to the players, Factory for the dice and the clients.
 
 ## Tests
 
-`mvn test` runs 446 tests in about two minutes. One of them plays 300 random games, with right and wrong moves, and
+`mvn test` runs 472 tests in about three minutes. One of them plays 300 random games, with right and wrong moves, and
 after each move checks that every die is there once, that dice with the same color or value never touch, and that every client
 sees the same game as the server. The points are counted a second time in another way. Another test plays two games at
 the same time through RMI and sockets, and another one mixes them with two web pages. `scripts/web-test.mjs` plays
-whole games in WebAssembly, `scripts/fair-test.mjs` cheats in many ways, `scripts/p2p-test.mjs` tries the connections between browsers. For more random games: `mvn
+whole games in WebAssembly, `scripts/solo-test.mjs` the solo ones, `scripts/fair-test.mjs` cheats in many ways, `scripts/p2p-test.mjs` tries the connections between browsers. For more random games: `mvn
 test -Dtest=RandomGamesTest -DargLine=-Dgames=5000`.
 
 ## Rights

@@ -105,6 +105,13 @@ public class Player {
         favorToken = playerWindowPattern.getDifficulty();
     }
 
+    /**
+     * In the solo mode there are no tokens.
+     */
+    void dropTokens() {
+        favorToken = 0;
+    }
+
     void useToolCard(int cost) throws NoEnoughTokenException {
         if (cost > favorToken) throw new NoEnoughTokenException();
         hasUsedToolCard = true;

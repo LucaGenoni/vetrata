@@ -15,6 +15,7 @@ import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_input.SelectInitialWindowPatternCard;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_input.SelectToolCard;
 import it.polimi.se2018.model.GameBoard;
+import it.polimi.se2018.model.GameRules;
 import it.polimi.se2018.model.Player;
 import it.polimi.se2018.model.TableText;
 import it.polimi.se2018.model.UpdaterView;
@@ -25,6 +26,7 @@ import it.polimi.se2018.model.dice.DiceStack;
 import it.polimi.se2018.model.effect.DrawDice;
 import it.polimi.se2018.model.effect.EffectGame;
 import it.polimi.se2018.model.effect.InsertDice;
+import it.polimi.se2018.model.effect.SpendDie;
 import it.polimi.se2018.model.effect.UseToolCard;
 import it.polimi.se2018.utils.Timer;
 
@@ -82,6 +84,14 @@ public class Controller implements ControllerVisitor {
      */
     public Controller(String[] names, GameListener listener, Timer timer, GameTimes times, Random random,
                       List<WindowPatternCard> customWindows) {
+        this(names, listener, timer, times, random, customWindows, GameRules.forPlayers(names.length));
+    }
+
+    /**
+     * @param rules of the mode that is played: in the solo mode there is no time limit and no break.
+     */
+    public Controller(String[] names, GameListener listener, Timer timer, GameTimes times, Random random,
+                      List<WindowPatternCard> customWindows, GameRules rules) {
         this.listener = listener;
         this.timer = timer;
         this.times = times;
@@ -89,7 +99,7 @@ public class Controller implements ControllerVisitor {
         online = new boolean[numberOfPlayers];
         waitedInVain = new boolean[numberOfPlayers];
         Arrays.fill(online, true);
-        gameBoard = new GameBoard(names, random, customWindows);
+        gameBoard = new GameBoard(names, random, customWindows, rules);
         updaterView = new UpdaterView(gameBoard, listener);
     }
 
@@ -193,7 +203,8 @@ public class Controller implements ControllerVisitor {
     @Override
     public void visit(ControllerBreak event) {
         int player = event.getPlayerId();
-        if (event.isStart() && !isOnBreak()) startBreak(player);
+        if (gameBoard.getRules().solo()) sendError(player, new GameException("In solitario non serve la pausa"), false);
+        else if (event.isStart() && !isOnBreak()) startBreak(player);
         else if (!event.isStart() && breakOwner == player) endBreak();
         else sendError(player, new GameException(event.isStart() ? "La partita è già in pausa"
                 : "La partita riprende quando lo decide chi l'ha messa in pausa"), false);
@@ -228,6 +239,7 @@ public class Controller implements ControllerVisitor {
      * Starts the countdown and shows it to everyone. What was meant for the previous one is no longer valid.
      */
     private void startTimer(Duration length, Runnable onExpired) {
+        if (gameBoard.getRules().solo()) return; // who plays alone has all the time needed
         int thisTimer = ++timerCounter;
         timer.start(length, () -> execute(() -> {
             if (thisTimer == timerCounter) onExpired.run();
@@ -446,9 +458,13 @@ public class Controller implements ControllerVisitor {
         int position = event.getIndexToolCard();
         try {
             ToolCard card = gameBoard.getToolCard(position);
-            boolean keepsDie = move != null && move.getCard() == TurnOptions.NO_CARD && card.usesDraftedDie();
+            boolean solo = gameBoard.getRules().solo();
+            // in the solo mode, if only the die in hand can pay the card, it goes back to the draft pool
+            boolean keepsDie = move != null && move.getCard() == TurnOptions.NO_CARD && card.usesDraftedDie()
+                    && (!solo || !gameBoard.diceThatPay(position).isEmpty());
             if (!keepsDie) leaveMove();
             List<EffectGame> effects = new ArrayList<>(List.of(new UseToolCard(position)));
+            if (solo) effects.add(new SpendDie(position));
             effects.addAll(card.createEffects(gameBoard.getPlayer(index)));
             Move next = new Move(gameBoard, index, position, effects, card.isRepeatable());
             if (keepsDie) next.continueFrom(move);

@@ -11,6 +11,8 @@ const PANELS = { opponents: "Avversari", tools: "Carte strumento", objectives: "
 const PANEL_OF = { TRACK_DIE: "track" };
 
 const number = (value) => signed(value).replace("+", "");
+/** The die that pays a tool card in the solo mode, in a word or two. */
+const priceWord = ({ color, value }) => (color ? colorName(color).toLowerCase() : `valore ${value}`);
 const heading = (text) => el("h2", { class: "heading" }, text);
 const isWide = () => matchMedia("(min-width: 880px) and (min-height: 620px)").matches;
 
@@ -137,10 +139,11 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
     root.classList.toggle("stopped", onBreak);
     // on a phone the windows of the others are too small to have a die beside them
     const rival = !playing && !isWide() && !onBreak && !text ? view.players.find((player) => player.playing && player.hand.length) : null;
-    draw(status, [rival?.hand, view.breakOwner, view.choices.changeBreak, view.phase, view.round, view.rounds, playing, view.prompt, shown, kind], () => [
-      view.phase === "play" && el("p", { class: "round" },
-        `Round ${view.round} di ${view.rounds}${playing && !view.prompt.startsWith("Tocca a te") ? ", tocca a te" : ""}`),
-      el("div", { class: "clock" }, time, view.choices.changeBreak && button(view.breakOwner == null ? "Pausa" : "Riprendi",
+    draw(status, [rival?.hand, view.solo?.target, view.turn, view.breakOwner, view.choices.changeBreak, view.phase, view.round, view.rounds, playing, view.prompt, shown, kind], () => [
+      view.phase === "play" && el("p", { class: "round" }, `Round ${view.round} di ${view.rounds}${view.solo ? `, turno ${view.turn} di ${view.turns}`
+        : playing && !view.prompt.startsWith("Tocca a te") ? ", tocca a te" : ""}`),
+      el("div", { class: "clock" }, time, view.solo && view.phase !== "windows" && el("p", { class: "target" },
+        "Da battere", el("strong", {}, String(view.solo.target))), view.choices.changeBreak && button(view.breakOwner == null ? "Pausa" : "Riprendi",
         () => act({ type: view.breakOwner == null ? "pause" : "resume" }),
         { "data-key": "break", class: view.breakOwner == null ? "quiet" : "primary" })),
       el("p", { class: "prompt" }, view.prompt),
@@ -156,6 +159,7 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
     const chosen = view.players[view.me]?.window?.name;
     const canChoose = view.request === "WINDOW";
     if (!page.contains(status)) drawn.delete(page);
+    page.classList.toggle("solo", Boolean(view.solo));
     draw(page, [view.phase, view.windows, view.objectives, view.toolCards, chosen, canChoose], () => [
       status,
       el("div", { class: "choices" }, view.windows.map((window, index) => {
@@ -188,7 +192,7 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
       score && el("p", { class: "score" }, el("strong", {}, number(score.total)), " punti", el("span", { class: "long" }, " adesso")),
       me.window && button(scheme ? "Vedi i dadi" : "Vedi lo schema", showScheme, { class: "scheme quiet", "data-key": "scheme" }),
       score && el("p", { class: "score-parts" }, `Obiettivi ${signed(score.objectives.reduce((sum, points) => sum + points, 0))}, `
-        + `segnalini ${signed(score.tokens)}, vuote ${signed(-score.emptyCells)}`),
+        + `${view.solo ? "" : `segnalini ${signed(score.tokens)}, `}vuote ${signed(-score.emptyCells)}`),
       me.hand.length > 0 && el("p", { class: "hand" }, "In mano", me.hand.map((die) => dieView(die))),
     ]);
     const sources = chosen?.kind === "goal" ? me.sources[chosen.index] : null;
@@ -216,7 +220,8 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
     renderStrip();
     draw(parts.note, [panel, chosen, view.toolCards, view.objectives, view.score, choices.cards, me.tokens], note);
     draw(parts["rounds-strip"], [view.roundTrack, view.round, view.phase, panel === "track"], roundsStrip);
-    draw(parts.stamps, [view.players, [...marks].map(([player, cells]) => [player, ...cells]), panel === "opponents"], stamps);
+    draw(parts.stamps, [view.players, [...marks].map(([player, cells]) => [player, ...cells]), panel === "opponents"], () => !view.solo && stamps());
+    board.classList.toggle("solo", Boolean(view.solo));
     draw(parts.track, [view.roundTrack, view.round, view.turn, view.turns, view.phase, request], track);
     draw(parts.more, view.phase, () => others());
     renderPanel();
@@ -239,7 +244,8 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
       const state = inUse ? " in-use" : usable ? " usable" : inTurn ? " off" : "";
       return tile(card, `tile${state}`, `tool-tile-${index}`, () => look("tool", index),
         el("span", { class: "tile-name" }, card.name),
-        el("span", { class: "tile-note", role: "img", "aria-label": `Costo ${card.cost}` }, "\u25cf".repeat(card.cost)));
+        card.price ? el("span", { class: "tile-note" }, card.cost || inUse ? priceWord(card.price) : "usata")
+          : el("span", { class: "tile-note", role: "img", "aria-label": `Costo ${card.cost}` }, "\u25cf".repeat(card.cost)));
     });
     const goals = view.objectives.map((card, index) => {
       const now = view.phase === "windows" ? null : view.score?.objectives[index];
@@ -249,7 +255,7 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
           : el("span", { class: `tile-note${now ? " some" : ""}` }, now == null ? "" : signed(now)),
         timesReached(index) > 0 && el("span", { class: "times" }, `×${timesReached(index)}`));
     });
-    return [heading("Carte strumento"), el("div", { class: "tiles" }, tools),
+    return [heading("Carte strumento"), el("div", { class: `tiles${tools.length > 3 ? " many" : ""}` }, tools),
       heading("Obiettivi"), el("div", { class: "tiles goals" }, goals)];
   }
 
@@ -291,7 +297,7 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
     return [
       el("h2", {}, card.name),
       el("div", { class: "note-buttons" }, button("Chiudi", () => look(null), { class: "quiet", "data-key": "close-note" }),
-        chosen.kind === "goal" && !card.secret && button(panel === "opponents" ? "La tua" : "Avversari",
+        chosen.kind === "goal" && !card.secret && !view.solo && button(panel === "opponents" ? "La tua" : "Avversari",
           () => show(panel === "opponents" ? "" : "opponents", true), { class: "quiet", "data-key": "note-opponents" })),
       el("p", {}, card.description.replaceAll("\n", ". ")),
       el("p", { class: "facts-line" }, factsOf(chosen.kind, chosen.index)),
@@ -312,6 +318,12 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
 
   function toolFacts(index) {
     const { inUse, problem } = view.choices.cards[index] ?? {};
+    const { price } = view.toolCards[index];
+    if (price) {
+      if (inUse) return "La stai usando.";
+      if (problem) return `${problem}.`;
+      return view.toolCards[index].cost ? `Si paga con ${price.die}.` : "Hai già usato questa carta.";
+    }
     const cost = `Costa ${count(view.toolCards[index].cost, "segnalino", "segnalini")}`;
     if (view.phase === "windows") return `${cost}.`;
     if (inUse || problem) return inUse ? "La stai usando." : `${problem}.`;
@@ -411,7 +423,8 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
 
   function toolList(inTurn = false) {
     return el("ul", { class: "card-list tool-list" }, view.toolCards.map((card, index) => {
-      const content = [picture(card), el("span", { class: "card-name" }, card.name), el("span", { class: "card-badge" }, `Costo ${card.cost}`),
+      const content = [picture(card), el("span", { class: "card-name" }, card.name), el("span", { class: "card-badge" },
+        !card.price ? `Costo ${card.cost}` : card.cost || view.choices.cards[index]?.inUse ? `Paga: ${priceWord(card.price)}` : "Usata"),
         el("span", { class: "card-text" }, card.description)];
       const { usable, inUse, problem } = view.choices.cards[index] ?? {};
       if (inTurn) content.push(el("span", { class: "card-status" }, inUse ? "La stai usando" : usable ? "Puoi usarla" : problem));
@@ -542,7 +555,33 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
     use(page);
   }
 
+  /** The end of the solo mode: the points against the score to beat. There is nobody to check the game with. */
+  function renderSoloEnd() {
+    draw(page, [view.podium, view.solo], () => {
+      const { columns, rows: [{ values }] } = view.podium;
+      const total = values.at(-1);
+      const lines = columns.slice(0, -1).map((name, i) => [name, values[i]]).filter(([name]) => name !== "Segnalini rimasti")
+        .map(([name, value]) => [name, name === "Caselle vuote" ? signed(-value) : String(value)]);
+      return [
+        el("h1", { tabindex: "-1" }, view.solo.won ? "Hai vinto." : "Hai perso."),
+        el("p", { class: "solo-result" }, "Hai fatto ", el("strong", {}, count(total, "punto", "punti").replace("-", "\u2212")),
+          ". Il punteggio da battere era ", el("strong", {}, String(view.solo.target)), "."),
+        el("p", { class: "muted" }, "Si vince solo con più punti del punteggio da battere."),
+        el("dl", { class: "solo-points" }, lines.map(([name, value]) => el("div", {}, el("dt", {}, name), el("dd", {}, value)))),
+        el("div", { class: "row" },
+          again && button("Nuova partita", again, { class: "primary" }),
+          button("Guarda il tavolo", () => { lookingAtTable = true; render(); }),
+          button("Esci", askToLeave)),
+      ];
+    });
+    use(page);
+  }
+
   function renderEnd() {
+    if (view.solo) {
+      renderSoloEnd();
+      return;
+    }
     const position = view.podium.rows.findIndex((row) => row.player === view.me);
     const winner = view.players[view.podium.rows[0]?.player]?.name;
     draw(page, [view.podium, view.players, view.notice, verdict], () => [
@@ -588,7 +627,8 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
     }
     const dialog = openDialog("Esci dalla partita",
       el("h2", {}, "Vuoi uscire?"),
-      el("p", {}, hosting ? "La partita vive su questo dispositivo: se esci finisce per tutti." : "La partita va avanti senza di te."),
+      el("p", {}, view.solo ? "Se esci, questa partita non si può riprendere."
+        : hosting ? "La partita vive su questo dispositivo: se esci finisce per tutti." : "La partita va avanti senza di te."),
       el("div", { class: "row" }, button("Resta", () => dialog.close(), { autofocus: true }),
         button("Esci", () => { dialog.close(); leave(); }, { class: "primary" })));
   }

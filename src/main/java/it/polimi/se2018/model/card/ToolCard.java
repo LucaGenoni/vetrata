@@ -88,6 +88,14 @@ public class ToolCard implements Serializable {
         requirement.check(round, player);
     }
 
+    public boolean needsDraftPool(Player player) {
+        return requirement.needsDraftPool(player);
+    }
+
+    public boolean usesRoundTrack() {
+        return requirement.usesRoundTrack();
+    }
+
     /**
      * @return the steps of the card for this player. Who has already drafted a die doesn't draft another one.
      */

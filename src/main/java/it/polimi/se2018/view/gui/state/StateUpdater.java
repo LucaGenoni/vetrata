@@ -137,7 +137,7 @@ public class StateUpdater implements ViewVisitor, ViewControllerVisitor {
 
     @Override
     public void visit(SelectDiceFromDraftPool event) {
-        state.ask(Request.DRAFT_DIE);
+        state.askDie(event.getAllowed() == null ? null : Die.listOf(event.getAllowed()));
     }
 
     @Override
