@@ -1,0 +1,8 @@
+.git
+.idea
+log
+target
+Dockerfile
+README.md
+.env
+compose.yaml

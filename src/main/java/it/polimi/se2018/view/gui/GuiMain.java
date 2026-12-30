@@ -1,6 +1,7 @@
 package it.polimi.se2018.view.gui;
 
 import it.polimi.se2018.network.ConnectionSettings;
+import it.polimi.se2018.network.Settings;
 import it.polimi.se2018.network.client.ClientFactory;
 import it.polimi.se2018.network.discovery.ServerFinder;
 import it.polimi.se2018.network.server.LocalServer;
@@ -36,7 +37,8 @@ public class GuiMain extends Application {
     @Override
     public void start(Stage stage) {
         ClientFactory factory = new ClientFactory();
-        HostedServer hosted = new HostedServer(() -> LocalServer.start(ConnectionSettings.load(), RoomSettings.load()),
+        HostedServer hosted = new HostedServer(() -> LocalServer.start(ConnectionSettings.load(),
+                RoomSettings.of(Settings.load(RoomSettings.FILE))),
                 new RemoteInvite(new InstalledBrowser(), RemoteInvite::answers));
         controllerGUI = new ControllerGUI(factory::createClient, new ServerFinder(), hosted,
                 getHostServices()::showDocument);

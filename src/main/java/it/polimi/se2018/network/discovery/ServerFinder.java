@@ -51,6 +51,7 @@ public class ServerFinder implements ServerSearch {
 
     @Override
     public List<FoundServer> find() {
+        if (firstPort < 0) return List.of();
         List<FoundServer> found = new ArrayList<>();
         try (DatagramSocket socket = new DatagramSocket()) {
             socket.setBroadcast(true);

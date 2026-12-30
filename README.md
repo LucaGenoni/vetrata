@@ -1,7 +1,9 @@
 # Vetrata
 
-A game of dice and stained glass windows in Java, for 2 to 6 players over the network, from computers and phones, or for one alone.
-Play it at [lucagenoni.github.io/vetrata](https://lucagenoni.github.io/vetrata/). Matteo Formentin, Luca Genoni and Davide Mammarella wrote it together in 2018 for the final project of Software
+A game of dice and stained glass windows in Java, for 2 to 6 players over the network, from computers and phones, or for
+one alone. Play it at [lucagenoni.github.io/vetrata](https://lucagenoni.github.io/vetrata/).
+
+Matteo Formentin, Luca Genoni and Davide Mammarella wrote it together in 2018 for the final project of Software
 Engineering at Politecnico di Milano, inspired by the board game Sagrada. The code was revised in 2026.
 
 The server runs many games at the same time. The players of a game can use different clients, command line, graphic
@@ -22,32 +24,104 @@ his own device.
 
 ## Run
 
-It needs Java 25 and Maven, at least the update 25.0.5.1: the ones before have a serious flaw (CVE-2026-114938). The JAR contains JavaFX for the operating system where it is built.
+To play there is nothing to install: open the [web page](https://lucagenoni.github.io/vetrata/). To run the program from
+its code, download it:
+
+    git clone https://github.com/LucaGenoni/vetrata.git
+    cd vetrata
+
+Then choose one of these three ways, they do not depend on each other:
+
+| | It needs | It runs |
+|---|---|---|
+| [1. Docker Compose](#1-docker-compose) | Docker with Compose | server and web page |
+| [2. Docker](#2-docker) | Docker | server and web page |
+| [3. Java and Maven](#3-java-and-maven) | Java 25 and Maven | server and web page, window, command line |
+
+With Docker nothing else is installed on the computer, and the game is played in the browser. In every case the page is
+at `http://localhost:8080`.
+
+### 1. Docker Compose
+
+    docker compose up --build
+
+`Ctrl+C` stops it. To play also from the phones of the same Wi-Fi, write the address of the computer in a file named
+`.env` next to `compose.yaml`, for example:
+
+    VETRATA_PUBLIC_ADDRESS=192.168.1.20
+
+and start it again: the server shows a QR code for the phones.
+
+### 2. Docker
+
+    docker build -t vetrata .
+    docker run --rm -it -p 8080:8080 -p 16180:16180 vetrata
+
+To play also from the phones, with the address of the computer:
+
+    docker run --rm -it -p 8080:8080 -p 16180:16180 -e VETRATA_PUBLIC_ADDRESS=192.168.1.20 vetrata
+
+In a container the window does not open, and the server is not in the list of the other programs: they connect by
+writing its address.
+
+### 3. Java and Maven
+
+Java must be at least the update 25.0.5.1: the ones before have a serious flaw (CVE-2026-114938).
 
     mvn package
     java -jar target/vetrata-2.0-SNAPSHOT.jar
 
+`mvn package` also runs the tests, about three minutes; with `-DskipTests` it is faster. The JAR contains JavaFX for the
+operating system where it is built.
+
 A window opens. "Ospita una partita" starts a server inside the program and enters; the others find it in their list,
-or play from a phone with one of the QR codes in the waiting room. From a terminal add `server`, `cli`, or `menu`. The
-game starts when 6 players are in the room, or 30 seconds after the last one enters, if they are at least 2; the first player
-can start it before.
+or play from a phone with one of the QR codes in the waiting room. From a terminal add `server` for the server with the
+web page, `cli` to play, or `menu` to choose:
+
+    java -jar target/vetrata-2.0-SNAPSHOT.jar server
+
+### During the game
+
+The game starts when 6 players are in the room, or 30 seconds after the last one enters, if they are at least 2; the
+first player can start it before from the window or from the page.
 
 A player who loses the connection can come back with the same name, from a browser in the same tab. The others go on,
 and wait for one minute only when it is the turn of who is missing. Anyone can stop the time for a break, for at most
 5 minutes.
 
-The server also opens a web page on the port 8080, or one of the next: the browsers of the same network play in the
-same games of the other clients, through a WebSocket. Only the page served by the program itself can connect. For who
-is on another network, `http://localhost:8080/#bridge` makes an invitation; it works as long as that tab stays open.
+The browsers of the same network play in the same games of the other clients, through a WebSocket. Only the page served
+by the program itself can connect. For who is on another network, `http://localhost:8080/#bridge` makes an invitation;
+it works as long as that tab stays open.
 
-- Ports, address and times are in `src/main/resources/configurations`.
-- With 5 or 6 players the bag holds 22 or 26 dice of each color, and the deck adds six secret objectives based on
-  positions and twelve more windows.
-- The window pattern cards are made by `scripts/make-windows.py`, that also measures how difficult they are.
-- To add your own window pattern cards, put their JSON files in a folder named `custom_window_pattern_card` where you
-  start the server. The format is the one of the files in `src/main/resources/json_window_pattern_card`.
+### Settings
 
-## Solo mode
+They are in `src/main/resources/configurations`, and each one can be changed without compiling, with an environment
+variable. For Docker Compose they can be written in the file `.env`.
+
+| Variable | Default | Default in a container | |
+|---|---|---|---|
+| `VETRATA_PUBLIC_ADDRESS` | the one of the network card | 127.0.0.1 | address of the server for the others |
+| `VETRATA_WEB_PORT` | 8080 | the same | web page |
+| `VETRATA_SOCKET_PORT` | 16180 | the same | window and command line, with sockets |
+| `VETRATA_RMI_PORT` | 31415 | closed | window and command line, with RMI |
+| `VETRATA_DISCOVERY_PORT` | 16181, UDP | closed | the list of the servers of the network |
+| `VETRATA_ROOM_TIMEOUT` | 30 | the same | seconds from the last player who enters to the start |
+| `VETRATA_TURN_TIMEOUT` | 90 | the same | seconds for a turn |
+| `VETRATA_COME_BACK_TIMEOUT` | 60 | the same | seconds to wait for who has lost the connection |
+
+A negative port closes that entrance. If a port is taken the program tries the next ones, but a container only
+publishes the one that was asked: if 8080 is taken on the computer, choose another `VETRATA_WEB_PORT`.
+
+### Windows of your own
+
+Put their JSON files in a folder named `custom_window_pattern_card` where you start the server. The format is the one of
+the files in `src/main/resources/json_window_pattern_card`, which are made by `scripts/make-windows.py`, that also
+measures how difficult they are. With `docker run`, add `-v "<folder>:/home/player/custom_window_pattern_card:ro"`.
+
+## Players
+
+With 5 or 6 players the bag holds 22 or 26 dice of each color instead of 18, and the deck adds six secret objectives
+based on positions and twelve more windows.
 
 In the web page "Gioca da solo" starts a game for one, with no room and no connection. The difficulty is the number of
 tool cards, from 1 (hardest) to 5. There are no tokens and no time limit: each tool card is used once and paid with a
@@ -58,30 +132,41 @@ At the end each empty cell costs 3 points, and you win only with more points tha
 
 | Package | Content |
 |---|---|
-| `model` | The game board, the cards, the dice, the points |
+| `model` | The game board, the rules, the cards, the dice, the points |
 | `model.effect` | The steps of the moves and of the tool cards |
 | `controller` | Turns, time, players that leave and come back |
 | `list_event` | The messages between client and server |
-| `network` | Server, rooms, RMI, socket and web page |
+| `network` | Server, rooms, settings, RMI, socket and web page |
+| `fair` | The check of the game at the end |
 | `web` | The game for the browsers: rooms inside a page, views in JSON |
 | `view` | Command line and graphic clients |
 
-`docs` is the web page: `docs/game` is generated by `mvn -Pweb process-classes`, `docs/p2p` connects the phones,
-`docs/pictures.json` holds the drawings of the cards, used by the page and by the Java window.
+`docs` is the web page. `docs/p2p` connects the phones, `docs/pictures.json` holds the drawings of the cards, used by the
+page and by the Java window. `docs/game` is the Java code compiled for the browsers, apart from `host.mjs`; after a change
+to the game it is made again with one of these:
+
+    docker build --target page --output docs/game .
+    mvn -Pweb process-classes
 
 Patterns: MVC for the whole program, Visitor for the events, Command for the effects of the tool cards, Observer from
 the game board to the players, Factory for the dice and the clients.
 
 ## Tests
 
-`mvn test` runs 472 tests in about three minutes. One of them plays 300 random games, with right and wrong moves, and
-after each move checks that every die is there once, that dice with the same color or value never touch, and that every client
-sees the same game as the server. The points are counted a second time in another way. Another test plays two games at
-the same time through RMI and sockets, and another one mixes them with two web pages. `scripts/web-test.mjs` plays
-whole games in WebAssembly, `scripts/solo-test.mjs` the solo ones, `scripts/fair-test.mjs` cheats in many ways, `scripts/p2p-test.mjs` tries the connections between browsers. For more random games: `mvn
-test -Dtest=RandomGamesTest -DargLine=-Dgames=5000`.
+    docker build --target test .
+    mvn test
+
+Either one runs 475 tests in about three minutes. One of them plays 300 random games, with right and wrong moves, and
+after each move checks that every die is there once, that dice with the same color or value never touch, and that every
+client sees the same game as the server. The points are counted a second time in another way. Another test plays two
+games at the same time through RMI and sockets, and another one mixes them with two web pages. For more random games:
+`mvn test -Dtest=RandomGamesTest -DargLine=-Dgames=5000`.
+
+The scripts for the web page need Node 24: `scripts/web-test.mjs` plays whole games in WebAssembly,
+`scripts/solo-test.mjs` the solo ones, `scripts/fair-test.mjs` cheats in many ways, `scripts/p2p-test.mjs` tries the
+connections between browsers.
 
 ## Rights
 
-All rights reserved, except for the third-party parts, that have [their own licenses](docs/licenses/README.md). The code is published for reference. This is a university project, not connected with the authors
-or the publisher of Sagrada.
+All rights reserved, except for the third-party parts, that have [their own licenses](docs/licenses/README.md). The code
+is published for reference. This is a university project, not connected with the authors or the publisher of Sagrada.

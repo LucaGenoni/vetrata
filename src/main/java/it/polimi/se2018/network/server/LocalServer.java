@@ -45,7 +45,7 @@ public class LocalServer implements AutoCloseable {
      * Starts all that can be started. Only the sockets can't be missing.
      */
     public static LocalServer start(ConnectionSettings settings, RoomSettings rooms) throws ServerStartException {
-        LocalServer local = new LocalServer(rooms, LocalNetwork.address().getHostAddress());
+        LocalServer local = new LocalServer(rooms, settings.ownAddress());
         try {
             local.startSocket(settings.socketPort(), AUTOMATIC_PORTS);
         } catch (ServerStartException ex) {
@@ -67,14 +67,17 @@ public class LocalServer implements AutoCloseable {
     }
 
     void startRmi(int firstPort, int attempts) throws ServerStartException {
+        if (firstPort < 0) return;
         rmiPort = open(port -> new RMIServer(server, address, port), firstPort, attempts).port;
     }
 
     void startSocket(int firstPort, int attempts) throws ServerStartException {
+        if (firstPort < 0) return;
         socketPort = open(port -> new SocketServer(server, port), firstPort, attempts).getLocalPort();
     }
 
     void startWeb(int firstPort, int attempts) throws ServerStartException {
+        if (firstPort < 0) return;
         web = open(port -> new WebServer(server, port, name, address), firstPort, attempts);
     }
 
@@ -97,6 +100,7 @@ public class LocalServer implements AutoCloseable {
      * @return false if it is not possible.
      */
     boolean announce(int firstPort) {
+        if (firstPort < 0) return false;
         try {
             discovery = new DiscoveryResponder(firstPort, name, socketPort, rmiPort, server::getWaitingPlayers);
             return true;

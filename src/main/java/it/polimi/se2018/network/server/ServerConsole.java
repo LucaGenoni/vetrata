@@ -2,7 +2,7 @@ package it.polimi.se2018.network.server;
 
 import it.polimi.se2018.exception.network_exception.server.ServerStartException;
 import it.polimi.se2018.network.ConnectionSettings;
-import it.polimi.se2018.network.LocalNetwork;
+import it.polimi.se2018.network.Settings;
 import it.polimi.se2018.network.server.room.RoomSettings;
 import it.polimi.se2018.view.cli.CliParser;
 import it.polimi.se2018.view.cli.CliQrCode;
@@ -20,7 +20,7 @@ public class ServerConsole {
 
     private final CliParser input = new CliParser();
     private final ConnectionSettings settings = ConnectionSettings.load();
-    private String address = LocalNetwork.address().getHostAddress();
+    private String address = settings.ownAddress();
     private int rmiPort = settings.rmiPort();
     private int socketPort = settings.socketPort();
     private int webPort = settings.webPort();
@@ -50,7 +50,7 @@ public class ServerConsole {
     }
 
     private void run() {
-        try (LocalServer server = new LocalServer(RoomSettings.load(), address)) {
+        try (LocalServer server = new LocalServer(RoomSettings.of(Settings.load(RoomSettings.FILE)), address)) {
             start("RMI", server::startRmi, rmiPort);
             start("socket", server::startSocket, socketPort);
             start("web", server::startWeb, webPort);
@@ -64,8 +64,8 @@ public class ServerConsole {
     }
 
     private void printAddress(LocalServer server, boolean listed) {
-        boolean alone = LocalNetwork.address().isLoopbackAddress();
-        if (alone) System.out.println("Nessuna rete trovata: si può giocare solo da questo computer.");
+        boolean alone = address.startsWith("127.");
+        if (alone) System.out.println("Nessun indirizzo per gli altri dispositivi: si può giocare solo da questo computer.");
         else if (listed) System.out.println("Chi è nella stessa rete trova «" + server.getName()
                 + "» nell'elenco dei server. Se non compare:");
         else System.out.println("Questo server non può comparire nell'elenco dei server. Per collegarsi:");

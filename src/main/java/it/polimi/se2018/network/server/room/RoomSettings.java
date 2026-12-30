@@ -1,6 +1,7 @@
 package it.polimi.se2018.network.server.room;
 
 import it.polimi.se2018.controller.GameTimes;
+import it.polimi.se2018.model.GameRules;
 import it.polimi.se2018.utils.Resources;
 
 import java.time.Duration;
@@ -13,14 +14,18 @@ import java.util.Properties;
  */
 public record RoomSettings(int maxPlayers, Duration toStart, GameTimes game) {
     public static final int MIN_PLAYERS = 2;
+    public static final String FILE = "configurations/gameroom_configuration.properties";
 
     /**
      * The file of configuration has the times in seconds.
      */
     public static RoomSettings load() {
-        Properties properties = Resources.properties("configurations/gameroom_configuration.properties");
+        return of(Resources.properties(FILE));
+    }
+
+    public static RoomSettings of(Properties properties) {
         return new RoomSettings(
-                Integer.parseInt(properties.getProperty("maxPlayer")),
+                GameRules.MAX_PLAYERS,
                 seconds(properties, "roomTimeout"),
                 new GameTimes(seconds(properties, "turnTimeout"), seconds(properties, "comeBackTimeout")));
     }

@@ -1,0 +1,17 @@
+# docker compose up --build
+# The variables come from the environment or from a file .env, see "Settings" in the README.
+services:
+  vetrata:
+    build: .
+    environment:
+      VETRATA_PUBLIC_ADDRESS: ${VETRATA_PUBLIC_ADDRESS:-127.0.0.1}
+      VETRATA_WEB_PORT: ${VETRATA_WEB_PORT:-8080}
+      VETRATA_SOCKET_PORT: ${VETRATA_SOCKET_PORT:-16180}
+      # empty: the ones of the program
+      VETRATA_ROOM_TIMEOUT: ${VETRATA_ROOM_TIMEOUT:-}
+      VETRATA_TURN_TIMEOUT: ${VETRATA_TURN_TIMEOUT:-}
+      VETRATA_COME_BACK_TIMEOUT: ${VETRATA_COME_BACK_TIMEOUT:-}
+    ports:
+      # the same number on both sides: the server writes it in the address for the phones
+      - "${VETRATA_WEB_PORT:-8080}:${VETRATA_WEB_PORT:-8080}"
+      - "${VETRATA_SOCKET_PORT:-16180}:${VETRATA_SOCKET_PORT:-16180}"

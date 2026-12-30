@@ -11,6 +11,8 @@ package it.polimi.se2018.model;
  * @param pointsPerEmptyCell points lost for each empty cell.
  */
 public record GameRules(boolean solo, int publicCards, int toolCards, int dicePerRound, int pointsPerEmptyCell) {
+    /** The dice, the windows and the secret objectives are enough for them. */
+    public static final int MAX_PLAYERS = 6;
     public static final int EASIEST = 5;
 
     /**

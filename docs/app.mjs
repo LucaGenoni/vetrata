@@ -17,7 +17,7 @@ import { findServer, joinServer } from "./ws.mjs";
 
 const RETRY_SECONDS = [0, 1, 2, 4, 8, 8, 8];
 const PROOF_TIME = 20000;
-const SEATS = 6; // the same as maxPlayer in the configuration of the game
+const SEATS = 6; // the same as MAX_PLAYERS in GameRules, a test checks it
 
 const app = document.getElementById("app");
 const live = document.getElementById("live");

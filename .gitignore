@@ -17,3 +17,6 @@ target/
 
 # Python
 __pycache__/
+
+# Docker Compose, the settings of each computer
+.env

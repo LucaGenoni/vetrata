@@ -124,7 +124,7 @@ class GuiDriver {
     }
 
     static HostedServer newHostedServer(Duration toStart, RemoteInvite remote) {
-        ConnectionSettings anyPort = new ConnectionSettings("localhost", 0, 0, 0, 0);
+        ConnectionSettings anyPort = new ConnectionSettings("localhost", "", 0, 0, 0, 0);
         RoomSettings rooms = new RoomSettings(6, toStart, new GameTimes(Duration.ofHours(1), Duration.ofHours(1)));
         return new HostedServer(() -> LocalServer.start(anyPort, rooms), remote);
     }
