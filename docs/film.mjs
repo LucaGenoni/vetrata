@@ -133,11 +133,21 @@ export function film(scene) {
   async function turnOver(step, wait) {
     const die = dice[step.use];
     card.classList.add("used");
-    tokens.textContent = count(left -= step.cost, "segnalino", "segnalini");
+    if (tokens) tokens.textContent = count(left -= step.cost, "segnalino", "segnalini");
     die.classList.add("turning");
     await wait(300);
     die.replaceChildren(dieFace({ ...readDie(scene.reserve[step.use]), value: step.value }));
     await wait(READING);
+  }
+
+  /** In the solo mode a die pays the card and leaves the game. */
+  async function pay(step, wait) {
+    const die = dice[step.pay];
+    card.classList.add("used");
+    die.classList.add("pick");
+    await wait(READING);
+    die.classList.remove("pick");
+    die.classList.add("gone");
   }
 
   async function score(step, wait) {
@@ -161,6 +171,7 @@ export function film(scene) {
     say.textContent = step.say;
     say.classList.toggle("no", step.ok === false);
     if (step.die != null) return place(step, wait);
+    if (step.pay != null) return pay(step, wait);
     if (step.use != null) return turnOver(step, wait);
     if (step.points != null) return score(step, wait);
     if (step.choose != null) return choose(step, wait);

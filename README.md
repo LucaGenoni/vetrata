@@ -159,7 +159,7 @@ the game board to the players, Factory for the dice and the clients.
     docker build --target test .
     mvn test
 
-Either one runs 486 tests in a few minutes. One of them plays 300 random games, with right and wrong moves, and
+Either one runs 493 tests in a few minutes. One of them plays 300 random games, with right and wrong moves, and
 after each move checks that every die is there once, that dice with the same color or value never touch, and that every
 client sees the same game as the server. The points are counted a second time in another way. Another test plays two
 games at the same time through RMI and sockets, and another one mixes them with two web pages. For more random games:

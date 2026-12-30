@@ -664,7 +664,6 @@ button.back { border-color: var(--accent); color: var(--accent); }
 .tiles.many .tile-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .tiles.many .tile-note { white-space: nowrap; font-size: .6875rem; }
 .price { display: inline-block; min-width: 1.125rem; padding: 0 .1875rem; border-radius: 3px; background: var(--face, #f3f4f6); color: var(--mark, #14181c); text-align: center; font-weight: 600; }
-.guide-solo { margin-right: 5.5rem; font-weight: 600; font-size: .9375rem; }
 .solo-result { font-size: 1.125rem; }
 .solo-points { width: min(100%, 24rem); border-top: 2px solid var(--ink); }
 .solo-points div { display: flex; justify-content: space-between; gap: .75rem; padding: .375rem 0; border-bottom: 1px solid var(--rule); }
