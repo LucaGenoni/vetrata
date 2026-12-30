@@ -6,7 +6,7 @@ import java.util.Random;
  * The luck of a game that can be played again: the same seed always gives the same dice. The numbers come from ChaCha20
  * (RFC 8439), because with the generator of Java who sees some dice could find out the next ones.
  */
-class SeededRandom extends Random {
+public class SeededRandom extends Random {
     static final int SEED_LENGTH = 64;
 
     private static final int ROUNDS = 10;
@@ -19,7 +19,7 @@ class SeededRandom extends Random {
     /**
      * @param seed 32 bytes in hexadecimal.
      */
-    SeededRandom(String seed) {
+    public SeededRandom(String seed) {
         this(seed, 0, new int[3]);
     }
 
@@ -34,6 +34,21 @@ class SeededRandom extends Random {
     @Override
     protected int next(int bits) {
         return nextWord() >>> (Integer.SIZE - bits);
+    }
+
+    /**
+     * Written here because it must be the same in every program that plays the game again, with any library.
+     */
+    @Override
+    public int nextInt(int bound) {
+        if (bound <= 0) throw new IllegalArgumentException("Wrong bound");
+        int bits;
+        int value;
+        do {
+            bits = next(Integer.SIZE - 1);
+            value = bits % bound;
+        } while (bits - value + (bound - 1) < 0);
+        return value;
     }
 
     int nextWord() {

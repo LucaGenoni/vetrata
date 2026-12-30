@@ -169,19 +169,29 @@ export async function openEnvelope(secret) {
   return {
     toHost: `${topic}/h`,
     toGuest: `${topic}/g`,
-    async seal(to, message) {
+    seal(to, message) {
+      return this.sealBytes(to, utf8.encode(JSON.stringify(message)));
+    },
+    async sealBytes(to, bytes) {
       const iv = crypto.getRandomValues(new Uint8Array(12));
       const algorithm = { name: "AES-GCM", iv, additionalData: utf8.encode(to) };
-      const sealed = await crypto.subtle.encrypt(algorithm, key, utf8.encode(JSON.stringify(message)));
+      const sealed = await crypto.subtle.encrypt(algorithm, key, bytes);
       return new Uint8Array([...iv, ...new Uint8Array(sealed)]);
     },
     /** Returns the message, or null when it was not written with this key for this topic. */
     async open(to, bytes) {
+      try {
+        const message = JSON.parse(new TextDecoder().decode((await this.openBytes(to, bytes)) ?? undefined));
+        return message && typeof message === "object" ? message : null;
+      } catch {
+        return null;
+      }
+    },
+    async openBytes(to, bytes) {
       if (bytes.length < 29 || bytes.length > 12000) return null;
       try {
         const algorithm = { name: "AES-GCM", iv: bytes.subarray(0, 12), additionalData: utf8.encode(to) };
-        const message = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt(algorithm, key, bytes.subarray(12))));
-        return message && typeof message === "object" ? message : null;
+        return new Uint8Array(await crypto.subtle.decrypt(algorithm, key, bytes.subarray(12)));
       } catch {
         return null;
       }

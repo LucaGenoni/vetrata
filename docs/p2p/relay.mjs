@@ -1,61 +1,127 @@
 // The way round for two devices that cannot reach each other directly: an encrypted channel through the MQTT brokers.
 // It has the same face as an RTCDataChannel. Brokers may lose or repeat a message: here every piece is numbered,
 // confirmed by the other side and sent again if needed.
+// The brokers are of everybody, so the messages are few and small: compressed, on one broker only, with the
+// confirmations inside the answers.
 
 import { connectBroker } from "./mqtt.mjs";
 
-const PIECE = 3000; // characters
+const PIECE = 6000; // bytes
 const WINDOW = 16; // pieces sent and not yet confirmed
 const MAX_QUEUE = 400;
-const MAX_TEXT = 64 * 1024;
+const MAX_TEXT = 256 * 1024; // bytes, when it is not compressed any more
+const WORTH_IT = 100; // bytes: shorter texts do not get smaller
+const TICK = 500;
 const AGAIN = 1500;
+const LONGEST_AGAIN = 6000;
+const ACK_DELAY = 200;
+
+// The first byte of a message tells what is in it. Then come the last piece received and, if there is one, the piece.
+const HAS_PIECE = 1;
+const HAS_MORE = 2;
+const IS_COMPRESSED = 4;
+const CAN_EXPAND = 8;
+
+const canCompress = typeof CompressionStream === "function" && typeof DecompressionStream === "function";
+const utf8 = new TextEncoder();
+
+async function through(stream, bytes, limit = Infinity) {
+  const reader = new Blob([bytes]).stream().pipeThrough(stream).getReader();
+  const parts = [];
+  let length = 0;
+  for (let next; !(next = await reader.read()).done; ) {
+    parts.push(next.value);
+    if ((length += next.value.length) > limit) {
+      reader.cancel().catch(() => {});
+      throw new Error("too long");
+    }
+  }
+  return join(parts);
+}
+
+function join(parts) {
+  const all = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+  let at = 0;
+  for (const part of parts) {
+    all.set(part, at);
+    at += part.length;
+  }
+  return all;
+}
+
+/** Four bytes for a number. */
+const number = (value) => [value >>> 24, (value >>> 16) & 255, (value >>> 8) & 255, value & 255];
+const readNumber = (bytes, at) => ((bytes[at] << 24) | (bytes[at + 1] << 16) | (bytes[at + 2] << 8) | bytes[at + 3]) >>> 0;
 
 export class RelayChannel {
   readyState = "connecting";
   onopen = null;
-  onmessage = null;
+  onmessage = null; // also with "q", that says only that the other side is there
   onclose = null;
 
   #envelope;
   #to;
+  #from;
   #brokers;
-  #queue = []; // { n, t, more }, the first ones may be already sent
+  #best = null; // the broker of the last message received: the other side is there
+  #queue = []; // { n, flags, data, sent, wait }, the first ones may be already sent
   #flying = 0; // how many pieces of the queue were sent
   #number = 0; // of the last piece queued here
   #heard = 0; // of the last piece received in order
   #early = new Map(); // pieces that arrived before one that was lost
-  #text = "";
+  #parts = [];
+  #expands = false; // the other side can read compressed texts
+  #lastSent = 0;
+  #packing = Promise.resolve();
   #sending = Promise.resolve();
   #reading = Promise.resolve();
   #ack = null;
-  #again;
+  #tick;
 
   /** @param envelope known only to these two devices. The guest speaks first. */
   constructor(urls, envelope, isHost) {
     this.#envelope = envelope;
     this.#to = isHost ? envelope.toGuest : envelope.toHost;
-    const from = isHost ? envelope.toHost : envelope.toGuest;
-    this.#brokers = urls.map((url) =>
-      connectBroker(url, from, {
+    this.#from = isHost ? envelope.toHost : envelope.toGuest;
+    this.#brokers = urls.map((url) => {
+      const broker = connectBroker(url, this.#from, {
         onMessage: (bytes) => {
-          this.#reading = this.#reading.then(() => this.#receive(bytes)).catch(() => {});
+          this.#reading = this.#reading.then(() => this.#receive(bytes, broker)).catch(() => {});
         },
-        onUp: () => this.#repeat(),
-      }),
-    );
-    this.#again = setInterval(() => this.#repeat(), AGAIN);
-    if (!isHost) this.#push("", false);
+        onUp: () => this.#repeat(true),
+      });
+      return broker;
+    });
+    this.#tick = setInterval(() => this.#repeat(), TICK);
+    if (!isHost) this.#push(0, new Uint8Array(0));
   }
 
   send(text) {
     if (this.readyState !== "open") throw new Error("the relay is not open");
-    for (let at = 0; at < text.length; at += PIECE) this.#push(text.slice(at, at + PIECE), at + PIECE < text.length);
+    this.#packing = this.#packing
+      .then(async () => {
+        let bytes = utf8.encode(text);
+        let flags = 0;
+        if (this.#expands && canCompress && bytes.length > WORTH_IT) {
+          const small = await through(new CompressionStream("deflate-raw"), bytes);
+          if (small.length < bytes.length) [bytes, flags] = [small, IS_COMPRESSED];
+        }
+        for (let at = 0; at < bytes.length; at += PIECE) {
+          this.#push(flags | (at + PIECE < bytes.length ? HAS_MORE : 0), bytes.subarray(at, at + PIECE));
+        }
+      })
+      .catch(() => this.close());
+  }
+
+  /** Says that this side is there, unless it has just said something else. */
+  beat(every) {
+    if (Date.now() - this.#lastSent >= every / 2) this.#publish(null);
   }
 
   close() {
     if (this.readyState === "closed") return;
     this.readyState = "closed";
-    clearInterval(this.#again);
+    clearInterval(this.#tick);
     clearTimeout(this.#ack);
     this.#brokers.forEach((broker) => broker.close());
     this.onclose?.();
@@ -66,12 +132,13 @@ export class RelayChannel {
     this.#brokers.forEach((broker) => broker.check());
   }
 
-  #push(t, more) {
+  #push(flags, data) {
+    if (this.readyState === "closed") return;
     if (this.#queue.length >= MAX_QUEUE) {
       this.close();
       return;
     }
-    this.#queue.push({ n: ++this.#number, t, more });
+    this.#queue.push({ n: ++this.#number, flags: flags | HAS_PIECE, data, sent: 0, wait: AGAIN });
     this.#fill();
   }
 
@@ -79,55 +146,76 @@ export class RelayChannel {
     while (this.#flying < Math.min(WINDOW, this.#queue.length)) this.#publish(this.#queue[this.#flying++]);
   }
 
-  #repeat() {
-    for (const piece of this.#queue.slice(0, this.#flying)) this.#publish(piece);
+  /** Nobody confirmed these pieces: now on all the brokers, and each time after a longer wait. */
+  #repeat(now = false) {
+    for (const piece of this.#queue.slice(0, this.#flying)) {
+      if (!now && Date.now() - piece.sent < piece.wait) continue;
+      piece.wait = Math.min(LONGEST_AGAIN, piece.wait * 1.5);
+      this.#publish(piece, true);
+    }
   }
 
   /** One at a time: the encryption must not change the order. */
-  #publish(piece) {
+  #publish(piece, everywhere = false) {
+    this.#lastSent = Date.now();
+    if (piece) piece.sent = this.#lastSent;
     this.#sending = this.#sending
       .then(async () => {
-        const sealed = await this.#envelope.seal(this.#to, { ...piece, a: this.#heard });
-        for (const broker of this.#brokers) broker.publish(this.#to, sealed);
+        clearTimeout(this.#ack); // it goes with this message
+        this.#ack = null;
+        const flags = (piece?.flags ?? 0) | (canCompress ? CAN_EXPAND : 0);
+        const head = [flags, ...number(this.#heard), ...(piece ? number(piece.n) : [])];
+        const sealed = await this.#envelope.sealBytes(this.#to, join([new Uint8Array(head), piece?.data ?? new Uint8Array(0)]));
+        const brokers = !everywhere && this.#best?.up ? [this.#best] : this.#brokers;
+        for (const broker of brokers) broker.publish(this.#to, sealed);
       })
       .catch(() => {});
   }
 
-  async #receive(bytes) {
-    const from = this.#to === this.#envelope.toGuest ? this.#envelope.toHost : this.#envelope.toGuest;
-    const piece = await this.#envelope.open(from, bytes);
-    if (!piece || this.readyState === "closed") return;
-    this.#confirm(piece.a);
-    if (!Number.isSafeInteger(piece.n) || typeof piece.t !== "string") return;
+  async #receive(bytes, broker) {
+    const message = await this.#envelope.openBytes(this.#from, bytes);
+    if (!message || message.length < 5 || this.readyState === "closed") return;
+    this.#best = broker;
+    const flags = message[0];
+    this.#expands = (flags & CAN_EXPAND) !== 0;
+    this.#confirm(readNumber(message, 1));
+    this.onmessage?.({ data: "q" });
+    if (!(flags & HAS_PIECE) || message.length < 9) return;
     // Also for a repeated piece: the first confirmation may be lost.
-    this.#ack ??= setTimeout(() => {
-      this.#ack = null;
-      this.#publish({});
-    }, 30);
-    if (piece.n <= this.#heard || piece.n > this.#heard + WINDOW) return;
-    this.#early.set(piece.n, piece);
+    this.#ack ??= setTimeout(() => this.#publish(null), ACK_DELAY);
+    const n = readNumber(message, 5);
+    if (n <= this.#heard || n > this.#heard + WINDOW) return;
+    this.#early.set(n, { flags, data: message.subarray(9) });
     for (let next; (next = this.#early.get(this.#heard + 1)); ) {
       this.#early.delete(++this.#heard);
       this.#open();
-      this.#read(next);
+      await this.#read(next);
     }
   }
 
-  #read(piece) {
-    this.#text += piece.t;
-    if (this.#text.length > MAX_TEXT) {
+  async #read({ flags, data }) {
+    this.#parts.push(data);
+    if (this.#parts.length * PIECE > MAX_TEXT) {
       this.close();
       return;
     }
-    if (piece.more) return;
-    const text = this.#text;
-    this.#text = "";
-    if (text) this.onmessage?.({ data: text });
+    if (flags & HAS_MORE) return;
+    let all = join(this.#parts);
+    this.#parts = [];
+    if (flags & IS_COMPRESSED) {
+      try {
+        all = await through(new DecompressionStream("deflate-raw"), all, MAX_TEXT);
+      } catch {
+        this.close(); // damaged on purpose, or too long
+        return;
+      }
+    }
+    if (all.length) this.onmessage?.({ data: new TextDecoder().decode(all) });
   }
 
-  #confirm(number) {
-    if (!Number.isSafeInteger(number) || number > this.#number) return;
-    while (this.#flying > 0 && this.#queue[0].n <= number) {
+  #confirm(upTo) {
+    if (upTo > this.#number) return;
+    while (this.#flying > 0 && this.#queue[0].n <= upTo) {
       this.#queue.shift();
       this.#flying--;
       this.#open();

@@ -100,6 +100,7 @@ class WebPlayerTest {
         PageClient bea = enter("Bea", BEA);
         bea.await("welcome");
         login("Socket");
+        old.awaitPhase("windows");
         old.send("{\"t\":\"action\",\"action\":{\"type\":\"window\",\"index\":0}}");
         old.awaitView(view -> view.get("phase").equals("windows") && view.get("request").equals("NONE"));
 

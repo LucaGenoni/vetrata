@@ -1,10 +1,13 @@
 package it.polimi.se2018.list_event.event_received_by_view.event_from_controller;
 
-import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.GameBreak;
-import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.Countdown;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.AskLogin;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.ConnectionDown;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.Countdown;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.GameBreak;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.GameProof;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.LoginResponse;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.LuckRequest;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.TableCheck;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_controller.*;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_input.*;
 
@@ -18,6 +21,12 @@ public interface ViewControllerVisitor {
     void visit(Countdown event);
 
     void visit(GameBreak event);
+
+    void visit(LuckRequest event);
+
+    void visit(TableCheck event);
+
+    void visit(GameProof event);
 
     //for the setup
     void visit(StartGame event);

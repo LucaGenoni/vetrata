@@ -1,6 +1,9 @@
 package it.polimi.se2018.network;
 
 import it.polimi.se2018.controller.GameTimes;
+import it.polimi.se2018.fair.GameWitness;
+import it.polimi.se2018.fair.Verdict;
+import it.polimi.se2018.list_event.event_received_by_server.EventServer;
 import it.polimi.se2018.list_event.event_received_by_server.event_for_game.EventController;
 import it.polimi.se2018.list_event.event_received_by_server.event_for_game.event_controller.*;
 import it.polimi.se2018.list_event.event_received_by_server.event_for_server.event_pre_game.LoginRequest;
@@ -17,6 +20,7 @@ import it.polimi.se2018.network.server.room.RoomSettings;
 import it.polimi.se2018.network.server.socket.SocketServer;
 import it.polimi.se2018.network.server.web.WebServer;
 import it.polimi.se2018.view.UIInterface;
+import it.polimi.se2018.view.gui.state.Notice;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -53,12 +57,16 @@ class FullGameTest {
                     .mapToObj(i -> new Bot(i, i % 2, i % 2 == 0 ? rmiPort : sockets.getLocalPort())).toList();
             for (int game = 0; game < 2; game++) {
                 int[][] first = null;
+                Verdict verdict = null;
                 for (Bot bot : bots.subList(game * PLAYERS, (game + 1) * PLAYERS)) {
                     int[][] podium = bot.podium.get(30, TimeUnit.SECONDS);
                     bot.ended.get(30, TimeUnit.SECONDS);
                     assertEquals(PLAYERS, podium.length);
                     if (first == null) first = podium;
                     assertArrayEquals(first, podium);
+                    if (verdict == null) verdict = bot.verdict.get(30, TimeUnit.SECONDS);
+                    assertEquals(verdict, bot.verdict.get(30, TimeUnit.SECONDS));
+                    assertEquals(Verdict.Result.FAIR, verdict.result(), verdict.reason());
                 }
             }
             bots.forEach(bot -> bot.network.shutDownClient());
@@ -83,6 +91,8 @@ class FullGameTest {
             Bot socket = new Bot(1, 1, sockets.getLocalPort());
             int[][] podium = rmi.podium.get(60, TimeUnit.SECONDS);
             assertArrayEquals(podium, socket.podium.get(60, TimeUnit.SECONDS));
+            assertEquals(Verdict.Result.FAIR, rmi.verdict.get(30, TimeUnit.SECONDS).result());
+            assertEquals(rmi.verdict.get(), socket.verdict.get(30, TimeUnit.SECONDS));
             List<String> ranking = first.get(60, TimeUnit.SECONDS);
             assertEquals(ranking, second.get(60, TimeUnit.SECONDS));
             assertEquals(Arrays.stream(podium).map(FullGameTest::line).toList(), ranking);
@@ -117,6 +127,8 @@ class FullGameTest {
         private final AbstractClient network;
         private final CompletableFuture<int[][]> podium = new CompletableFuture<>();
         private final CompletableFuture<Void> ended = new CompletableFuture<>();
+        private final CompletableFuture<Verdict> verdict = new CompletableFuture<>();
+        private final GameWitness witness = new GameWitness(this::sendToServer, verdict::complete);
         private int moves;
         private int errors;
 
@@ -129,6 +141,10 @@ class FullGameTest {
 
         @Override
         public void showEventView(EventClient event) {
+            synchronized (witness) {
+                witness.receive(event);
+                assertNotEquals(Notice.Kind.WARNING, witness.getState().getNotice().kind(), "The table is another");
+            }
             switch (event) {
                 case AskLogin _ -> network.sendEventToController(new LoginRequest(name));
                 case SelectInitialWindowPatternCard _ -> chooseWindow();
@@ -152,6 +168,10 @@ class FullGameTest {
                 default -> {
                 }
             }
+        }
+
+        private void sendToServer(EventServer event) {
+            network.sendEventToController(event);
         }
 
         private void chooseWindow() {
@@ -186,6 +206,9 @@ class FullGameTest {
         }
 
             public void sendEventToNetwork(EventController event) {
+            synchronized (witness) {
+                witness.sent(event);
+            }
             network.sendEventToController(event);
         }
     }

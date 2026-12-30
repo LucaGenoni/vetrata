@@ -3,11 +3,16 @@
      all of them together decide cards and dice.
    - The rules: everything that enters the game is written down. At the end every page plays it again from the secret
      number, and compares it with what it saw and what it did.
+   - The table: at the beginning of each round the game says how the table must be, see table.mjs.
    It can't find out who looks at the secret cards of the others, or at the next dice, on his own device. */
 import { createHost } from "./game/host.mjs";
 import { cleanAction } from "./room.mjs";
+import { sha256 } from "./sha256.mjs";
+import { tableText } from "./table.mjs";
 
 const MAX_ENTRIES = 20000;
+const ROUNDS = 10;
+const PROGRAM = "program"; // who hosts is the Java program
 const PART = 30000; // characters, less than a message can hold
 const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no I, O, 0, 1
 
@@ -19,8 +24,8 @@ const PAGE_CLOCK = {
 
 const utf8 = new TextEncoder();
 const toHex = (bytes) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-const digest = async (text) => new Uint8Array(await crypto.subtle.digest("SHA-256", utf8.encode(text)));
-const fingerprint = async (text) => toHex(await digest(text));
+const digest = (text) => sha256(utf8.encode(text));
+const fingerprint = (text) => toHex(digest(text));
 
 export const randomNumber = () => toHex(crypto.getRandomValues(new Uint8Array(32)));
 const isNumber = (value) => typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
@@ -34,7 +39,7 @@ let version;
 /** Another version of the game could play the same moves in another way. */
 function gameVersion() {
   version ??= fetch(new URL("./game/vetrata.wasm", import.meta.url))
-    .then((file) => file.arrayBuffer()).then((bytes) => crypto.subtle.digest("SHA-256", bytes)).then((hash) => toHex(new Uint8Array(hash)));
+    .then((file) => file.arrayBuffer()).then((bytes) => toHex(sha256(new Uint8Array(bytes))));
   return version;
 }
 
@@ -79,7 +84,7 @@ class GameTime {
  */
 export async function createFairHost({ onView, clock = PAGE_CLOCK, engine }) {
   const secret = randomNumber();
-  const commit = await commitTo(secret);
+  const commit = commitTo(secret);
   const log = []; // [time, what, ...values]
   const begin = clock.now();
   let alarm;
@@ -125,7 +130,7 @@ export async function createFairHost({ onView, clock = PAGE_CLOCK, engine }) {
     /** @param luck the number of each seat. */
     async start(luck = []) {
       numbers = Array.from(luck, (number) => (isNumber(number) ? number : ""));
-      const seed = await seedOf(secret, numbers);
+      const seed = seedOf(secret, numbers);
       return enter(() => host.start(seed), "start");
     },
 
@@ -137,12 +142,12 @@ export async function createFairHost({ onView, clock = PAGE_CLOCK, engine }) {
 }
 
 /** Plays a written game again. @returns the views of a seat, as texts, with their number of entry. */
-async function replay({ log }, seed, seat, engine) {
+async function replay({ log, times }, seed, seat, engine) {
   const time = new GameTime();
   const seen = [];
   let started = false;
   const host = await createHost({
-    clock: time.clock, engine,
+    clock: time.clock, engine, times: Array.isArray(times) ? times.map(Number) : undefined,
     onView: (to, view) => { if (to === seat) seen.push({ text: JSON.stringify(view), view }); },
   });
   const run = {
@@ -175,8 +180,8 @@ async function replay({ log }, seed, seat, engine) {
 }
 
 /** Few letters that are the same for everybody only if everybody received the same game. */
-async function codeOf(proof) {
-  const hash = await digest(JSON.stringify([proof.secret, proof.luck, proof.log]));
+function codeOf(proof) {
+  const hash = digest(JSON.stringify([proof.secret, proof.luck, proof.log]));
   return Array.from(hash.subarray(0, 6), (byte) => CODE_LETTERS[byte % CODE_LETTERS.length]).join("");
 }
 
@@ -188,8 +193,9 @@ const isProof = (proof) => proof && Array.isArray(proof.log) && proof.log.length
  * on it is compared again.
  */
 export function createWitness(memory = { get: () => "", set() {} }) {
-  let promise = { commit: "", number: "", sent: [], broken: false };
+  let promise = { commit: "", number: "", sent: [], tables: {}, broken: false };
   let views = []; // fingerprints
+  let sure = 0; // how many of them come before the last table that was right
   try {
     promise = { ...promise, ...JSON.parse(memory.get()) };
   } catch { /* nothing to remember */ }
@@ -205,26 +211,38 @@ export function createWitness(memory = { get: () => "", set() {} }) {
     deal(commit) {
       if (promise.commit === commit) return promise.number;
       // to ask again with another secret is a way to choose the dice
-      promise = { commit: String(commit), number: randomNumber(), sent: [], broken: promise.commit !== "" };
+      promise = { commit: String(commit), number: randomNumber(), sent: [], tables: {}, broken: promise.commit !== "" };
       views = [];
+      sure = 0;
       save();
       return promise.number;
     },
 
     sent(action) {
       if (!promise.commit) return;
-      promise.sent.push(JSON.stringify(cleanAction(action)));
+      promise.sent.push(moveText(action));
       save();
     },
 
     saw(view) {
-      if (promise.commit && view.phase !== "lobby") views.push({ hash: fingerprint(JSON.stringify(view)), round: view.round });
+      if (!promise.commit || view.phase === "lobby") return;
+      views.push({ hash: fingerprint(JSON.stringify(view)), round: view.round });
+      if (!view.check) return;
+      sure = views.length;
+      promise.tables[view.check.round] = tableText(view);
+      save();
+    },
+
+    /** The table was not right, because of a message and not of who plays: what came after the last check does not count. */
+    doubt() {
+      views.length = sure;
     },
 
     /** The game is over: the next one has another secret. */
     forget() {
-      promise = { commit: "", number: "", sent: [], broken: false };
+      promise = { commit: "", number: "", sent: [], tables: {}, broken: false };
       views = [];
+      sure = 0;
       save();
     },
 
@@ -233,7 +251,7 @@ export function createWitness(memory = { get: () => "", set() {} }) {
      * @returns { ok, code } or { ok: false, reason }, or { ok: null, reason } if it is not possible to say.
      */
     async check(proof, seat, { engine } = {}) {
-      const { commit, number, sent, broken } = promise;
+      const { commit, number, sent, tables, broken } = promise;
       const seen = views;
       try {
         if (!isProof(proof)) throw new Mismatch("I dati della partita sono incompleti.");
@@ -241,12 +259,15 @@ export function createWitness(memory = { get: () => "", set() {} }) {
           return { ok: null, reason: "Le pagine dei giocatori hanno versioni diverse del gioco: basta ricaricarle per la prossima partita." };
         }
         if (broken) throw new Mismatch("Chi ospita ha preparato i dadi più di una volta.");
-        if (await commitTo(proof.secret) !== commit) throw new Mismatch("Chi ospita ha cambiato il numero che decide i dadi.");
+        if (commitTo(proof.secret) !== commit) throw new Mismatch("Chi ospita ha cambiato il numero che decide i dadi.");
+        if (!proof.luck[seat]) return { ok: null, reason: "Il numero del tuo dispositivo non è arrivato in tempo, quindi non ha contato per i dadi." };
         if (proof.luck[seat] !== number) throw new Mismatch("I dadi non dipendono dal numero scelto dal tuo dispositivo.");
         checkMine(proof.log, seat, sent);
-        const again = await replay(proof, await seedOf(proof.secret, proof.luck), seat, engine);
-        await checkViews(seen, again);
-        return { ok: true, code: await codeOf(proof) };
+        const again = await replay(proof, seedOf(proof.secret, proof.luck), seat, engine);
+        // the program groups the changes in its own way, there only the tables are the same
+        if (proof.by !== PROGRAM) checkViews(seen, again);
+        checkTables(tables, again);
+        return { ok: true, code: codeOf(proof) };
       } catch (error) {
         if (!(error instanceof Mismatch)) console.error(error);
         return { ok: false, reason: error instanceof Mismatch ? error.message : "I dati della partita non si possono rigiocare." };
@@ -255,30 +276,46 @@ export function createWitness(memory = { get: () => "", set() {} }) {
   };
 }
 
+/** The Java program leaves out the number of the turn before the first one, the page writes 0. */
+function moveText(action) {
+  const move = cleanAction(action);
+  if (move?.turnId === 0) delete move.turnId;
+  return JSON.stringify(move);
+}
+
 /** A move can be lost with the connection, but none can appear that the player did not make. */
 function checkMine(log, seat, sent) {
   let next = 0;
   for (const [, what, from, action] of log) {
     if (what !== "action" || from !== seat) continue;
-    const text = JSON.stringify(action);
+    const text = moveText(action);
     while (next < sent.length && sent[next] !== text) next++;
     if (next++ >= sent.length) throw new Mismatch("Fra le tue mosse ce n'è una che non hai fatto.");
   }
 }
 
 /** All that was seen must be there, in the same order. Some views may be missing: they were not received. */
-async function checkViews(seen, again) {
-  const expected = await Promise.all(again.map(({ text }) => fingerprint(text)));
+function checkViews(seen, again) {
+  const expected = again.map(({ text }) => fingerprint(text));
   let next = 0;
   let last = null;
-  for (const { hash, round } of seen) {
-    const text = await hash;
+  for (const { hash: text, round } of seen) {
     if (text === last) continue; // told again to who came back
     while (next < expected.length && expected[next] !== text) next++;
     if (next++ >= expected.length) throw new Mismatch(`Quello che hai visto nel round ${round} non segue le regole del gioco.`);
     last = text;
   }
   if (last !== null && last !== expected.at(-1)) throw new Mismatch("La fine della partita è diversa da quella che hai visto.");
+}
+
+/** The tables of the beginning of each round, and of the end. */
+function checkTables(tables, again) {
+  const expected = Object.fromEntries(again.filter(({ view }) => view.check).map(({ view }) => [view.check.round, tableText(view)]));
+  for (const [round, text] of Object.entries(tables)) {
+    if (text === expected[round]) continue;
+    throw new Mismatch(Number(round) === ROUNDS ? "La fine della partita è diversa da quella che hai visto."
+      : `Il tavolo che hai visto all'inizio del round ${Number(round) + 1} non segue le regole del gioco.`);
+  }
 }
 
 /** Too long for one message. */

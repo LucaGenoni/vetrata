@@ -1,5 +1,6 @@
 /* The bridge: this page, on the PC of the Java program, lets in the phones of other networks. */
 import { openRoom } from "./p2p/p2p.mjs";
+import { viewSender } from "./patch.mjs";
 import { joinServer } from "./ws.mjs";
 
 const RETRY_SECONDS = [0, 1, 3, 6];
@@ -18,6 +19,8 @@ export function openBridge({ page, onState, onCount }) {
     let line = null;
     let hello = null;
     let refused = false;
+    let show = null;
+    let last = null;
     let gone = false;
     guest.onClose = () => {
       if (line) change(-1);
@@ -37,7 +40,8 @@ export function openBridge({ page, onState, onCount }) {
       line = next;
       line.onMessage = (message) => {
         refused = message.t === "refused";
-        guest.send(message);
+        if (message.t === "view" && show) show(last = message.view);
+        else guest.send(message);
       };
       line.onClose = () => {
         if (gone) return;
@@ -48,7 +52,12 @@ export function openBridge({ page, onState, onCount }) {
       guest.onMessage = (message) => { // what arrived before is delivered now
         // the program would close the line, and the new one would get the same message again
         if (JSON.stringify(message).length > MAX_MESSAGE) return;
+        if (message?.t === "hello" || message?.t === "again") show = viewSender((view) => guest.send(view), message.t === "again" || message.patch === true);
         if (message?.t === "hello") hello = message;
+        if (message?.t === "again") {
+          if (last) show(last);
+          return;
+        }
         line.send(message);
       };
     }

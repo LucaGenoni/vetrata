@@ -139,6 +139,10 @@
 .radio-button:focus-visible > .radio { -fx-background-color: -accent, -surface; -fx-background-insets: 0, 2; }
 .radio-button:selected > .radio > .dot { -fx-background-color: -accent; }
 
+.verdict-line.fair .label.strong { -fx-text-fill: #6fd39b; }
+.verdict-line.wrong .label.strong { -fx-text-fill: -danger; }
+.verdict-line.unknown .label.strong { -fx-text-fill: -warning; }
+
 /* Guide */
 .film { -fx-spacing: 8; -fx-padding: 14; -fx-background-color: -ground; }
 .film .wrong { -fx-text-fill: -danger; }

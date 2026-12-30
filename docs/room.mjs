@@ -1,5 +1,7 @@
 const LUCK_TIME = 3000; // a page of before does not know how to answer
 
+import { viewSender } from "./patch.mjs";
+
 /* The room as the host sees it: which phone sits where. A phone acts only for the seat it holds. */
 
 export const NAME_LENGTH = 20;
@@ -60,7 +62,7 @@ export function createSeats(host) {
     if (guests.some((guest) => guest.peer === peer) || !isToken(message.token)) return;
     const known = guests.find((guest) => guest.token === message.token);
     if (known) {
-      comeBack(known, peer);
+      comeBack(known, peer, message.patch === true);
       return;
     }
     if (started || dealing) {
@@ -73,7 +75,7 @@ export function createSeats(host) {
       return;
     }
     // The first view can arrive before join returns the seat.
-    const guest = { seat: -1, token: message.token, name, peer, view: null };
+    const guest = { seat: -1, token: message.token, name, peer, view: null, show: viewSender((view) => peer.send(view), message.patch === true) };
     sit(guest);
   }
 
@@ -90,15 +92,16 @@ export function createSeats(host) {
     early.clear();
   }
 
-  function comeBack(guest, peer) {
+  function comeBack(guest, peer, knowsPatches) {
     const old = guest.peer;
     guest.peer = peer;
+    guest.show = viewSender((view) => peer.send(view), knowsPatches);
     if (old) {
       refuse(old, "Il tuo posto è stato ripreso da un'altra pagina.");
       setTimeout(() => old.close(), 300);
     }
     peer.send({ t: "welcome", seat: guest.seat });
-    if (guest.view) peer.send({ t: "view", view: guest.view });
+    if (guest.view) guest.show(guest.view);
     if (started) host.up(guest.seat);
     proof.forEach((message) => peer.send(message));
   }
@@ -124,7 +127,7 @@ export function createSeats(host) {
       return;
     }
     guest.view = view;
-    guest.peer?.send({ t: "view", view });
+    if (guest.peer) guest.show(view);
   }
 
   return {
@@ -138,6 +141,10 @@ export function createSeats(host) {
         if (message?.t === "luck" && guest && dealing) {
           guest.luck ??= message.number;
           dealing();
+        }
+        if (message?.t === "again" && guest?.view) { // it lost something: a whole view, and from there on the changes
+          guest.show = viewSender((view) => peer.send(view), true);
+          guest.show(guest.view);
         }
         if (message?.t !== "action") return;
         const action = cleanAction(message.action);

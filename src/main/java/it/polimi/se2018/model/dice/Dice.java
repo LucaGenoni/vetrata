@@ -48,7 +48,7 @@ public class Dice implements Serializable {
     }
 
     public void rollDice(Random random) {
-        value = random.nextInt(MIN_VALUE, MAX_VALUE + 1);
+        value = MIN_VALUE + random.nextInt(MAX_VALUE);
     }
 
     /**

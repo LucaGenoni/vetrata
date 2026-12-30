@@ -1,9 +1,12 @@
 package it.polimi.se2018.web;
 
+import it.polimi.se2018.controller.GameTimes;
 import it.polimi.se2018.network.server.room.RoomSettings;
 import org.teavm.jso.JSExport;
 import org.teavm.jso.JSFunctor;
 import org.teavm.jso.JSObject;
+
+import java.time.Duration;
 
 /**
  * What the page can call, through docs/game/host.mjs.
@@ -78,8 +81,15 @@ public final class WebHost {
     private WebHost() {
     }
 
+    /**
+     * @param turn     milliseconds for a turn, 0 for the times of the game.
+     * @param comeBack milliseconds that the others wait for who is missing.
+     */
     @JSExport
-    public static PageRoom createRoom(Clock clock, ViewFunction onView) {
-        return new ExportedRoom(new WebRoom(RoomSettings.load(), new BrowserTimer(clock), onView::show));
+    public static PageRoom createRoom(Clock clock, ViewFunction onView, int turn, int comeBack) {
+        RoomSettings settings = RoomSettings.load();
+        if (turn > 0) settings = new RoomSettings(settings.maxPlayers(), settings.toStart(),
+                new GameTimes(Duration.ofMillis(turn), Duration.ofMillis(comeBack)));
+        return new ExportedRoom(new WebRoom(settings, new BrowserTimer(clock), onView::show));
     }
 }

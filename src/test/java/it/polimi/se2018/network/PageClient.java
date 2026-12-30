@@ -1,5 +1,6 @@
 package it.polimi.se2018.network;
 
+import it.polimi.se2018.fair.Luck;
 import org.json.simple.parser.JSONParser;
 import org.json.simple.parser.ParseException;
 
@@ -54,7 +55,9 @@ public class PageClient implements WebSocket.Listener {
         partial.append(data);
         if (last) {
             try {
-                messages.add((Map<?, ?>) new JSONParser().parse(partial.toString()));
+                Map<?, ?> message = (Map<?, ?>) new JSONParser().parse(partial.toString());
+                messages.add(message);
+                if ("deal".equals(message.get("t"))) webSocket.sendText("{\"t\":\"luck\",\"number\":\"" + Luck.newNumber() + "\"}", true);
             } catch (ParseException ex) {
                 throw new IllegalStateException(ex);
             }

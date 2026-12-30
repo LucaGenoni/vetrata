@@ -1,5 +1,6 @@
 package it.polimi.se2018.view.gui.gamestage;
 
+import it.polimi.se2018.fair.Verdict;
 import it.polimi.se2018.view.UIInterface;
 import it.polimi.se2018.view.gui.PlayerActions;
 import it.polimi.se2018.view.gui.state.GameState;
@@ -14,6 +15,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
 import java.util.List;
+import java.util.Locale;
 
 /**
  * The end of the game: a line for each player with all his points.
@@ -28,9 +30,10 @@ public class FinalRanking extends VBox {
     private final Podium podium;
 
     /**
+     * @param verdict   null until it is known, or for ever with a server that does not prove anything.
      * @param showBoard what to do to look at the windows again.
      */
-    public FinalRanking(GameState state, PlayerActions actions, Runnable showBoard) {
+    public FinalRanking(GameState state, Verdict verdict, PlayerActions actions, Runnable showBoard) {
         super(24);
         this.state = state;
         this.podium = state.getPodium();
@@ -40,7 +43,18 @@ public class FinalRanking extends VBox {
                 Texts.button("Torna all'inizio", actions::leaveGame));
         buttons.setAlignment(Pos.CENTER);
         getChildren().addAll(Texts.label(result(), "title"), table(),
-                Texts.label(UIInterface.TIE_RULE, "muted"), buttons);
+                Texts.label(UIInterface.TIE_RULE, "muted"), verdictLine(verdict), buttons);
+    }
+
+    /**
+     * It has its place also before the check is over, so the buttons do not move.
+     */
+    private static VBox verdictLine(Verdict verdict) {
+        VBox line = new VBox(2, Texts.label(verdict == null ? " " : verdict.title(), "strong"), Texts.label(verdict == null ? " " : verdict.text()));
+        line.getStyleClass().add("verdict-line");
+        if (verdict != null) line.getStyleClass().add(verdict.result().name().toLowerCase(Locale.ROOT));
+        line.setAlignment(Pos.CENTER);
+        return line;
     }
 
     private String result() {

@@ -32,7 +32,7 @@ import java.util.stream.Stream;
  * @author Luca Genoni
  */
 public class GameBoard {
-    static final int ROUNDS = 10;
+    public static final int ROUNDS = 10;
     private static final int TOOL_CARDS = 3;
     private static final int PUBLIC_CARDS = 3;
     private static final int WINDOWS_TO_CHOOSE = 4;

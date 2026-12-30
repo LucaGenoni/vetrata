@@ -14,6 +14,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Random;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * A room inside a web page: the players are seats and each one receives the whole view of the game at every change.
@@ -43,6 +45,8 @@ public class WebRoom implements GameListener {
             this.name = name;
         }
     }
+
+    private static final Logger LOGGER = Logger.getLogger(WebRoom.class.getName());
 
     private final RoomSettings settings;
     private final Timer timer;
@@ -145,9 +149,18 @@ public class WebRoom implements GameListener {
         player.startMove();
         if (controller != null) {
             event.setPlayerId(players.indexOf(player));
-            controller.sendEventToController(event);
+            sendToController(event);
         }
         player.endMove();
+    }
+
+    private void sendToController(EventController event) {
+        try {
+            controller.sendEventToController(event);
+        } catch (RuntimeException ex) {
+            // the same as the server does: a wrong event must not stop the game
+            LOGGER.log(Level.FINE, "Event refused", ex);
+        }
     }
 
     /**
@@ -198,6 +211,7 @@ public class WebRoom implements GameListener {
     private void showAll() {
         for (int i = 0; i < seats.length; i++)
             if (seats[i] != null) listener.show(i, new ViewWriter(seats[i].getState(), controller != null, secondsLeft()).write());
+        for (PageSeat player : players) player.getState().checkShown();
     }
 
     private Integer secondsLeft() {

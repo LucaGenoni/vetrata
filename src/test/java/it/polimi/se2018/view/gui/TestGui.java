@@ -1,5 +1,6 @@
 package it.polimi.se2018.view.gui;
 
+import it.polimi.se2018.network.client.ClientFactory;
 import it.polimi.se2018.network.PageClient;
 import it.polimi.se2018.network.discovery.FoundServer;
 import org.junit.jupiter.api.AfterEach;
@@ -428,6 +429,45 @@ class TestGui {
             ada.awaitText("Scegli la vetrata");
         } finally {
             ada.stop();
+            hosted.close();
+        }
+    }
+
+    /** Two windows and a true server: at the end each one plays the game again. */
+    @Test
+    void aGameOfTheProgramIsVerified() throws Exception {
+        HostedServer hosted = GuiDriver.newHostedServer(Duration.ofHours(1));
+        GuiDriver ada = GuiDriver.ofHost(hosted, _ -> {
+        });
+        GuiDriver bea = new GuiDriver(new ClientFactory()::createClient, () -> hosted.get() == null ? List.of()
+                : List.of(new FoundServer(InetAddress.getLoopbackAddress(), "PC", hosted.get().getSocketPort(), 0, 1)));
+        try {
+            ada.press("Ospita una partita");
+            GuiDriver.await(() -> ada.hasButton("Entra"));
+            ada.write("Ada");
+            ada.press("Entra");
+            ada.awaitText("Ada (tu)");
+            bea.chooseServer(0);
+            GuiDriver.await(() -> bea.hasButton("Entra"));
+            bea.write("Bea");
+            bea.press("Entra");
+            ada.press("Comincia la partita");
+            for (GuiDriver player : List.of(ada, bea)) {
+                player.awaitText("Scegli la vetrata");
+                player.click(".card.selectable", 0);
+            }
+            GuiDriver.await(() -> ada.hasButton("Passa il turno") || bea.hasButton("Passa il turno"));
+            while (!ada.shows("Punti totali")) {
+                AutoPlayer.playTurn(ada);
+                AutoPlayer.playTurn(bea);
+            }
+            for (GuiDriver player : List.of(ada, bea)) {
+                player.awaitText("Partita verificata");
+                assertClean(player);
+            }
+        } finally {
+            ada.stop();
+            bea.stop();
             hosted.close();
         }
     }

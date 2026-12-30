@@ -5,9 +5,11 @@ import { changes } from "./changes.mjs";
 import { collector, createFairHost, createWitness, split } from "./fair.mjs";
 import { openGuide } from "./guide.mjs";
 import { joinByHand, joinRoom, keepAwake, linkKind, openRoom } from "./p2p/p2p.mjs";
-import { report } from "./p2p/report.mjs";
+import { note, report } from "./p2p/report.mjs";
 import { qrMatrix } from "./p2p/qr.mjs";
 import { cleanName, createSeats, NAME_LENGTH } from "./room.mjs";
+import { viewReceiver } from "./patch.mjs";
+import { isTableRight } from "./table.mjs";
 import { sampleWindow } from "./pieces.mjs";
 import { createTable } from "./view.mjs";
 import { findServer, joinServer } from "./ws.mjs";
@@ -427,7 +429,8 @@ async function connect(current) {
     else if (reason === "closed") roomClosed(current);
     else lost(current);
   };
-  peer.send({ t: "hello", name: current.name, token: myToken() });
+  current.viewOf = viewReceiver();
+  peer.send({ t: "hello", name: current.name, token: myToken(), patch: true });
 }
 
 async function replyByHand(current, onState) {
@@ -452,7 +455,7 @@ function hear(current, message) {
     const proof = (current.collect ??= collector())(message);
     if (proof) {
       clearTimeout(current.noProof);
-      judge(proof, current.seat);
+      judge(proof, proof.by === "program" ? lastView.me : current.seat); // there the seats are the places of the game
     }
   } else if (message?.t === "welcome") {
     current.seat = message.seat;
@@ -461,11 +464,13 @@ function hear(current, message) {
     store.set("sessionStorage", "inside", placeOf(current));
     setBanner();
     app.inert = false;
-  } else if (message?.t === "view" && message.view) {
-    if (message.view.phase === "lobby" && lastView?.phase === "end") witness.forget();
-    witness.saw(message.view);
-    receive(message.view);
-    if (message.view.phase === "end" && witness.isWaiting) {
+  } else if (message?.t === "view" || message?.t === "patch") {
+    const view = wholeView(current, message);
+    if (!view) return;
+    if (view.phase === "lobby" && lastView?.phase !== "lobby") witness.forget(); // another game: the host asks for the number after this
+    witness.saw(view);
+    receive(view);
+    if (view.phase === "end" && witness.isWaiting) {
       clearTimeout(current.noProof);
       current.noProof = setTimeout(() => { if (session === current) judge(null); }, PROOF_TIME);
     }
@@ -486,6 +491,29 @@ function hear(current, message) {
     if (inside) failure("La partita è finita per te", text, button("Torna all'inizio", leave));
     else home(text);
   }
+}
+
+/**
+ * The changes put on the view of before. At each round the table is compared with the one of the host: if something was
+ * lost on the way this page asks for everything again.
+ * @returns null while the whole view is awaited.
+ */
+function wholeView(current, message) {
+  if (message.t === "view") current.asked = false;
+  if (current.asked) return null;
+  let view = null;
+  try {
+    view = current.viewOf(message);
+  } catch (error) {
+    console.warn(error);
+  }
+  if (view && isTableRight(view)) return view;
+  note(`tavolo diverso${view?.check ? ` al round ${view.check.round + 1}` : ""}`);
+  if (message.t === "view") return view; // it is all that the host knows
+  witness.doubt();
+  current.asked = true;
+  current.peer.send({ t: "again" });
+  return null;
 }
 
 /** To enter again by itself after a reload, but only in the same game. */
@@ -554,6 +582,7 @@ function askNewInvite() {
 
 /** The program on the PC opens a new game after each one. */
 function enterAgain() {
+  witness?.forget();
   const { name, peer, sleep } = session;
   session = null;
   peer?.close();

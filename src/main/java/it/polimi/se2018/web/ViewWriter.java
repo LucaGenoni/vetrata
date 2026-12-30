@@ -45,6 +45,7 @@ public record ViewWriter(GameState state, boolean dealt, Integer secondsLeft) {
         view.put("score", score());
         view.put("breakOwner", state.isOnBreak() ? state.getBreakOwner() : null);
         view.put("podium", podium());
+        view.put("check", state.getCheck() == null ? null : Map.of("round", state.getCheck().getRound(), "sum", state.getCheck().getSum()));
         return JsonWriter.write(view);
     }
 

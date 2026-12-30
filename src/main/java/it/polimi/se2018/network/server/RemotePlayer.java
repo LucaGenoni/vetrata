@@ -6,6 +6,7 @@ import it.polimi.se2018.list_event.event_received_by_server.event_for_game.Event
 import it.polimi.se2018.list_event.event_received_by_server.event_for_server.EventPreGame;
 import it.polimi.se2018.list_event.event_received_by_server.event_for_server.EventPreGameVisitor;
 import it.polimi.se2018.list_event.event_received_by_server.event_for_server.event_pre_game.LoginRequest;
+import it.polimi.se2018.list_event.event_received_by_server.event_for_server.event_pre_game.LuckAnswer;
 import it.polimi.se2018.list_event.event_received_by_server.event_for_server.event_pre_game.StartRequest;
 import it.polimi.se2018.list_event.event_received_by_view.EventClient;
 import it.polimi.se2018.network.server.room.GameRoom;
@@ -177,6 +178,12 @@ public abstract class RemotePlayer implements ServerVisitor, EventPreGameVisitor
     public void visit(StartRequest event) {
         GameRoom joined = getRoom();
         if (joined != null) joined.startNow(this);
+    }
+
+    @Override
+    public void visit(LuckAnswer event) {
+        GameRoom joined = getRoom();
+        if (joined != null) joined.addNumber(this, event.getNumber());
     }
 
     @Override

@@ -14,9 +14,11 @@ few seconds the messages go through the broker too, encrypted with a key that on
 The public STUN servers of Google and Cloudflare tell each device its own address; who plays together can see the
 address of the others.
 
-Who opens the room could cheat with a modified page, so at the end every page checks the game (`docs/fair.mjs`): the
-dice come from a number of each player, and the whole list of moves is played again with the same Java code and
-compared with what the page saw. It can't find out who looks at the hidden cards on his own device.
+Who hosts could cheat with a modified program, so at the end every client checks the game (`docs/fair.mjs` for the
+page, the package `fair` for the others): the dice come from a number of each player, and the whole list of moves is
+played again with the same Java code and compared with what the client saw. At the beginning of each round the table is
+compared too, so a change lost on the way is found and repaired. Nobody can find out who looks at the hidden cards on
+his own device.
 
 ## Run
 
@@ -63,7 +65,7 @@ the game board to the players, Factory for the dice and the clients.
 
 ## Tests
 
-`mvn test` runs 377 tests in about 50 seconds. One of them plays 300 random games, with right and wrong moves, and
+`mvn test` runs 403 tests in about two minutes. One of them plays 300 random games, with right and wrong moves, and
 after each move checks that every die is there once, that dice with the same color or value never touch, and that every client
 sees the same game as the server. The points are counted a second time in another way. Another test plays two games at
 the same time through RMI and sockets, and another one mixes them with two web pages. `scripts/web-test.mjs` plays

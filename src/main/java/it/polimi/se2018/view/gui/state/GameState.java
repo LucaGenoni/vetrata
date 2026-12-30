@@ -1,16 +1,18 @@
 package it.polimi.se2018.view.gui.state;
 
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.GameBreak;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.TableCheck;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_controller.TurnOptions;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.ViewModelVisitor;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.notify_connection.UpdatePlayerConnectionDuringGame;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.notify_connection.UpdatePlayerConnectionSetUp;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.setup.*;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.update_game.*;
+import it.polimi.se2018.model.TableText;
 import it.polimi.se2018.model.dice.DiceStack;
 
-import java.util.concurrent.TimeUnit;
 import java.util.*;
+import java.util.concurrent.TimeUnit;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -21,6 +23,8 @@ import java.util.stream.Stream;
  * Every update stands on its own, so the events can arrive in any order, as when a player comes back.
  */
 public class GameState implements ViewModelVisitor {
+
+    private static final Notice WRONG_TABLE = new Notice("Il tavolo non coincide con quello di chi ospita: esci e rientra con lo stesso nome.", Notice.Kind.WARNING);
 
     private int me;
     private final List<PlayerState> players = new ArrayList<>();
@@ -56,6 +60,8 @@ public class GameState implements ViewModelVisitor {
     private TurnOptions.Back back = TurnOptions.Back.NONE;
     private boolean enough;
     private Notice notice = Notice.NOTHING;
+    private TableCheck lastCheck;
+    private boolean tableWrong;
 
     //------------------------------------------------------------------------------------------------------------------
     // FLOW OF THE GAME
@@ -666,6 +672,54 @@ public class GameState implements ViewModelVisitor {
     }
 
     public Notice getNotice() {
-        return notice;
+        return tableWrong && notice.kind() != Notice.Kind.ERROR ? WRONG_TABLE : notice;
+    }
+
+    //------------------------------------------------------------------------------------------------------------------
+    // CHECK OF THE TABLE
+    //------------------------------------------------------------------------------------------------------------------
+
+    /**
+     * The changes come one by one: at each round the table must be the one of the model.
+     */
+    public void check(TableCheck event) {
+        lastCheck = event;
+        tableWrong = !event.getSum().equals(TableText.sum(tableText()));
+    }
+
+    /**
+     * @return the check of this very moment, null if something else has come after it.
+     */
+    public TableCheck getCheck() {
+        return lastCheck;
+    }
+
+    /**
+     * To be called when the state has been shown: what comes next is no longer the table of the check.
+     */
+    public void checkShown() {
+        lastCheck = null;
+    }
+
+    /**
+     * @return what is on the table, as in {@link TableText}.
+     */
+    public String tableText() {
+        return TableText.write(diceText(draftPool), roundTrack.stream().map(GameState::diceText).toList(),
+                toolCards.stream().map(CardState::amount).toList(),
+                players.stream().map(player -> TableText.player(player.tokens(), cellsText(player.window()))).toList());
+    }
+
+    private static String cellsText(WindowState window) {
+        return window == null ? "" : window.rows().stream().flatMap(List::stream)
+                .map(cell -> cell.die() == null ? TableText.emptyCell() : dieText(cell.die())).collect(Collectors.joining());
+    }
+
+    private static String diceText(List<Die> dice) {
+        return dice.stream().map(GameState::dieText).collect(Collectors.joining());
+    }
+
+    private static String dieText(Die die) {
+        return TableText.die(die.color(), die.value());
     }
 }

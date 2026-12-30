@@ -1,7 +1,10 @@
 package it.polimi.se2018.network;
 
+import it.polimi.se2018.fair.Luck;
 import it.polimi.se2018.list_event.event_received_by_server.EventServer;
+import it.polimi.se2018.list_event.event_received_by_server.event_for_server.event_pre_game.LuckAnswer;
 import it.polimi.se2018.list_event.event_received_by_view.EventClient;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.LuckRequest;
 import it.polimi.se2018.network.server.RemotePlayer;
 import it.polimi.se2018.network.server.Server;
 
@@ -40,6 +43,7 @@ class FakePlayer extends RemotePlayer {
             throw new IllegalStateException(ex);
         }
         received.add(event);
+        if (event instanceof LuckRequest) send(new LuckAnswer(Luck.newNumber()));
     }
 
     @Override

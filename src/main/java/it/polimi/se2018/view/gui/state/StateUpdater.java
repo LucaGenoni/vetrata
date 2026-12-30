@@ -5,6 +5,9 @@ import it.polimi.se2018.list_event.event_received_by_view.ViewVisitor;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.EventClientFromController;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.ViewControllerVisitor;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.*;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.GameProof;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.LuckRequest;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.TableCheck;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_controller.*;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_input.*;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.EventClientFromModel;
@@ -51,6 +54,21 @@ public class StateUpdater implements ViewVisitor, ViewControllerVisitor {
     @Override
     public void visit(GameBreak event) {
         state.setBreak(event.getOwner());
+    }
+
+    @Override
+    public void visit(LuckRequest event) {
+        // up to who can answer
+    }
+
+    @Override
+    public void visit(TableCheck event) {
+        state.check(event);
+    }
+
+    @Override
+    public void visit(GameProof event) {
+        // up to who remembers the game
     }
 
     @Override

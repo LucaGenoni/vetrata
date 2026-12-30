@@ -1,7 +1,5 @@
 package it.polimi.se2018.controller;
 
-import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.GameBreak;
-import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.Countdown;
 import it.polimi.se2018.exception.GameException;
 import it.polimi.se2018.exception.gameboard_exception.CurrentPlayerException;
 import it.polimi.se2018.exception.gameboard_exception.player_state_exception.AlreadyPlaceANewDiceException;
@@ -10,11 +8,15 @@ import it.polimi.se2018.list_event.event_received_by_server.event_for_game.Contr
 import it.polimi.se2018.list_event.event_received_by_server.event_for_game.EventController;
 import it.polimi.se2018.list_event.event_received_by_server.event_for_game.event_controller.*;
 import it.polimi.se2018.list_event.event_received_by_view.EventClient;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.Countdown;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.GameBreak;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.TableCheck;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_controller.*;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_input.SelectInitialWindowPatternCard;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_input.SelectToolCard;
 import it.polimi.se2018.model.GameBoard;
 import it.polimi.se2018.model.Player;
+import it.polimi.se2018.model.TableText;
 import it.polimi.se2018.model.UpdaterView;
 import it.polimi.se2018.model.card.ToolCard;
 import it.polimi.se2018.model.card.window_pattern_card.WindowPatternCard;
@@ -312,6 +314,7 @@ public class Controller implements ControllerVisitor {
     private void beginTurn() {
         turnCounter++;
         turnTime = times.turn();
+        if (gameBoard.getCurrentTurn() == 1) checkTable();
         playTurn();
     }
 
@@ -336,6 +339,14 @@ public class Controller implements ControllerVisitor {
         sendOptions();
         send(current, new StartPlayerTurn(turnCounter));
         if (move != null) continueMove(current);
+    }
+
+    /**
+     * The players received only what changed: here is how the table must be now.
+     */
+    private void checkTable() {
+        String sum = TableText.sum(TableText.of(gameBoard));
+        sendToAll(_ -> new TableCheck(gameBoard.getCurrentRound(), sum));
     }
 
     private void turnExpired() {
@@ -365,6 +376,7 @@ public class Controller implements ControllerVisitor {
     private void endGame() {
         ended = true;
         timer.stop();
+        if (gameBoard.isOver()) checkTable();
         sendToAll(i -> new EndGame());
         listener.gameEnded();
     }

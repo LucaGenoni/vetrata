@@ -21,8 +21,8 @@ const DEFAULTS = {
   silence: 8000, // Without any sign for this long, the other side is gone.
 };
 const BEAT = 2000;
-const RELAY_BEAT = 4000;
-const RELAY_SILENCE = 20000;
+const RELAY_BEAT = 8000;
+const RELAY_SILENCE = 26000;
 const MAX_MESSAGE = 64 * 1024;
 const MAX_WAITING_MESSAGES = 100;
 const MAX_PENDING = 4;
@@ -266,6 +266,7 @@ class Connection {
     if (returned || now - this.#ticked > 3 * this.#beatTime) this.#heard = Math.max(this.#heard, now - this.#silence + 2 * this.#beatTime);
     this.#ticked = now;
     if (now - this.#heard > this.#silence) this.end("lost");
+    else if (this.#relayed && !returned) this.#channel.beat(this.#beatTime);
     else this.#sendRaw("p");
   }
 
@@ -390,7 +391,7 @@ export async function openRoom({ onPeer, onState, ...settings } = {}) {
 
   async function publishAnswer(id, session) {
     if (session.answered && !session.connection.isEnded) {
-      await publish(id, session, { d: await toCode(session.connection.describe()), k: session.pair?.key });
+      await publish(id, session, { d: await toCode(session.connection.describe()), r: session.pair?.key });
     }
   }
 
@@ -412,7 +413,7 @@ export async function openRoom({ onPeer, onState, ...settings } = {}) {
       note("un ospite ha trovato la stanza");
       session = { connection: new Connection(options), heard: number, sent: 0, answered: false };
       sessions.set(id, session);
-      welcome(id, session, description, message.k);
+      welcome(id, session, description, message.r);
       return;
     }
     // A repeated or old message changes nothing; a newer one asks for the answer again.
@@ -578,7 +579,7 @@ export async function joinRoom(link, { onState, ...settings } = {}) {
 
   async function publishOffer() {
     if (connection.isEnded || connection.isRelayed || !brokers.some((broker) => broker.up)) return;
-    const message = { s: id, n: ++sent, d: await toCode(connection.describe()), k: pair.key };
+    const message = { s: id, n: ++sent, d: await toCode(connection.describe()), r: pair.key };
     const sealed = await envelope.seal(envelope.toHost, message);
     for (const broker of brokers) broker.publish(envelope.toHost, sealed);
   }
@@ -597,7 +598,7 @@ export async function joinRoom(link, { onState, ...settings } = {}) {
       answered = true;
       note("la stanza ha risposto");
       guarded(onState, TEXT.connecting);
-      if (typeof message.k === "string") timers.push(setTimeout(() => goRound(message.k).catch(() => {}), options.relayAfter));
+      if (typeof message.r === "string") timers.push(setTimeout(() => goRound(message.r).catch(() => {}), options.relayAfter));
       timers.push(setTimeout(() => connection.end("lost", "blocked"), options.connectTimeout));
     }
     await connection.acceptAnswer(description);
@@ -636,7 +637,8 @@ export async function joinRoom(link, { onState, ...settings } = {}) {
   try {
     await connection.offer();
     connection.onCandidate = later(publishOffer);
-    timers.push(setInterval(() => publishOffer().catch(() => {}), 2000));
+    let ticks = 0; // often at the beginning, then the room is probably asleep
+    timers.push(setInterval(() => { if (++ticks < 6 || ticks % 3 === 0) publishOffer().catch(() => {}); }, 2000));
     timers.push(setTimeout(() => answered || connection.end("lost", reached ? "silent" : "offline"), options.roomTimeout));
     timers.push(setTimeout(() => answered || connection.isEnded || guarded(onState, TEXT.slow), options.slowRoom));
     tryNextBroker();

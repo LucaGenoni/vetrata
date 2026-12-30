@@ -1,7 +1,8 @@
 package it.polimi.se2018.view.gui;
 
 import it.polimi.se2018.exception.network_exception.server.ServerStartException;
-import it.polimi.se2018.view.gui.gamestage.Guide;
+import it.polimi.se2018.fair.GameWitness;
+import it.polimi.se2018.fair.Verdict;
 import it.polimi.se2018.list_event.event_received_by_server.event_for_game.EventController;
 import it.polimi.se2018.list_event.event_received_by_server.event_for_game.event_controller.*;
 import it.polimi.se2018.list_event.event_received_by_server.event_for_server.event_pre_game.LoginRequest;
@@ -14,6 +15,7 @@ import it.polimi.se2018.network.discovery.ServerSearch;
 import it.polimi.se2018.view.UIInterface;
 import it.polimi.se2018.view.gui.gamestage.FinalRanking;
 import it.polimi.se2018.view.gui.gamestage.GuiGame;
+import it.polimi.se2018.view.gui.gamestage.Guide;
 import it.polimi.se2018.view.gui.gamestage.WindowChoice;
 import it.polimi.se2018.view.gui.stage.ConfirmBox;
 import it.polimi.se2018.view.gui.stage.Invite;
@@ -54,6 +56,8 @@ public class ControllerGUI extends StateUpdater implements UIInterface, PlayerAc
     private final Timeline clock = new Timeline();
 
     private ServerConnection connection;
+    private final GameWitness witness = new GameWitness(event -> connection.send(event), verdict -> Platform.runLater(() -> judge(verdict)));
+    private Verdict verdict;
     private String nickname;
     private int idGame;
     private boolean hosting;
@@ -122,14 +126,21 @@ public class ControllerGUI extends StateUpdater implements UIInterface, PlayerAc
         Platform.runLater(() -> receive(event));
     }
 
+    private void judge(Verdict found) {
+        verdict = found;
+        if (inGame) refresh();
+    }
+
     private void receive(EventClient event) {
         event.acceptGeneric(this);
+        witness.receive(event);
         if (inGame) refresh();
     }
 
     public void sendEventToNetwork(EventController event) {
         event.setPlayerId(state.getMe());
         event.setIdGame(idGame);
+        witness.sent(event);
         connection.sendEventToNetwork(event);
     }
 
@@ -156,7 +167,7 @@ public class ControllerGUI extends StateUpdater implements UIInterface, PlayerAc
      */
     private void refresh() {
         if (state.getPodium() != null && !lookingAtBoard) {
-            show(new FinalRanking(state, this, () -> lookAtBoard(true)));
+            show(new FinalRanking(state, verdict, this, () -> lookAtBoard(true)));
         } else if (state.isStarted() || state.isEnded()) {
             board.update(state);
             show(board);
@@ -258,6 +269,7 @@ public class ControllerGUI extends StateUpdater implements UIInterface, PlayerAc
     private void newGame(String chosenName) {
         nickname = chosenName;
         idGame = 0;
+        verdict = null;
         state = new GameState();
         lookingAtBoard = false;
         windowChoice = new WindowChoice(this);

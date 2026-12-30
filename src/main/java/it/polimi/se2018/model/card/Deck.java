@@ -47,7 +47,8 @@ public class Deck {
 
     private <T> Deque<T> shuffle(Collection<T> cards) {
         List<T> shuffled = new ArrayList<>(cards);
-        Collections.shuffle(shuffled, random);
+        // written here because the libraries do it in different ways, and a game must be the same everywhere
+        for (int i = shuffled.size(); i > 1; i--) Collections.swap(shuffled, i - 1, random.nextInt(i));
         return new ArrayDeque<>(shuffled);
     }
 

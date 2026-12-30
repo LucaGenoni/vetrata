@@ -1,12 +1,7 @@
 package it.polimi.se2018.view.cli;
 
-import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.GameBreak;
-import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.Countdown;
-import it.polimi.se2018.network.client.AbstractClient;
-import it.polimi.se2018.network.client.ClientFactory;
-import it.polimi.se2018.network.discovery.FoundServer;
-import it.polimi.se2018.network.discovery.ServerFinder;
-import it.polimi.se2018.network.discovery.ServerSearch;
+import it.polimi.se2018.fair.GameWitness;
+import it.polimi.se2018.fair.Verdict;
 import it.polimi.se2018.list_event.event_received_by_server.event_for_game.EventController;
 import it.polimi.se2018.list_event.event_received_by_server.event_for_game.event_controller.*;
 import it.polimi.se2018.list_event.event_received_by_server.event_for_server.event_pre_game.LoginRequest;
@@ -16,7 +11,12 @@ import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.ViewControllerVisitor;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.AskLogin;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.ConnectionDown;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.Countdown;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.GameBreak;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.GameProof;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.LoginResponse;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.LuckRequest;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.TableCheck;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_controller.*;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_input.*;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.EventClientFromModel;
@@ -25,6 +25,11 @@ import it.polimi.se2018.list_event.event_received_by_view.event_from_model.notif
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.notify_connection.UpdatePlayerConnectionSetUp;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.setup.*;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.update_game.*;
+import it.polimi.se2018.network.client.AbstractClient;
+import it.polimi.se2018.network.client.ClientFactory;
+import it.polimi.se2018.network.discovery.FoundServer;
+import it.polimi.se2018.network.discovery.ServerFinder;
+import it.polimi.se2018.network.discovery.ServerSearch;
 import it.polimi.se2018.view.UIInterface;
 import org.fusesource.jansi.AnsiConsole;
 
@@ -58,6 +63,7 @@ public class CliController implements UIInterface, ViewVisitor, ViewControllerVi
     // platform thread: an interrupt must stop the wait for a line, not close the socket in use
     private final ExecutorService questions = Executors.newSingleThreadExecutor(task -> new Thread(task, "Questions"));
 
+    private final GameWitness witness = new GameWitness(event -> this.client.sendEventToController(event), this::judge);
     private volatile AbstractClient client;
     private volatile CliGame game = new CliGame();
     private Future<?> question;
@@ -77,10 +83,10 @@ public class CliController implements UIInterface, ViewVisitor, ViewControllerVi
     }
 
     public static void main(String[] args) {
-        new CliController().start();
+        new CliController().begin();
     }
 
-    private synchronized void start() {
+    synchronized void begin() {
         out.println(CliMessage.splash());
         ask(this::connect);
     }
@@ -302,7 +308,15 @@ public class CliController implements UIInterface, ViewVisitor, ViewControllerVi
             packet.setPlayerId(known.myIndex);
             packet.setIdGame(known.id);
         });
+        synchronized (witness) {
+            witness.sent(packet);
+        }
         client.sendEventToController(packet);
+    }
+
+    private void judge(Verdict verdict) {
+        String text = verdict.title() + ". " + verdict.text();
+        out.println("\n" + (verdict.result() == Verdict.Result.FAIR ? CliMessage.success(text) : CliMessage.error(text)));
     }
 
     private void chooseInitialWindow() {
@@ -379,6 +393,24 @@ public class CliController implements UIInterface, ViewVisitor, ViewControllerVi
     @Override
     public synchronized void showEventView(EventClient event) {
         event.acceptGeneric(this);
+        synchronized (witness) {
+            witness.receive(event);
+        }
+    }
+
+    @Override
+    public void visit(LuckRequest event) {
+        // the witness answers
+    }
+
+    @Override
+    public void visit(TableCheck event) {
+        // the witness has its own table, made with the same changes
+    }
+
+    @Override
+    public void visit(GameProof event) {
+        // the witness plays the game again
     }
 
     @Override

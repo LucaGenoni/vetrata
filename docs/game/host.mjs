@@ -39,9 +39,10 @@ function toJson(action) {
 /**
  * @param onView called with (seat, view) for every seat at every change.
  * @param clock  replaces the clock of the browser in the tests.
+ * @param times  milliseconds of a turn and of the wait for who is missing, if they are not the ones of the game.
  * @param engine "wasm" or "js", by default the best one that works.
  */
-export async function createHost({ onView, clock = browserClock, engine }) {
+export async function createHost({ onView, clock = browserClock, engine, times: [turn, comeBack] = [0, 0] }) {
   const { createRoom } = await loadEngine(engine);
   const room = createRoom(clock, (seat, json) => {
     try {
@@ -49,7 +50,7 @@ export async function createHost({ onView, clock = browserClock, engine }) {
     } catch (error) {
       console.error(error); // a page that fails must not stop the game of the others
     }
-  });
+  }, turn, comeBack);
   // in Java a missing seat would become the number 0
   const withSeat = (call) => (seat, ...values) => {
     if (Number.isInteger(seat)) call(seat, ...values);
