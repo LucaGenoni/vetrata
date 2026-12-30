@@ -1,0 +1,34 @@
+{
+  "name": "Pergola",
+  "difficult": 5,
+  "board": [
+    [
+      "1",
+      "false",
+      "false",
+      "6",
+      "false"
+    ],
+    [
+      "Green",
+      "Red",
+      "2",
+      "Blue",
+      "2"
+    ],
+    [
+      "2",
+      "Blue",
+      "5",
+      "Red",
+      "Green"
+    ],
+    [
+      "false",
+      "6",
+      "false",
+      "false",
+      "1"
+    ]
+  ]
+}

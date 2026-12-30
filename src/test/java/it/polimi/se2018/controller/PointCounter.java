@@ -15,6 +15,9 @@ import java.util.stream.IntStream;
  */
 final class PointCounter {
     private static final int[] POINTS = {6, 5, 5, 4, 2, 2, 2, 5, 1, 4};
+    /** The secret objectives of 5 and 6 players, from the one with id 5: a cell is row * 5 + column. */
+    private static final int[][] SECRET_CELLS = {
+            {0, 4, 15, 19}, {5, 9, 10, 14}, {2, 7, 12, 17}, {6, 8, 11, 13}, {3, 7, 11, 15}, {1, 7, 13, 19}};
 
     private PointCounter() {
     }
@@ -29,7 +32,9 @@ final class PointCounter {
             if (die != null) all.add(die);
         }
         int total = player.getFavorToken() - (20 - all.size());
-        for (Dice die : all) if (die.getColor() == player.getPrivateObject().getDiceColor()) total += die.getValue();
+        int secret = player.getPrivateObject().getId();
+        if (secret < 5) for (Dice die : all) total += die.getColor().ordinal() == secret ? die.getValue() : 0;
+        else for (int cell : SECRET_CELLS[secret - 5]) total += dice[cell / 5][cell % 5] == null ? 0 : dice[cell / 5][cell % 5].getValue();
         for (int id : publicCards) total += POINTS[id] * times(id, dice, all);
         return total;
     }

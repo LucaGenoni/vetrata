@@ -25,7 +25,7 @@ const RELAY_BEAT = 8000;
 const RELAY_SILENCE = 26000;
 const MAX_MESSAGE = 64 * 1024;
 const MAX_WAITING_MESSAGES = 100;
-const MAX_PENDING = 4;
+const MAX_PENDING = 8; // five guests of a full room can arrive all together
 const MAX_PEERS = 12; // More than the players: a guest who comes back may overlap with the lost connection.
 const MAX_REMEMBERED = 1000;
 

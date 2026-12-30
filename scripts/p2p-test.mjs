@@ -140,6 +140,18 @@ const tests = {
     return `connected in ${ja.ms} and ${jb.ms} ms, 1000 echoes in ${inOrder} ms, reload noticed in ${noticed} ms, back in ${again.ms} ms, link ${link.length - PAGE.length} characters after the address`;
   },
 
+  async "a full room of six: five guests arrive all together"() {
+    const host = await open(chrome);
+    const many = [];
+    for (let i = 0; i < 5; i++) many.push(await open(guests));
+    const link = await host.evaluate(() => globalThis.host());
+    const joined = await Promise.all(many.map((guest) => guest.evaluate((l) => join(l), link)));
+    check(joined.every((answer) => !answer.error), joined);
+    await Promise.all(many.map((guest) => guest.evaluate(() => { peer.send({ echo: "here" }); return wait(() => mine.length === 1); })));
+    await host.evaluate(() => room.close());
+    return `connected in at most ${Math.max(...joined.map(({ ms }) => ms))} ms`;
+  },
+
   async "a guest that disappears without closing is noticed"() {
     const host = await open(chrome);
     const a = await open(guests);
@@ -286,17 +298,17 @@ const tests = {
       const real = RTCPeerConnection.prototype.setRemoteDescription;
       // The channel cannot open: the answer is never applied.
       RTCPeerConnection.prototype.setRemoteDescription = async () => {};
-      const all = await Promise.all(Array.from({ length: 6 }, () =>
+      const all = await Promise.all(Array.from({ length: 10 }, () =>
         p2p.joinRoom(l, { ...options, connectTimeout: 3000 }).then(() => "in", (e) => e.code + ": " + e.message)));
       RTCPeerConnection.prototype.setRemoteDescription = real;
       return all;
     }, link);
     check(results.filter((r) => r.startsWith("full")).length === 2, results);
-    check(results.filter((r) => r.startsWith("blocked") && r.includes("hotspot")).length === 4, results);
+    check(results.filter((r) => r.startsWith("blocked") && r.includes("hotspot")).length === 8, results);
     await host.evaluate(() => wait(() => states.at(-1).includes("hotspot")));
     const b = await open(guests);
     check(!(await b.evaluate((l) => join(l), link)).error, "the room is free again");
-    return "2 of 6 refused, 4 with the advice";
+    return "2 of 10 refused, 8 with the advice";
   },
   async "relay: no direct way, a broker that loses messages, long texts"() {
     const [host, a, b] = [await open(chrome), await open(guests), await open(guests)];

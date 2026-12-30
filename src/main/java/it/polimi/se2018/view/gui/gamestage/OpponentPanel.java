@@ -4,9 +4,13 @@ import it.polimi.se2018.view.gui.state.Die;
 import it.polimi.se2018.view.gui.state.GameState;
 import it.polimi.se2018.view.gui.state.PlayerState;
 import javafx.scene.control.Label;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+
+import java.util.List;
 
 /**
  * What the player sees of an opponent.
@@ -15,23 +19,41 @@ class OpponentPanel extends VBox {
 
     private static final double HAND = 44;
     private static final double WIDTH = 276;
+    private static final double COMPACT_WIDTH = 138;
+    private static final double COMPACT_CELL = 20;
+    private static final double COMPACT_HAND = 22;
 
     private final int index;
     private final Label name = Texts.label("", "name");
     private final Label standing = Texts.label("", "standing");
-    private final VBox facts = new VBox(6);
-    private final WindowView window = new WindowView(WindowView.SMALL).withoutHeader();
+    private final Pane facts;
+    private final WindowView window;
+    private final double handSize;
 
-    OpponentPanel(int index) {
+    /**
+     * @param compact true to take little room: the facts go under the window.
+     */
+    OpponentPanel(int index, boolean compact) {
         super(4);
         this.index = index;
+        facts = compact ? new FlowPane(4, 2) : new VBox(6);
+        window = new WindowView(compact ? COMPACT_CELL : WindowView.SMALL).withoutHeader();
+        handSize = compact ? COMPACT_HAND : HAND;
         getStyleClass().add("player");
-        setMinWidth(WIDTH);
-        setMaxWidth(WIDTH);
+        if (compact) getStyleClass().add("compact");
+        double width = compact ? COMPACT_WIDTH : WIDTH;
+        setMinWidth(width);
+        setMaxWidth(width);
         name.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(name, Priority.ALWAYS);
         standing.setMinWidth(USE_PREF_SIZE);
-        getChildren().addAll(new HBox(8, name, standing), new HBox(8, window, facts));
+        if (compact) {
+            ((FlowPane) facts).setPrefWrapLength(COMPACT_WIDTH - 16);
+            facts.setMinHeight(COMPACT_HAND);
+            getChildren().addAll(name, standing, window, facts);
+        } else {
+            getChildren().addAll(new HBox(8, name, standing), new HBox(8, window, facts));
+        }
     }
 
     /**
@@ -48,8 +70,13 @@ class OpponentPanel extends VBox {
         facts.getChildren().setAll(Texts.badge(Texts.count(player.tokens(), "segnalino", "segnalini"), "quiet"));
         if (!state.isOnline(index)) facts.getChildren().add(Texts.badge("Assente", "offline"));
         else if (state.isPlaying(index)) facts.getChildren().add(Texts.badge("Di turno", "turn"));
-        if (!player.hand().isEmpty()) facts.getChildren().add(Texts.label("In mano", "in-hand"));
-        for (Die die : player.hand()) facts.getChildren().add(new DieView(die, HAND));
+        if (!player.hand().isEmpty()) {
+            // together, so the die never goes on a line without its words
+            HBox hand = new HBox(4, Texts.label("In mano", "in-hand"));
+            for (Die die : player.hand()) hand.getChildren().add(new DieView(die, handSize));
+            if (facts instanceof VBox) facts.getChildren().addAll(List.copyOf(hand.getChildren()));
+            else facts.getChildren().add(hand);
+        }
         window.update(player.window(), (_, _) -> false);
     }
 }

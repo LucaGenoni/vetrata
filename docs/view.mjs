@@ -291,7 +291,7 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
     return [
       el("h2", {}, card.name),
       el("div", { class: "note-buttons" }, button("Chiudi", () => look(null), { class: "quiet", "data-key": "close-note" }),
-        chosen.kind === "goal" && !card.color && button(panel === "opponents" ? "La tua" : "Avversari",
+        chosen.kind === "goal" && !card.secret && button(panel === "opponents" ? "La tua" : "Avversari",
           () => show(panel === "opponents" ? "" : "opponents", true), { class: "quiet", "data-key": "note-opponents" })),
       el("p", {}, card.description.replaceAll("\n", ". ")),
       el("p", { class: "facts-line" }, factsOf(chosen.kind, chosen.index)),
@@ -319,9 +319,9 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
   }
 
   function objectiveFacts(index) {
-    const { color, points } = view.objectives[index];
+    const { secret, points } = view.objectives[index];
     const now = view.phase === "windows" ? null : view.score?.objectives[index];
-    if (color) return now == null ? "È il tuo obiettivo segreto." : `È segreto. Adesso ti dà ${count(now, "punto", "punti")}.`;
+    if (secret) return now == null ? "È il tuo obiettivo segreto." : `È segreto. Adesso ti dà ${count(now, "punto", "punti")}.`;
     if (now == null) return "È uguale per tutti i giocatori.";
     return `Adesso: ${count(timesReached(index), "volta", "volte")} × ${count(points, "punto", "punti")} = ${now}.`;
   }
@@ -338,8 +338,8 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
     return el("button", { type: "button", class: "stamp-list", "data-key": "open-opponents", "aria-expanded": String(panel === "opponents"),
       "aria-label": "Guarda gli avversari", onclick: () => show(panel === "opponents" ? "" : "opponents") },
     all.map(({ player, index }) => el("span", { class: `rival${player.playing ? " now" : ""}${player.online ? "" : " away"}` },
-      // three names do not fit next to each other
-      el("span", { class: "rival-name" }, all.length > 1 ? [...player.name].slice(0, 5).join("") : player.name),
+      // three names do not fit next to each other; five are in a list, where the style cuts them
+      el("span", { class: "rival-name" }, all.length > 1 && all.length < 4 ? [...player.name].slice(0, 5).join("") : player.name),
       player.window && stamp(player.window, marks.get(index)),
       player.publicPoints != null && el("span", { class: "rival-points" }, `${player.position}° `, el("strong", {}, number(player.publicPoints))))));
   }
@@ -424,8 +424,8 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
 
   /** How many times an objective is reached now: it gives its points each time. Null for the secret one, that only sums. */
   function timesReached(index) {
-    const { color, points } = view.objectives[index];
-    return color || view.phase === "windows" || !view.score ? null : view.score.objectives[index] / points;
+    const { secret, points } = view.objectives[index];
+    return secret || view.phase === "windows" || !view.score ? null : view.score.objectives[index] / points;
   }
 
   /** What an objective gives now. */
@@ -442,7 +442,7 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
         view.phase !== "windows" && el("span", { class: `gain${gained[index] ? "" : " none"}` }, signed(gained[index] ?? 0))),
       el("span", { class: "card-name" }, card.name),
         el("span", { class: "card-side" }, el("span", { class: `card-badge ${card.color ? `secret ${card.color.toLowerCase()}` : ""}` },
-          card.color ? `Segreto, ${colorName(card.color).toLowerCase()}` : `${count(card.points, "punto", "punti")}${timesReached(index) == null ? "" : ` × ${timesReached(index)}`}`),
+          card.color ? `Segreto, ${colorName(card.color).toLowerCase()}` : card.secret ? "Segreto" : `${count(card.points, "punto", "punti")}${timesReached(index) == null ? "" : ` × ${timesReached(index)}`}`),
         view.phase !== "windows" && view.score && nowPoints(view.score.objectives[index])),
         el("span", { class: "card-text" }, card.description)];
       if (view.phase === "windows") return el("li", {}, el("div", { class: "card" }, content));
@@ -495,6 +495,7 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
   function renderPanel() {
     board.dataset.panel = panel;
     board.dataset.request = view.request;
+    board.toggleAttribute("data-crowd", view.players.length > 4);
     board.dataset.cover = { DRAFT_DIE: "window", CELL: "reserve" }[view.request] ?? "all";
     const needed = PANEL_OF[view.request];
     if (needed && isWide()) requestAnimationFrame(() => parts[needed].scrollIntoView({ block: "nearest" }));

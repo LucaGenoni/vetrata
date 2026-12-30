@@ -32,6 +32,11 @@ class CliMessage {
     private static final String WINDOW_GAP = "    ";
     private static final int WINDOWS_PER_ROW = 2;
     private static final int PLAYER_WIDTH = 16;
+    // with 5 or 6 players the windows of the others go side by side and the ranking in blocks, to stay in 80 columns
+    private static final int SMALL_GAME = 4;
+    private static final int PLAYERS_PER_BLOCK = 2;
+    private static final int LONG_NAME_WIDTH = 24;
+    private static final int DICE_PER_LINE = 8;
 
     private static final String LOGO = """
                 _____         _____ _____            _____
@@ -88,7 +93,10 @@ class CliMessage {
      */
     static String diceList(DiceStack stack) {
         if (stack == null || stack.isEmpty()) return "nessun dado";
-        return join(stack.size(), "   ", i -> (i + 1) + ") " + dice(stack.get(i)));
+        // only the games of 5 or 6 players have so many dice together
+        int perLine = stack.size() > 2 * SMALL_GAME + 1 ? DICE_PER_LINE : stack.size();
+        return join(stack.size(), "", i -> (i == 0 ? "" : i % perLine == 0 ? "\n           " : "   ")
+                + (i + 1) + ") " + dice(stack.get(i)));
     }
 
     static String hand(DiceStack hand) {
@@ -125,12 +133,25 @@ class CliMessage {
     }
 
     static String opponents(CliGame game) {
+        if (game.names.length > SMALL_GAME) return manyOpponents(game);
         return IntStream.range(0, game.names.length)
                 .filter(i -> i != game.myIndex)
                 .mapToObj(i -> window(game.name(i) + " (segnalini: " + game.tokens.getOrDefault(i, 0)
                                 + ", punti senza l'obiettivo segreto: " + game.publicPoints.getOrDefault(i, 0) + ")\n",
                         game.windows.get(i)))
                 .collect(Collectors.joining("\n\n"));
+    }
+
+    private static String manyOpponents(CliGame game) {
+        List<List<String>> blocks = IntStream.range(0, game.names.length).filter(i -> i != game.myIndex).mapToObj(i -> {
+            List<String> lines = new ArrayList<>(List.of(game.name(i), "segnalini " + game.tokens.getOrDefault(i, 0)
+                    + ", punti visibili " + game.publicPoints.getOrDefault(i, 0)));
+            lines.addAll(windowLines("", game.windows.get(i)));
+            return lines;
+        }).toList();
+        int width = blocks.stream().flatMap(List::stream).mapToInt(CliMessage::visibleLength).max().orElse(0);
+        return join((blocks.size() + 1) / WINDOWS_PER_ROW, "\n\n", row -> sideBySide(
+                blocks.subList(row * WINDOWS_PER_ROW, Math.min((row + 1) * WINDOWS_PER_ROW, blocks.size())), width));
     }
 
     private static List<String> windowLines(String title, WindowPatternCard card) {
@@ -241,7 +262,7 @@ class CliMessage {
                 Carte strumento: la prima volta costano 1 segnalino, poi 2.
 
                 Punti: gli obiettivi, più 1 per ogni segnalino rimasto, meno 1 per ogni casella vuota.
-                L'obiettivo segreto vale la somma dei valori dei tuoi dadi di quel colore.
+                L'obiettivo segreto somma i valori dei tuoi dadi di un colore o, in 5 e in 6, di certe caselle.
                 """ + UIInterface.TIE_RULE;
     }
 
@@ -280,19 +301,26 @@ class CliMessage {
         int labelWidth = IntStream.range(1, columns).map(i -> descriptions.apply(i).length()).max().orElse(0);
 
         StringBuilder text = new StringBuilder(title("Classifica finale") + "\n");
-        text.append(rankingRow("", labelWidth, players.length, i -> (i + 1) + "° " + game.name(players[i][0])));
-        for (int info = 1; info < columns; info++) {
-            int column = info;
-            text.append(rankingRow(descriptions.apply(info), labelWidth, players.length,
-                    i -> "" + players[i][column]));
+        boolean many = players.length > SMALL_GAME;
+        int perBlock = many ? PLAYERS_PER_BLOCK : players.length;
+        int width = many ? LONG_NAME_WIDTH : PLAYER_WIDTH;
+        for (int first = 0; first < players.length; first += perBlock) {
+            int from = first;
+            int shown = Math.min(perBlock, players.length - first);
+            if (first > 0) text.append("\n");
+            text.append(rankingRow("", labelWidth, width, shown, i -> (from + i + 1) + "° " + game.name(players[from + i][0])));
+            for (int info = 1; info < columns; info++) {
+                int column = info;
+                text.append(rankingRow(descriptions.apply(info), labelWidth, width, shown, i -> "" + players[from + i][column]));
+            }
         }
         text.append(UIInterface.TIE_RULE).append("\n");
         boolean won = players[0][0] == game.myIndex;
         return text + (won ? success("Hai vinto!") : "Ha vinto " + game.name(players[0][0]) + ".");
     }
 
-    private static String rankingRow(String label, int labelWidth, int players, IntFunction<String> value) {
-        return pad(label, labelWidth) + join(players, "", i -> String.format("%" + PLAYER_WIDTH + "s", value.apply(i)))
+    private static String rankingRow(String label, int labelWidth, int width, int players, IntFunction<String> value) {
+        return pad(label, labelWidth) + join(players, "", i -> String.format("%" + width + "s", value.apply(i)))
                 + "\n";
     }
 

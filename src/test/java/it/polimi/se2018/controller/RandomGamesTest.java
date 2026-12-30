@@ -62,7 +62,7 @@ class RandomGamesTest {
 
         Game(long seed) {
             random = new Random(seed);
-            players = 2 + random.nextInt(3);
+            players = 2 + random.nextInt(5);
             table = new Table(players, seed);
             board = table.board;
             mirrors = new Mirror[players];
@@ -124,13 +124,13 @@ class RandomGamesTest {
             else if (choice < 12) table.interrupt(player);
             else if (choice < 14) table.send(player, new ControllerEnough());
             else if (request instanceof SelectCellOfWindow cells) chooseCell(player, cells.getCells());
-            else if (request instanceof SelectDiceFromDraftPool) table.answer(player, random.nextInt(-1, 10));
+            else if (request instanceof SelectDiceFromDraftPool) table.answer(player, random.nextInt(-1, 14));
             else if (request instanceof SelectDiceFromRoundTrack) table.answer(player, random.nextInt(-1, 10), random.nextInt(-1, 5));
             else if (request instanceof SelectIncrementOrDecreaseDice) table.answer(player, random.nextInt(-2, 3));
             else if (request instanceof SelectValueDice) table.answer(player, random.nextInt(0, 8));
             else if (request instanceof SelectToolCard) table.useTool(player, random.nextInt(-1, 4));
             else if (choice < 20) table.placeDie(player);
-            else if (choice < 50) table.takeDie(player, random.nextInt(-1, 10));
+            else if (choice < 50) table.takeDie(player, random.nextInt(-1, 14));
             else if (choice < 85) table.send(player, new ControllerMoveUseToolCard());
             else table.endTurn(player);
         }
@@ -141,7 +141,7 @@ class RandomGamesTest {
         private void changeMind(int player) {
             int choice = random.nextInt(100);
             if (choice < 50) table.useTool(player, random.nextInt(3));
-            else if (choice < 95) table.takeDie(player, random.nextInt(9));
+            else if (choice < 95) table.takeDie(player, random.nextInt(13));
             else table.placeDie(player);
         }
 
@@ -196,7 +196,7 @@ class RandomGamesTest {
         }
 
         /**
-         * There are 18 dice for each color, and no die is in two places.
+         * There are 18 dice for each color, 22 with 5 players and 26 with 6, and no die is in two places.
          */
         @SuppressWarnings("unchecked")
         private void assertEveryDieIsThereOnce() throws ReflectiveOperationException {
@@ -210,7 +210,8 @@ class RandomGamesTest {
             colors.setAccessible(true);
             List<DiceColor> all = new ArrayList<>((List<DiceColor>) colors.get(bag.get(board)));
             table.forEach(die -> all.add(die.getColor()));
-            for (DiceColor color : DiceColor.values()) assertEquals(18, Collections.frequency(all, color), color.name());
+            int forColor = players == 5 ? 22 : players == 6 ? 26 : 18;
+            for (DiceColor color : DiceColor.values()) assertEquals(forColor, Collections.frequency(all, color), color.name());
         }
 
         private List<Dice> diceOnTheTable() {

@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static it.polimi.se2018.model.Windows.*;
 import static org.junit.jupiter.api.Assertions.*;
@@ -91,6 +92,16 @@ class WindowPatternCardTest {
         assertEquals(5, faro.getCell(1, 0).getValueRestriction());
         assertEquals(DiceColor.PURPLE, faro.getCell(0, 1).getColorRestriction());
         assertEquals(0, faro.getCell(0, 1).getValueRestriction());
+    }
+
+    @Test
+    void theCardsOfTheLargeGameAreOtherTwelve() {
+        WindowPatternCardLoader loader = new WindowPatternCardLoader();
+        List<WindowPatternCard> extra = loader.loadLargeGameCards();
+        assertEquals(12, extra.size());
+        assertEquals(36, Stream.concat(loader.loadCards().stream(), extra.stream()).map(WindowPatternCard::getName).distinct().count());
+        for (WindowPatternCard card : extra) assertTrue(card.getDifficulty() >= 3 && card.getDifficulty() <= 6);
+        assertEquals(36, WindowPatternCardLoader.files().size());
     }
 
     @Test

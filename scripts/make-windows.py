@@ -1,6 +1,7 @@
 """Makes the window patterns of the game: symmetric drawings that can be completed, with a measured difficulty.
 
 python scripts/make-windows.py [folder]  writes them, not like the ones of the folder
+python scripts/make-windows.py --extra    writes the ones for 5 and 6 players, not like the others that are there
 python scripts/make-windows.py --check   measures the ones that are there
 """
 import json
@@ -21,6 +22,10 @@ NAMES = ["Alba", "Aquilone", "Autunno", "Bottega", "Brina", "Campanile", "Cometa
          "Terrazza", "Tramonto", "Vigneto"]
 # how many windows for each difficulty, from the easiest
 DIFFICULTIES = [3] * 5 + [4] * 7 + [5] * 7 + [6] * 5
+# the windows added for 5 and 6 players, see WindowPatternCardLoader
+EXTRA_NAMES = ["Abbazia", "Arcobaleno", "Bussola", "Chiostro", "Fontana", "Ghirlanda", "Giardino", "Libellula",
+               "Melograno", "Nevicata", "Pergola", "Veliero"]
+EXTRA_DIFFICULTIES = [3] * 2 + [4] * 4 + [5] * 4 + [6] * 2
 GAMES = 250
 CANDIDATES = 400
 SYMMETRIES = {
@@ -167,7 +172,7 @@ def show(name, difficulty, window):
         print("   ", " ".join("." if window[row, c] == FREE else window[row, c][0] for c in range(COLUMNS)))
 
 
-def make(others, easy, hard, seed=2026):
+def make(others, easy, hard, seed=2026, count=len(NAMES)):
     """Windows not like each other nor like the others, spread between the two measures of ease."""
     rng = random.Random(seed)
     candidates = []
@@ -178,8 +183,8 @@ def make(others, easy, hard, seed=2026):
     with ProcessPoolExecutor(max_workers=6) as workers:
         measured = list(zip(workers.map(ease, candidates, chunksize=5), candidates))
     chosen = []
-    for i in range(len(NAMES)):
-        target = easy - (easy - hard) * i / (len(NAMES) - 1)
+    for i in range(count):
+        target = easy - (easy - hard) * i / (count - 1)
         different = [(value, window) for value, window in measured
                      if all(likeness(window, other) <= 0.5 for _, other in chosen)]
         chosen.append(min(different, key=lambda pair: abs(pair[0] - target)))
@@ -191,6 +196,13 @@ if __name__ == "__main__":
         for name, (difficulty, window) in read(FOLDER).items():
             show(name, difficulty, window)
             assert is_good(window), name
+    elif "--extra" in sys.argv:
+        others = [window for name, (_, window) in read(FOLDER).items() if name not in EXTRA_NAMES]
+        names = random.Random(7).sample(EXTRA_NAMES, len(EXTRA_NAMES))
+        windows = make(others, 18.1, 16.9, seed=2027, count=len(names))
+        for name, difficulty, window in zip(names, EXTRA_DIFFICULTIES, windows):
+            write(name, difficulty, window)
+            show(name, difficulty, window)
     else:
         # the measures are the ones of a balanced game; the names go around so the order says nothing
         folder = Path(sys.argv[1]) if len(sys.argv) > 1 else None

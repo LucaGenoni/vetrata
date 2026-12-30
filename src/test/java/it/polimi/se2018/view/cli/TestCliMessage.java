@@ -126,6 +126,30 @@ class TestCliMessage {
     }
 
     @Test
+    void sixPlayersWithLongNamesFitEightyColumns() throws Exception {
+        game.names = new String[]{"Massimiliano-Giorgio", "Maria Antonietta B.", "Alessandro Magnifico",
+                "Wolfango Mommsenwww", "Annunziata Del Bosco", "Bartolomeo Quintaval"};
+        for (int i = 0; i < 6; i++) {
+            game.windows.put(i, window());
+            game.publicPoints.put(i, -12);
+        }
+        int[][] ranking = new int[6][];
+        for (int i = 0; i < 6; i++) ranking[i] = new int[]{i, 12, 30, 25, 18, 3, 11, 120};
+        String[] descriptions = {"Giocatore", "Obiettivo segreto", "Colonne di valori diversi", "Coppie di 5 e 6",
+                "Colori in diagonale", "Segnalini rimasti", "Caselle vuote", "Punti totali"};
+        Dice[] dice = new Dice[13];
+        for (int i = 0; i < dice.length; i++) dice[i] = dice(DiceColor.RED, 6);
+        String opponents = plain(CliMessage.opponents(game));
+        String table = plain(CliMessage.ranking(game, ranking, i -> descriptions[i])).split("A parità")[0];
+        String pool = "Riserva:  " + plain(CliMessage.diceList(stack(dice)));
+        for (String text : new String[]{opponents, table, pool})
+            assertTrue(text.lines().allMatch(line -> line.length() <= 80), text);
+        for (int i = 1; i < 6; i++) assertTrue(opponents.contains(game.names[i]), opponents);
+        for (String name : game.names) assertTrue(table.contains(name), table);
+        assertTrue(pool.contains("13) 6R"));
+    }
+
+    @Test
     void toolCardShowsNumberAndCost() {
         Deck deck = new Deck(new Random(1));
         ToolCard card = deck.drawToolCard();

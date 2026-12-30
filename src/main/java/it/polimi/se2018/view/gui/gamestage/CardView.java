@@ -61,7 +61,7 @@ final class CardView extends HBox {
      * @param points what the objective gives now.
      */
     void showPoints(int points) {
-        if (card.color() == null) badge.setText(Texts.count(card.amount(), "punto", "punti") + " \u00d7 " + points / card.amount());
+        if (!card.isSecret()) badge.setText(Texts.count(card.amount(), "punto", "punti") + " \u00d7 " + points / card.amount());
         now.setMinWidth(NOW);
         now.setText(Texts.signed(points));
         now.getStyleClass().setAll("label", "badge", points == 0 ? "no-points" : "points");
@@ -98,17 +98,18 @@ final class CardView extends HBox {
     }
 
     /**
-     * Only the private objective has a color.
+     * The private objective of a color has its color, the one of the cells has none.
      */
     static CardView objective(CardState card) {
-        boolean secret = card.color() != null;
-        CardView view = new CardView(card, secret
+        boolean colored = card.color() != null;
+        CardView view = new CardView(card, colored
                 ? Texts.badge("Segreto: " + Texts.colorName(card.color()).toLowerCase(Locale.ROOT), "color-badge")
+                : card.isSecret() ? Texts.badge("Segreto", "quiet")
                 : Texts.badge(Texts.count(card.amount(), "punto", "punti"), "quiet"));
         view.getStyleClass().add("objective");
         view.gain.setText(Texts.signed(0));
         view.gain.setManaged(true);
-        if (secret) view.getStyleClass().add(Texts.colorStyle(card.color()));
+        if (colored) view.getStyleClass().add(Texts.colorStyle(card.color()));
         return view;
     }
 }

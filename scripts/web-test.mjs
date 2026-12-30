@@ -31,7 +31,7 @@ class Game {
 
   constructor(seed) {
     this.random = randomFrom(seed);
-    this.size = 2 + (seed % 3);
+    this.size = 2 + (seed % 5);
     this.online = Array(this.size).fill(true);
     this.clock = new ManualClock();
   }
@@ -225,7 +225,7 @@ class Game {
   }
 
   checkSecrets(view, seat) {
-    assert.equal(view.objectives.filter((objective) => objective.color !== null).length, 1);
+    assert.equal(view.objectives.filter((objective) => objective.secret).length, 1);
     const text = JSON.stringify(view);
     this.views.forEach((other, otherSeat) => {
       if (otherSeat !== seat) assert.ok(!text.includes(JSON.stringify(secret(other).name)), "a secret objective is shown");
@@ -252,14 +252,14 @@ function assertSame(actual, expected) {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) assert.deepEqual(actual, expected);
 }
 
-const secret = (view) => view.objectives.find((objective) => objective.color !== null);
+const secret = (view) => view.objectives.find((objective) => objective.secret);
 
 const withoutChoice = (window) => window && { ...window, rows: window.rows.map((row) => row.map(({ selectable, ...cell }) => cell)) };
 
 // What is on the table, the same for all the players.
 function common(view) {
   const { phase, secondsLeft, round, turn, toolCards, draftPool, roundTrack, podium } = view;
-  const objectives = view.objectives.filter((objective) => objective.color === null);
+  const objectives = view.objectives.filter((objective) => !objective.secret);
   // the points of the private objective come only to its owner
   view.players.forEach((player, index) => assert.ok(index === view.me || player.sources.length <= objectives.length, "A secret has been told"));
   const players = view.players.map((player) => ({
@@ -292,12 +292,13 @@ function checkLobby(game) {
   host.leave(2);
   views.length = 1;
   for (let seat = 1; seat < game.size; seat++) assert.deepEqual(host.join(`Giocatore ${seat}`), { seat });
-  if (game.size === 4) assert.equal(typeof host.join("Quinto").error, "string");
+  if (game.size === 6) assert.equal(typeof host.join("Settimo").error, "string");
   game.updates = Array(game.size).fill(0);
 }
 
 const total = { moves: 0, refused: 0, malformed: 0, downs: 0, ups: 0, timeouts: 0, breaks: 0, podiums: 0, ends: 0 };
 const requests = new Set();
+let cellSecrets = 0;
 const sizes = {};
 const begin = performance.now();
 for (let seed = FIRST_SEED; seed < FIRST_SEED + GAMES; seed++) {
@@ -313,7 +314,10 @@ for (let seed = FIRST_SEED; seed < FIRST_SEED + GAMES; seed++) {
   if (game.views[0].podium) total.podiums++;
   else total.ends++;
   sizes[game.size] = (sizes[game.size] ?? 0) + 1;
+  cellSecrets += game.views.filter((view) => secret(view).color === null).length;
 }
+// with 5 and 6 players there are also the secret objectives of the cells
+if (GAMES >= 20) assert.ok(cellSecrets > 0, "no secret objective of the cells was dealt");
 if (GAMES >= 20) assert.equal(requests.size, 8, `requests seen: ${[...requests]}`);
 console.log(`${ENGINE}: ${GAMES} games in ${Math.round(performance.now() - begin)} ms, by number of players`, sizes);
 console.log(total);

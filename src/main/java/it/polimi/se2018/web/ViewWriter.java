@@ -178,6 +178,7 @@ public record ViewWriter(GameState state, boolean dealt, Integer secondsLeft) {
     private static Map<String, Object> objective(CardState card) {
         Map<String, Object> json = card(card, "points");
         json.put("color", name(card.color()));
+        json.put("secret", card.isSecret());
         return json;
     }
 

@@ -1,0 +1,34 @@
+{
+  "name": "Melograno",
+  "difficult": 5,
+  "board": [
+    [
+      "false",
+      "3",
+      "Blue",
+      "Yellow",
+      "3"
+    ],
+    [
+      "false",
+      "false",
+      "5",
+      "3",
+      "Blue"
+    ],
+    [
+      "Green",
+      "2",
+      "4",
+      "false",
+      "false"
+    ],
+    [
+      "2",
+      "Blue",
+      "Green",
+      "2",
+      "false"
+    ]
+  ]
+}

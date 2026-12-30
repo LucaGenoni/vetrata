@@ -1,0 +1,34 @@
+{
+  "name": "Chiostro",
+  "difficult": 5,
+  "board": [
+    [
+      "Purple",
+      "false",
+      "Green",
+      "false",
+      "Purple"
+    ],
+    [
+      "Green",
+      "false",
+      "1",
+      "false",
+      "Green"
+    ],
+    [
+      "5",
+      "4",
+      "Purple",
+      "3",
+      "6"
+    ],
+    [
+      "6",
+      "Green",
+      "false",
+      "Green",
+      "4"
+    ]
+  ]
+}

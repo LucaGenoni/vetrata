@@ -55,6 +55,18 @@ class DiceTest {
     }
 
     @Test
+    void bagGrowsWithFiveAndSixPlayers() {
+        int[] forColor = {0, 0, 18, 18, 18, 22, 26};
+        for (int players = 2; players <= 6; players++) {
+            BalancedFactoryDice bag = new BalancedFactoryDice(random, players);
+            assertEquals(5 * forColor[players], bag.getNumberOfDice());
+            Map<DiceColor, Integer> count = new EnumMap<>(DiceColor.class);
+            for (Dice dice = bag.createDice(); dice != null; dice = bag.createDice()) count.merge(dice.getColor(), 1, Integer::sum);
+            for (DiceColor color : DiceColor.values()) assertEquals(forColor[players], count.get(color));
+        }
+    }
+
+    @Test
     void diePutBackCanBeDrawnAgain() {
         BalancedFactoryDice bag = new BalancedFactoryDice(random);
         while (bag.getNumberOfDice() > 0) bag.createDice();

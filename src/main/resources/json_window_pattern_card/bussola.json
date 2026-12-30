@@ -1,0 +1,34 @@
+{
+  "name": "Bussola",
+  "difficult": 3,
+  "board": [
+    [
+      "5",
+      "Green",
+      "Red",
+      "false",
+      "Green"
+    ],
+    [
+      "false",
+      "Red",
+      "3",
+      "false",
+      "false"
+    ],
+    [
+      "false",
+      "false",
+      "6",
+      "Red",
+      "false"
+    ],
+    [
+      "Green",
+      "false",
+      "Red",
+      "Green",
+      "5"
+    ]
+  ]
+}

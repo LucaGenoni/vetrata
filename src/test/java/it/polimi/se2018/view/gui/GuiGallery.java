@@ -19,6 +19,7 @@ import java.net.UnknownHostException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Random;
@@ -27,11 +28,12 @@ import java.util.stream.Stream;
 
 /**
  * Not a test: plays with four players and saves a picture of each screen, with the longest texts of the deck.
- * The only argument is the folder of the pictures.
+ * The arguments are the folder of the pictures and, if not four, the number of players, up to six.
  */
 class GuiGallery {
 
-    private static final String[] NAMES = {"Luca", "Massimiliano-Giorgio", "Maria Antonietta B.", "Ada"};
+    private static final String[] ALL_NAMES = {"Luca", "Massimiliano-Giorgio", "Maria Antonietta B.", "Ada",
+            "Wolfango Mommsenwww", "Annunziata Del Bosco"};
 
     private static final int[][] WINDOWS = {{1920, 1009}, {1366, 700}, {960, 600}, {1000, 900}, {1600, 600}};
 
@@ -39,17 +41,19 @@ class GuiGallery {
     private static final long SEED = 3;
 
     private final Path folder;
+    private final String[] names;
     private final MemoryServer server = new MemoryServer();
     private final List<GuiDriver> players = new ArrayList<>();
     private boolean broken;
 
-    private GuiGallery(Path folder) {
+    private GuiGallery(Path folder, int players) {
         this.folder = folder;
+        names = Arrays.copyOf(ALL_NAMES, players);
     }
 
     public static void main(String[] args) {
         GuiDriver.startToolkit();
-        GuiGallery gallery = new GuiGallery(Path.of(args[0]));
+        GuiGallery gallery = new GuiGallery(Path.of(args[0]), args.length > 1 ? Integer.parseInt(args[1]) : 4);
         try {
             gallery.host();
             gallery.beforeTheGame();
@@ -75,7 +79,7 @@ class GuiGallery {
     }
 
     private void beforeTheGame() {
-        for (int i = 0; i < NAMES.length; i++) players.add(new GuiDriver(server));
+        for (int i = 0; i < names.length; i++) players.add(new GuiDriver(server));
         GuiDriver first = players.getFirst();
         picturesOfTheServers();
         first.awaitText("Nessun server trovato");
@@ -94,10 +98,10 @@ class GuiGallery {
         first.press("Entra");
         first.awaitText("già di un altro");
         picture(first, "02-nome-rifiutato");
-        first.write(NAMES[0]);
+        first.write(names[0]);
         first.press("Entra");
-        for (int i = 1; i < NAMES.length; i++) players.get(i).login(NAMES[i]);
-        for (String name : NAMES) server.deliver(0,
+        for (int i = 1; i < names.length; i++) players.get(i).login(names[i]);
+        for (String name : names) server.deliver(0,
                 new UpdatePlayerConnectionSetUp(name, true));
         first.awaitText("Ada");
         server.deliver(0, new Countdown(Duration.ofSeconds(20)));
@@ -116,14 +120,13 @@ class GuiGallery {
         });
         host.press("Ospita una partita");
         GuiDriver.await(() -> host.hasButton("Entra"));
-        host.write(NAMES[1]);
+        host.write(names[1]);
         host.press("Entra");
-        host.awaitText(NAMES[1]);
+        host.awaitText(names[1]);
         picture(host, "20-ospite-da-solo");
         int port = hosted.get().getWebPort();
-        for (int i = 2; i < NAMES.length; i++) PageClient.enter(port, NAMES[i], "token-of-the-page-" + i);
-        host.awaitText(NAMES[2]);
-        host.awaitText(NAMES[3]);
+        for (int i = 2; i < names.length; i++) PageClient.enter(port, names[i], "token-of-the-page-" + i);
+        for (int i = 2; i < names.length; i++) host.awaitText(names[i]);
         picture(host, "21-ospite-sala-attesa");
         host.close(() -> {
         });
@@ -156,8 +159,8 @@ class GuiGallery {
     }
 
     private void chooseWindows() {
-        server.startGame(SEED, NAMES);
-        for (int i = 0; i < NAMES.length; i++) server.deliver(i, longestToolCards());
+        server.startGame(SEED, names);
+        for (int i = 0; i < names.length; i++) server.deliver(i, longestToolCards());
         GuiDriver first = players.getFirst();
         first.awaitText("Scegli la vetrata");
         picture(first, "04-scelta-vetrata");
@@ -200,7 +203,7 @@ class GuiGallery {
         first.awaitText("La stai usando");
         server.expireTurn();
         first.awaitText("scaduto");
-        server.deliver(0, new UpdatePlayerConnectionDuringGame(NAMES[2], false));
+        server.deliver(0, new UpdatePlayerConnectionDuringGame(names[2], false));
         first.awaitText("Assente");
         picture(first, "13-tempo-scaduto-e-scollegato");
         first.press("Esci");

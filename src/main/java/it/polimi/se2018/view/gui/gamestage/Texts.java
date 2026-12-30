@@ -57,6 +57,13 @@ public final class Texts {
     }
 
     /**
+     * @return true with 5 or 6 players, when the parts of the table must take less room.
+     */
+    static boolean isCrowd(GameState state) {
+        return state.getPlayers().size() > 4;
+    }
+
+    /**
      * @return the place in the partial ranking and the points, like 2° con 14 punti.
      */
     static String standing(GameState state, int player) {

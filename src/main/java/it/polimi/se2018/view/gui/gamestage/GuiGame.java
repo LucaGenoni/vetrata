@@ -9,6 +9,7 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -31,7 +32,7 @@ public class GuiGame extends BorderPane {
     private final DraftPool draftPool;
     private final ActionBar actionBar;
     private final CardColumns cards;
-    private final VBox opponents = new VBox(8);
+    private final GridPane opponents = new GridPane(8, 8);
     private int objective = NONE;
     private boolean scheme;
     private Request request;
@@ -146,8 +147,12 @@ public class GuiGame extends BorderPane {
 
     private void buildOpponents(GameState state) {
         opponents.getChildren().clear();
+        boolean crowd = Texts.isCrowd(state);
         for (int i = 0; i < state.getPlayers().size(); i++) {
-            if (i != state.getMe()) opponents.getChildren().add(new OpponentPanel(i));
+            if (i == state.getMe()) continue;
+            int place = opponents.getChildren().size();
+            // five opponents do not fit one above the other
+            opponents.add(new OpponentPanel(i, crowd), crowd ? place % 2 : 0, crowd ? place / 2 : place);
         }
     }
 }

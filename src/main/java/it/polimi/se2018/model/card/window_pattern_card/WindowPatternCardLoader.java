@@ -13,6 +13,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Stream;
 
 /**
  * Reads the window pattern cards shipped with the game from their JSON files.
@@ -25,6 +26,10 @@ public class WindowPatternCardLoader {
             "alba", "aquilone", "autunno", "bottega", "brina", "campanile", "cometa", "cortile", "falo", "faro",
             "girandola", "laguna", "lanterna", "lucciole", "marea", "mercato", "mosaico", "risaia", "rosone",
             "scogliera", "temporale", "terrazza", "tramonto", "vigneto"};
+    /** Only for 5 and 6 players. */
+    private static final String[] LARGE_GAME_CARDS = {
+            "abbazia", "arcobaleno", "bussola", "chiostro", "fontana", "ghirlanda", "giardino", "libellula",
+            "melograno", "nevicata", "pergola", "veliero"};
     private static final int ROWS = 4;
     private static final int COLUMNS = 5;
 
@@ -32,7 +37,11 @@ public class WindowPatternCardLoader {
      * @return the paths of the files in the resources.
      */
     public static List<String> files() {
-        return Arrays.stream(BASE_CARDS).map(name -> FOLDER + name + ".json").toList();
+        return Stream.of(BASE_CARDS, LARGE_GAME_CARDS).flatMap(names -> paths(names).stream()).toList();
+    }
+
+    private static List<String> paths(String[] names) {
+        return Arrays.stream(names).map(name -> FOLDER + name + ".json").toList();
     }
 
     /**
@@ -40,7 +49,18 @@ public class WindowPatternCardLoader {
      * @throws IllegalStateException if a card of the game can't be read, with the name of its file.
      */
     public List<WindowPatternCard> loadCards() {
-        return files().stream().map(file -> readCard(file, Resources.open(file))).toList();
+        return load(BASE_CARDS);
+    }
+
+    /**
+     * @return the cards added to the ones of {@link #loadCards()} for 5 and 6 players.
+     */
+    public List<WindowPatternCard> loadLargeGameCards() {
+        return load(LARGE_GAME_CARDS);
+    }
+
+    private List<WindowPatternCard> load(String[] names) {
+        return paths(names).stream().map(file -> readCard(file, Resources.open(file))).toList();
     }
 
     /**

@@ -20,7 +20,7 @@ const HONEST = (seat, view) => view;
 /** @param cheat changes what a guest receives, as a host with another page could do. */
 async function play(seed, { cheat = HONEST } = {}) {
   const random = randomFrom(seed);
-  const size = 2 + (seed % 3);
+  const size = 2 + (seed % 5);
   const clock = new ManualClock();
   const views = [];
   const problems = []; // the host goes on even if a page fails

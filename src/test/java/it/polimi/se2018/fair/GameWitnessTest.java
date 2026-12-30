@@ -87,7 +87,7 @@ class GameWitnessTest {
 
         Table(long seed) {
             random = new Random(seed);
-            int players = 2 + (int) (seed % 3);
+            int players = 2 + (int) (seed % 5);
             online = new boolean[players];
             Arrays.fill(online, true);
             for (int i = 0; i < players; i++) {

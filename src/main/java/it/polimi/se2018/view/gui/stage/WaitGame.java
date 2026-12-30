@@ -73,7 +73,7 @@ public class WaitGame extends Form {
      * @param seconds time to the start of the game, nothing if there are not enough players.
      */
     public void updateTime(OptionalInt seconds) {
-        start.setText(seconds.isEmpty() ? "Si gioca da 2 a 4: manca almeno un giocatore."
+        start.setText(seconds.isEmpty() ? "Si gioca da 2 a 6: manca almeno un giocatore."
                 : "La partita comincia fra " + Texts.count(seconds.getAsInt(), "secondo", "secondi") + ".");
     }
 

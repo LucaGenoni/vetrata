@@ -63,7 +63,7 @@ public class GameBoard {
         this.random = random;
         this.customWindows = customWindows;
         player = Arrays.stream(names).map(Player::new).toArray(Player[]::new);
-        factoryDice = new BalancedFactoryDice(random);
+        factoryDice = new BalancedFactoryDice(random, player.length);
     }
 
     /**
@@ -73,7 +73,7 @@ public class GameBoard {
      */
     public void startGame(UpdaterView updaterView) {
         this.updaterView = updaterView;
-        Deck deck = new Deck(random, customWindows);
+        Deck deck = new Deck(random, customWindows, player.length);
         for (Player aPlayer : player) {
             aPlayer.setPrivateObject(deck.drawObjectivePrivateCard());
             WindowPatternCard[] windows = new WindowPatternCard[WINDOWS_TO_CHOOSE];

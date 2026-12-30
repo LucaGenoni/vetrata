@@ -69,6 +69,17 @@ class ScoreTest {
     }
 
     @Test
+    void privateObjectiveOfCellsAddsTheValuesInItsCells() {
+        List<Integer> points = Stream.of(ObjectivePrivateCard.Cells.values())
+                .map(cells -> new ObjectivePrivateCard(cells).calculatePoint(Windows.full())).toList();
+        assertEquals(List.of(12, 9, 17, 13, 10, 17), points);
+        WindowPatternCard window = Windows.of("R5 .. .. .. ..", ".. .. .. .. ..", ".. .. .. .. ..", ".. .. .. .. G3");
+        ObjectivePrivateCard corners = new ObjectivePrivateCard(ObjectivePrivateCard.Cells.CORNERS);
+        assertEquals(8, corners.calculatePoint(window));
+        assertEquals(List.of(0, 19), corners.positions(window));
+    }
+
+    @Test
     void totalIncludesThePublicObjectives() {
         assertEquals(10 + 6 + 5 + 2 - 4, new Score(0, 10, new int[]{6, 5, 0}, 2, 4).total());
     }

@@ -68,6 +68,7 @@
 }
 .card { -fx-padding: 6 10 6 10; }
 .player { -fx-padding: 8; }
+.player.compact { -fx-padding: 4; }
 .slot { -fx-padding: 2 3 4 3; }
 .slot.current { -fx-border-color: -accent; -fx-border-width: 2; -fx-padding: 1 2 3 2; }
 .status { -fx-padding: 8 12 8 12; -fx-min-height: 78; }

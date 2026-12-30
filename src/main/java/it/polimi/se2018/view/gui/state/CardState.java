@@ -10,7 +10,7 @@ import it.polimi.se2018.model.dice.DiceColor;
  *
  * @param picture name of its drawing in pictures.json.
  * @param amount cost of a tool card or points of a public objective, 0 for a private objective.
- * @param color  color of a private objective, null for the other cards.
+ * @param color  color of a private objective of a color, null for the other cards.
  */
 public record CardState(String picture, String name, String description, int amount, DiceColor color) {
 
@@ -23,7 +23,15 @@ public record CardState(String picture, String name, String description, int amo
     }
 
     static CardState of(ObjectivePrivateCard card) {
-        return new CardState("secret", card.getName(), clean(card.getDescription()), 0, card.getDiceColor());
+        String picture = card.getDiceColor() == null ? "secret-" + card.getId() : "secret";
+        return new CardState(picture, card.getName(), clean(card.getDescription()), 0, card.getDiceColor());
+    }
+
+    /**
+     * @return true for a private objective.
+     */
+    public boolean isSecret() {
+        return picture.startsWith("secret");
     }
 
     CardState withAmount(int newAmount) {

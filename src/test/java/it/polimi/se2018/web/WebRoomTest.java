@@ -51,7 +51,9 @@ class WebRoomTest {
         assertThrows(IllegalArgumentException.class, () -> room.join("carlo m"));
         assertEquals(1, room.join("Dario"));
         assertEquals(3, room.join(""));
-        assertThrows(IllegalArgumentException.class, () -> room.join("Quinto"));
+        assertEquals(4, room.join("Elsa"));
+        assertEquals(5, room.join("Fabio"));
+        assertThrows(IllegalArgumentException.class, () -> room.join("Settimo"));
     }
 
     @Test

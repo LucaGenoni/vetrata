@@ -445,7 +445,7 @@ public class GameState implements ViewModelVisitor {
                 Die die = dieAt(player, cell);
                 if (die == null) continue; //just taken away, the new points are coming
                 marks.put(cell, groups[group].length > 1 ? String.valueOf((char) ('A' + group))
-                        : signed(card.color() == null ? card.amount() : die.value()));
+                        : signed(card.isSecret() ? die.value() : card.amount()));
             }
         }
         return marks;

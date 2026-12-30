@@ -16,6 +16,7 @@ import { findServer, joinServer } from "./ws.mjs";
 
 const RETRY_SECONDS = [0, 1, 2, 4, 8, 8, 8];
 const PROOF_TIME = 20000;
+const SEATS = 6; // the same as maxPlayer in the configuration of the game
 
 const app = document.getElementById("app");
 const live = document.getElementById("live");
@@ -139,7 +140,7 @@ function home(error = "") {
     if (!paste.hidden) paste.querySelector("input").focus();
   }, { "aria-expanded": "false", "aria-controls": "paste" });
 
-  let lead = "Da 2 a 4 giocatori, ognuno dal proprio telefono o computer.";
+  let lead = "Da 2 a 6 giocatori, ognuno dal proprio telefono o computer.";
   let main = "Crea una stanza";
   let submit = create;
   let others = [pasteButton];
@@ -329,7 +330,7 @@ function hostLobby(current) {
         el("div", { class: "row" }, button("Guida", openGuide), handButton, button("Esci", leave)), hand, reportButton())));
   current.say = (text) => setText(state, text ?? "");
   lobby = (view) => {
-    listPlayers(list, view, 4);
+    listPlayers(list, view, SEATS);
     start.disabled = view.players.length < 2;
   };
   if (lastView) lobby(lastView);
@@ -663,7 +664,7 @@ function guestLobby() {
     state, start,
     el("div", { class: "row" }, button("Guida", openGuide), button("Esci", leave)));
   lobby = (view) => {
-    listPlayers(list, view, 4);
+    listPlayers(list, view, SEATS);
     const end = view.secondsLeft == null ? null : Date.now() + view.secondsLeft * 1000;
     const enough = fromServer && view.players.length > 1;
     start.hidden = !enough || view.me !== 0;
