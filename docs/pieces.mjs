@@ -9,7 +9,7 @@ export const colorName = (color) => COLORS[color] ?? "";
 const colorClass = (color) => (COLORS[color] ? color.toLowerCase() : "");
 
 /** The English initial, because in Italian green and purple start with the same letter. */
-const sign = (color) => (COLORS[color] ? color[0] : "");
+export const sign = (color) => (COLORS[color] ? color[0] : "");
 
 export const dieLabel = (die) => `${colorName(die.color)} ${die.value}`;
 

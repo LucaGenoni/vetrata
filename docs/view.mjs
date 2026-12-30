@@ -1,5 +1,5 @@
 import { button, el, openDialog, signed } from "./dom.mjs";
-import { colorName, count, dieFace, dieLabel, dieView, spot, stamp, windowGrid } from "./pieces.mjs";
+import { colorName, count, dieFace, dieLabel, dieView, sign, spot, stamp, windowGrid } from "./pieces.mjs";
 import { picture } from "./pictures.mjs";
 import { openGuide, TIE_RULE } from "./guide.mjs";
 
@@ -12,7 +12,7 @@ const PANEL_OF = { TRACK_DIE: "track" };
 
 const number = (value) => signed(value).replace("+", "");
 /** The die that pays a tool card in the solo mode, as small as a word. */
-const priceDie = ({ color, value }) => el("span", { class: `price${color ? ` ${color.toLowerCase()} v5` : ""}` }, color ? colorName(color).slice(0, 2) : String(value));
+const priceDie = ({ color, value }) => el("span", { class: `price${color ? ` ${color.toLowerCase()} v5` : ""}` }, color ? sign(color) : String(value));
 /** The same, in a word or two. */
 const priceWord = ({ color, value }) => (color ? colorName(color).toLowerCase() : `valore ${value}`);
 const heading = (text) => el("h2", { class: "heading" }, text);
