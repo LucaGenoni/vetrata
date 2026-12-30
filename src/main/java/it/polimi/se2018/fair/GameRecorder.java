@@ -27,6 +27,9 @@ import java.util.function.LongSupplier;
  * What happens can come from any thread: here it is put in order, before the lock of the controller.
  */
 public class GameRecorder implements GameListener {
+    /** Of a player in a game, that needs a few hundreds: the list is kept until the end. */
+    static final int MAX_MOVES = 3000;
+
     private final GameListener listener;
     private final Consumer<String> onProof;
     private final GameTimes times;
@@ -38,6 +41,7 @@ public class GameRecorder implements GameListener {
     private final GameTime time = new GameTime(this::setAlarm);
     private final List<List<Object>> log = new ArrayList<>();
     private final boolean[] online;
+    private final int[] moves;
     private final Controller controller;
     private boolean ended;
     private boolean told;
@@ -64,6 +68,7 @@ public class GameRecorder implements GameListener {
         this.alarm = alarm;
         begin = clock.getAsLong();
         online = new boolean[names.length];
+        moves = new int[names.length];
         Arrays.fill(online, true);
         for (String name : names) log.add(List.of(0L, "join", name));
         controller = new Controller(names, this, time, times, new SeededRandom(Luck.seed(secret, numbers)), customWindows);
@@ -74,7 +79,7 @@ public class GameRecorder implements GameListener {
     }
 
     /**
-     * A move that could not be written is not a move of the game.
+     * A move that could not be written is not a move of the game, and after too many no other one is.
      */
     public synchronized void action(int player, EventController event) {
         Map<String, Object> action;
@@ -83,7 +88,8 @@ public class GameRecorder implements GameListener {
         } catch (IllegalArgumentException _) {
             return;
         }
-        if (!online[player]) return;
+        if (!online[player] || moves[player] >= MAX_MOVES) return;
+        moves[player]++;
         EventController copy = ActionReader.readParsed(action);
         copy.setPlayerId(player);
         enter(() -> controller.sendEventToController(copy), "action", (long) player, action);

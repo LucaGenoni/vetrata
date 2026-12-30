@@ -22,6 +22,7 @@ import javafx.scene.text.Text;
 import javafx.stage.Stage;
 
 import javax.imageio.ImageIO;
+import java.util.ArrayList;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -42,6 +43,7 @@ import java.util.stream.Stream;
  */
 class GuiDriver {
 
+    private static final List<Stage> STAGES = new ArrayList<>(); // of the JavaFX thread
     private static Boolean canDraw;
 
     private static final long PATIENCE = TimeUnit.SECONDS.toMillis(10);
@@ -67,6 +69,7 @@ class GuiDriver {
             Stage stage = new Stage();
             stage.setScene(GuiMain.createScene(gui.getRoot()));
             stage.show();
+            STAGES.add(stage);
             return stage.getScene();
         });
     }
@@ -86,6 +89,7 @@ class GuiDriver {
         try {
             Platform.startup(() -> started.complete(null));
             started.join();
+            Platform.setImplicitExit(false); // the next test opens other windows
             return onFx(() -> new Text("a").getLayoutBounds().getWidth() > 0);
         } catch (CompletionException _) {
             return false;
@@ -94,6 +98,17 @@ class GuiDriver {
 
     static <T> T onFx(Supplier<T> action) {
         return CompletableFuture.supplyAsync(action, Platform::runLater).orTimeout(PATIENCE, TimeUnit.MILLISECONDS).join();
+    }
+
+    /**
+     * A window left open keeps its memory until the last test.
+     */
+    static void closeAll() {
+        onFx(() -> {
+            STAGES.forEach(Stage::close);
+            STAGES.clear();
+            return null;
+        });
     }
 
     /**
@@ -124,7 +139,7 @@ class GuiDriver {
     }
 
     static HostedServer newHostedServer(Duration toStart, RemoteInvite remote) {
-        ConnectionSettings anyPort = new ConnectionSettings("localhost", "", 0, 0, 0, 0);
+        ConnectionSettings anyPort = new ConnectionSettings("localhost", "", 0, 0, 0, 0, 50);
         RoomSettings rooms = new RoomSettings(6, toStart, new GameTimes(Duration.ofHours(1), Duration.ofHours(1)));
         return new HostedServer(() -> LocalServer.start(anyPort, rooms), remote);
     }

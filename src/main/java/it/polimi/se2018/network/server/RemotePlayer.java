@@ -12,6 +12,7 @@ import it.polimi.se2018.list_event.event_received_by_view.EventClient;
 import it.polimi.se2018.network.server.room.GameRoom;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -29,11 +30,13 @@ public abstract class RemotePlayer implements ServerVisitor, EventPreGameVisitor
     private static final Logger LOGGER = Logger.getLogger(RemotePlayer.class.getName());
     private static final int MAX_WAITING_EVENTS = 1000;
     private static final long CHECK_INTERVAL_SECONDS = 5;
+    private static final Duration TIME_TO_ENTER = Duration.ofMinutes(3);
 
     private final PrincipalServer server;
     private final BlockingQueue<EventClient> waitingEvents = new LinkedBlockingQueue<>(MAX_WAITING_EVENTS);
     private final AtomicBoolean online = new AtomicBoolean(true);
     private final Thread sender = Thread.ofVirtual().name("Player sender").unstarted(this::sendWaitingEvents);
+    private final long opened = System.nanoTime();
     private volatile String nickname;
     private volatile GameRoom room;
 
@@ -88,6 +91,13 @@ public abstract class RemotePlayer implements ServerVisitor, EventPreGameVisitor
 
     public boolean isOnline() {
         return online.get();
+    }
+
+    /**
+     * @return true for a connection that takes a place without ever giving a name.
+     */
+    protected boolean isTooLateToEnter() {
+        return nickname == null && System.nanoTime() - opened > TIME_TO_ENTER.toNanos();
     }
 
     //------------------------------------------------------------------------------------------------------------------

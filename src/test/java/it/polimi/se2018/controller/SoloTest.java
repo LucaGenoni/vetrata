@@ -1,5 +1,8 @@
 package it.polimi.se2018.controller;
 
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_controller.TurnOptions;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_input.SelectIncrementOrDecreaseDice;
+import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_input.SelectCellOfWindow;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.Countdown;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_controller.MessageError;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.request_controller.MessageOk;
@@ -95,6 +98,35 @@ class SoloTest {
     void theGamesAmongPlayersHaveTheSameRulesAsBefore() {
         for (int players = 2; players <= 4; players++)
             assertEquals(new GameRules(false, 3, 3, 2 * players + 1, 1), GameRules.forPlayers(players));
+    }
+
+    @Test
+    void aCardForTheDraftedDieCanBeUsedAfterTakingTheDieBack() {
+        start(0);
+        setPool("B3", "R5", "G2", "Y1");
+        table.takeDie(0, 1);
+        table.interruptAll(0); // now the choices are the ones of these dice
+        table.takeDie(0, 1);
+        table.answer(0, 0, 0);
+        assertEquals("Si usa prima di piazzare il dado: riprendilo", problem());
+        table.interrupt(0);
+        assertEquals("", problem());
+        table.useTool(0, 0);
+        table.answer(0, 0);
+        assertEquals(List.of("G2", "Y1"), pool());
+        table.assertLast(0, SelectIncrementOrDecreaseDice.class);
+    }
+
+    @Test
+    void aCardThatHasRolledCanNotBeChosenAgain() {
+        start(5);
+        setPool("B1", "R5", "G2", "Y3");
+        table.useTool(0, 0);
+        table.answer(0, 0);
+        table.answer(0, 0);
+        table.useTool(0, 0);
+        table.assertLast(0, SelectCellOfWindow.class);
+        assertEquals(TurnOptions.Back.NONE, table.options(0).getBack());
     }
 
     @Test

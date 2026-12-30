@@ -65,7 +65,7 @@ class CliFullGameTest {
     @Test
     @Timeout(60)
     void aGameIsVerifiedAtTheEnd() throws Exception {
-        LocalServer server = LocalServer.start(new ConnectionSettings("localhost", "", 0, 0, 0, 0),
+        LocalServer server = LocalServer.start(new ConnectionSettings("localhost", "", 0, 0, 0, 0, 50),
                 new RoomSettings(2, NEVER, new GameTimes(NEVER, NEVER)));
         try {
             FoundServer found = new FoundServer(InetAddress.getLoopbackAddress(), "PC", server.getSocketPort(), 0, 0);

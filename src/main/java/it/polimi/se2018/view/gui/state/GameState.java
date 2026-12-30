@@ -377,7 +377,7 @@ public class GameState implements ViewModelVisitor {
             case MOVE -> movePrompt();
             case TOOL_CARD -> "Scegli la carta strumento da usare.";
             case DRAFT_DIE -> allowedDice == null ? "Scegli un dado della riserva."
-                    : "Scegli il dado con cui pagare la carta.";
+                    : "Scegli il dado da spendere per la carta.";
             case CELL -> cellPrompt();
             case TRACK_DIE -> "Scegli un dado del tracciato dei round.";
             case VALUE -> "Scegli il valore del dado che hai in mano.";
@@ -408,10 +408,10 @@ public class GameState implements ViewModelVisitor {
         boolean emptyHand = me().hand().isEmpty();
         if (Arrays.stream(cells).anyMatch(row -> IntStream.range(0, row.length).anyMatch(i -> row[i])))
             return emptyHand ? "Scegli nella tua vetrata il dado da spostare." : placePrompt();
-        if (emptyHand) return "Nella tua vetrata non ci sono dadi da spostare.";
+        if (emptyHand) return "Nella tua vetrata non ci sono dadi da spostare. Torna indietro.";
         return back == TurnOptions.Back.NONE
                 ? "Il dado non entra in nessuna casella. Se passi il turno torna nella riserva."
-                : "Il dado non entra in nessuna casella.";
+                : "Il dado non entra in nessuna casella. Torna indietro.";
     }
 
     //------------------------------------------------------------------------------------------------------------------
@@ -486,6 +486,8 @@ public class GameState implements ViewModelVisitor {
      * @return where the points of a die come from.
      */
     public String explain(Points gain) {
+        if (gain.objectives().stream().allMatch(points -> points == 0) && gain.emptyCells() != 0)
+            return signed(gain.total()) + " per la casella riempita.";
         List<CardState> cards = getObjectives();
         Stream<String> fromCards = IntStream.range(0, Math.min(cards.size(), gain.objectives().size()))
                 .filter(i -> gain.objectives().get(i) != 0)

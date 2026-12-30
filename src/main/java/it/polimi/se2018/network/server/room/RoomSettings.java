@@ -2,6 +2,7 @@ package it.polimi.se2018.network.server.room;
 
 import it.polimi.se2018.controller.GameTimes;
 import it.polimi.se2018.model.GameRules;
+import it.polimi.se2018.network.Settings;
 import it.polimi.se2018.utils.Resources;
 
 import java.time.Duration;
@@ -14,6 +15,7 @@ import java.util.Properties;
  */
 public record RoomSettings(int maxPlayers, Duration toStart, GameTimes game) {
     public static final int MIN_PLAYERS = 2;
+    private static final int LONGEST_TIME = 86_400; // seconds, a day
     public static final String FILE = "configurations/gameroom_configuration.properties";
 
     /**
@@ -31,6 +33,6 @@ public record RoomSettings(int maxPlayers, Duration toStart, GameTimes game) {
     }
 
     private static Duration seconds(Properties properties, String name) {
-        return Duration.ofSeconds(Integer.parseInt(properties.getProperty(name)));
+        return Duration.ofSeconds(Settings.number(properties, name, 1, LONGEST_TIME));
     }
 }

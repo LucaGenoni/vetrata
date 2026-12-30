@@ -1,6 +1,7 @@
 package it.polimi.se2018;
 
 import it.polimi.se2018.network.EventFilter;
+import it.polimi.se2018.network.WrongSettingException;
 import it.polimi.se2018.network.server.ServerConsole;
 import it.polimi.se2018.view.cli.CliController;
 import it.polimi.se2018.view.cli.CliParser;
@@ -34,6 +35,9 @@ public class VetrataLauncher {
                 case "menu" -> choose();
                 default -> System.out.println(USAGE);
             }
+        } catch (WrongSettingException ex) {
+            System.err.println("Impostazione sbagliata. " + ex.getMessage());
+            System.exit(1);
         } catch (NoSuchElementException _) {
             System.out.println("\nInput terminato.");
         }

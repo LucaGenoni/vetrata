@@ -34,6 +34,7 @@ class DiceOnScreenTest {
     @AfterEach
     void closeServer() {
         server.close();
+        GuiDriver.closeAll();
     }
 
     @ParameterizedTest

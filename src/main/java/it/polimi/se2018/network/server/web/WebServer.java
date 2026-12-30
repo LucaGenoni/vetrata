@@ -127,14 +127,14 @@ public class WebServer extends TcpServer {
     // WEBSOCKET
     //------------------------------------------------------------------------------------------------------------------
 
-    private static boolean isThisServer(String hostAndPort) {
+    private boolean isThisServer(String hostAndPort) {
         String host = hostAndPort.toLowerCase(Locale.ROOT).replaceFirst(":\\d+$", "");
         String computer = LocalNetwork.computerName().toLowerCase(Locale.ROOT);
-        return NUMERIC_HOST.matcher(host).matches() || host.equals("localhost") || host.equals(computer)
+        return NUMERIC_HOST.matcher(host).matches() || host.equals("localhost") || host.equalsIgnoreCase(address) || host.equals(computer)
                 || host.equals(computer + ".local");
     }
 
-    private static boolean isAllowedToPlay(WebRequest request) {
+    private boolean isAllowedToPlay(WebRequest request) {
         String host = request.header("host");
         return request.path().equals("/play") && request.method().equals("GET")
                 && isThisServer(host) && request.header("origin").equalsIgnoreCase("http://" + host)

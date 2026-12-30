@@ -64,8 +64,9 @@ public class Controller implements ControllerVisitor {
     private boolean ended;
     private int turnCounter;
     private Move move;
-    private final Deque<Move> doneMoves = new ArrayDeque<>();
+    /** What the current player can do out of a move. */
     private TurnOptions options;
+    private final Deque<Move> doneMoves = new ArrayDeque<>();
     private int timerCounter;
     private int breakOwner = GameBreak.NOBODY;
     private Duration turnTime;
@@ -429,7 +430,7 @@ public class Controller implements ControllerVisitor {
             EffectGame place = placeDrafted();
             List<EffectGame> effects = player.isHasDrawNewDice() ? List.of(place)
                     : List.of(chosen == null ? new DrawDice() : new DrawDice(chosen), place);
-            startMove(new Move(gameBoard, index, TurnOptions.NO_CARD, effects, false));
+            startMove(new Move(gameBoard, index, TurnOptions.NO_CARD, effects, false, options));
         } catch (GameException ex) {
             refuseMove(index, ex);
         }
@@ -438,7 +439,7 @@ public class Controller implements ControllerVisitor {
     @Override
     public void visit(ControllerMoveUseToolCard event) {
         int index = event.getPlayerId();
-        if (!isInTurn(event)) return;
+        if (!isInTurn(event) || isCardDecided(index)) return;
         leaveMove();
         if (gameBoard.getPlayer(index).isHasUsedToolCard()) {
             refuseMove(index, new AlreadyUseToolCardException());
@@ -454,7 +455,7 @@ public class Controller implements ControllerVisitor {
     @Override
     public void visit(ControllerSelectToolCard event) {
         int index = event.getPlayerId();
-        if (!isInTurn(event)) return;
+        if (!isInTurn(event) || isCardDecided(index)) return;
         int position = event.getIndexToolCard();
         try {
             ToolCard card = gameBoard.getToolCard(position);
@@ -463,15 +464,26 @@ public class Controller implements ControllerVisitor {
             boolean keepsDie = move != null && move.getCard() == TurnOptions.NO_CARD && card.usesDraftedDie()
                     && (!solo || !gameBoard.diceThatPay(position).isEmpty());
             if (!keepsDie) leaveMove();
+            TurnOptions before = keepsDie ? move.getOptions() : options;
             List<EffectGame> effects = new ArrayList<>(List.of(new UseToolCard(position)));
             if (solo) effects.add(new SpendDie(position));
             effects.addAll(card.createEffects(gameBoard.getPlayer(index)));
-            Move next = new Move(gameBoard, index, position, effects, card.isRepeatable());
+            Move next = new Move(gameBoard, index, position, effects, card.isRepeatable(), before);
             if (keepsDie) next.continueFrom(move);
             startMove(next);
         } catch (GameException ex) {
             refuseMove(index, ex);
         }
+    }
+
+    /**
+     * A card that has rolled or drawn a die can't be left for another one: the die would stay in hand.
+     */
+    private boolean isCardDecided(int player) {
+        if (move == null || move.getCard() == TurnOptions.NO_CARD || getBack() != TurnOptions.Back.NONE) return false;
+        sendError(player, new AlreadyUseToolCardException(), false);
+        continueMove(player);
+        return true;
     }
 
     /**
@@ -578,7 +590,12 @@ public class Controller implements ControllerVisitor {
         Move left = move;
         move = null;
         try {
-            if (left.leave()) doneMoves.push(left);
+            if (left.leave()) {
+                doneMoves.push(left);
+                options = findOptions(gameBoard.getIndexCurrentPlayer());
+            } else {
+                options = left.getOptions();
+            }
         } catch (GameException ex) {
             throw new IllegalStateException(ex);
         }
@@ -587,13 +604,13 @@ public class Controller implements ControllerVisitor {
     // ---- what the player can do
 
     /**
-     * Tells the current player what can be done. While a die is being placed the choices are the ones of before,
-     * because the die can still go back.
+     * Tells the current player what can be done. While a die is being placed the choices are the ones of before the
+     * move, because the die can still go back.
      */
     private void sendOptions() {
         int player = gameBoard.getIndexCurrentPlayer();
         if (move == null) options = findOptions(player);
-        send(player, move == null ? options : options.during(move.getCard(), getBack(), move.isEnough()));
+        send(player, move == null ? options : move.getOptions().during(move.getCard(), getBack(), move.isEnough()));
     }
 
     private TurnOptions.Back getBack() {
@@ -616,6 +633,8 @@ public class Controller implements ControllerVisitor {
         try {
             gameBoard.checkToolCard(player, card);
             return "";
+        } catch (AlreadyPlaceANewDiceException _) {
+            return "Si usa prima di piazzare il dado" + (getBack() == TurnOptions.Back.DIE_TO_HAND ? ": riprendilo" : "");
         } catch (GameException ex) {
             return ex.getMessage();
         }

@@ -11,7 +11,9 @@ const PANELS = { opponents: "Avversari", tools: "Carte strumento", objectives: "
 const PANEL_OF = { TRACK_DIE: "track" };
 
 const number = (value) => signed(value).replace("+", "");
-/** The die that pays a tool card in the solo mode, in a word or two. */
+/** The die that pays a tool card in the solo mode, as small as a word. */
+const priceDie = ({ color, value }) => el("span", { class: `price${color ? ` ${color.toLowerCase()} v5` : ""}` }, color ? colorName(color).slice(0, 2) : String(value));
+/** The same, in a word or two. */
 const priceWord = ({ color, value }) => (color ? colorName(color).toLowerCase() : `valore ${value}`);
 const heading = (text) => el("h2", { class: "heading" }, text);
 const isWide = () => matchMedia("(min-width: 880px) and (min-height: 620px)").matches;
@@ -47,6 +49,7 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
       "rounds-strip": "Round", stamps: "Avversari in breve", strip: "Carte e obiettivi", note: "Spiegazione", ...PANELS,
     }[name] });
   }
+  parts.note.setAttribute("aria-live", "polite");
   const cards = el("div", { class: "cards" }, parts.tools, parts.objectives);
   const board = el("div", { class: "table" }, status, parts["rounds-strip"], parts.me, parts.stamps, parts.note, parts.mine, parts.strip,
     parts.reserve, parts.actions, parts.opponents, cards, parts.track, parts.more);
@@ -176,7 +179,7 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
       el("div", { class: "strip" }, groups()),
       heading("Obiettivi"), objectiveList(),
       heading("Carte strumento"), toolList(),
-      el("div", { class: "row" }, button("Guida", openGuide), button("Esci", askToLeave)),
+      el("div", { class: "row" }, button("Guida", () => openGuide(Boolean(view.solo))), button("Esci", askToLeave)),
     ]);
     use(page);
   }
@@ -243,8 +246,9 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
       const { usable, inUse } = view.choices.cards[index] ?? {};
       const state = inUse ? " in-use" : usable ? " usable" : inTurn ? " off" : "";
       return tile(card, `tile${state}`, `tool-tile-${index}`, () => look("tool", index),
-        el("span", { class: "tile-name" }, card.name),
-        card.price ? el("span", { class: "tile-note" }, card.cost || inUse ? priceWord(card.price) : "usata")
+        el("span", { class: "tile-name", "aria-hidden": "true" }, card.name),
+        el("span", { class: "visually-hidden" }, `${card.name}. ${toolFacts(index)}`),
+        card.price ? el("span", { class: "tile-note" }, card.cost || inUse ? ["paga ", priceDie(card.price)] : "usata")
           : el("span", { class: "tile-note", role: "img", "aria-label": `Costo ${card.cost}` }, "\u25cf".repeat(card.cost)));
     });
     const goals = view.objectives.map((card, index) => {
@@ -357,7 +361,7 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
   }
 
   function others() {
-    return [button("Guida", openGuide),
+    return [button("Guida", () => openGuide(Boolean(view.solo))),
       invite && view.phase === "play" && button("Fai rientrare un giocatore", invite),
       button("Esci", askToLeave)];
   }
@@ -388,7 +392,7 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
     return [
       // on a phone they are here, when the buttons of the move leave room
       request !== "VALUE" && request !== "STEP" && [using, view.choices.back, view.choices.enough].filter(Boolean).length < 2 && el("div", { class: "others" },
-        button("Guida", openGuide, { class: "quiet", "data-key": "guide" }), button("Esci", askToLeave, { class: "quiet", "data-key": "leave" })),
+        button("Guida", () => openGuide(Boolean(view.solo)), { class: "quiet", "data-key": "guide" }), button("Esci", askToLeave, { class: "quiet", "data-key": "leave" })),
       request === "VALUE" && el("div", { class: "answers", role: "group", "aria-label": "Valore del dado" },
         [1, 2, 3, 4, 5, 6].map((value) => answer(String(value), value))),
       request === "STEP" && el("div", { class: "answers" },

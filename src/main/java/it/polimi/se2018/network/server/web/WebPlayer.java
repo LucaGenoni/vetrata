@@ -120,7 +120,7 @@ public class WebPlayer extends RemotePlayer implements Runnable {
         try {
             socket.setSoTimeout(SILENCE_TIMEOUT);
             startSending();
-            for (String text = channel.read(); text != null && isOnline(); text = channel.read()) receiveMessage(text);
+            for (String text = channel.read(); text != null && isOnline() && !isTooLateToEnter(); text = channel.read()) receiveMessage(text);
             channel.finish(WebSocketChannel.NORMAL);
         } catch (WebSocketException ex) {
             LOGGER.log(Level.FINE, "Wrong use of the WebSocket", ex);

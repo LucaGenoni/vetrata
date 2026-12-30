@@ -19,6 +19,7 @@ class Move {
     private final int player;
     private final int card;
     private final boolean keepsPlacedDice;
+    private final TurnOptions options;
     private final Deque<EffectGame> toDo;
     private final Deque<EffectGame> done = new ArrayDeque<>();
     private boolean fixed;
@@ -26,17 +27,23 @@ class Move {
     /**
      * @param card            tool card in use, or {@link TurnOptions#NO_CARD}.
      * @param keepsPlacedDice true if the player can stop after the first die placed.
+     * @param options         what the player could do before this move.
      */
-    Move(GameBoard gameBoard, int player, int card, List<EffectGame> effects, boolean keepsPlacedDice) {
+    Move(GameBoard gameBoard, int player, int card, List<EffectGame> effects, boolean keepsPlacedDice, TurnOptions options) {
         this.gameBoard = gameBoard;
         this.player = player;
         this.card = card;
         this.keepsPlacedDice = keepsPlacedDice;
+        this.options = options;
         toDo = new ArrayDeque<>(effects);
     }
 
     int getCard() {
         return card;
+    }
+
+    TurnOptions getOptions() {
+        return options;
     }
 
     /**

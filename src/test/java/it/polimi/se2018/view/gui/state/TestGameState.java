@@ -122,7 +122,7 @@ class TestGameState {
         assertNull(state.getGain(0, 2));
         assertEquals(8, state.getBestGain().total());
         assertEquals(List.of(2, 5), state.getBestGain().objectives());
-        assertEquals("+1: +1 casella riempita.", state.explain(state.getGain(0, 0)));
+        assertEquals("+1 per la casella riempita.", state.explain(state.getGain(0, 0)));
         state.answered();
         assertNull(state.getBestGain());
     }

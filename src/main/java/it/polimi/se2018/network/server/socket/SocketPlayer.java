@@ -48,7 +48,7 @@ public class SocketPlayer extends RemotePlayer implements Runnable {
             ObjectInputStream input = new ObjectInputStream(limited);
             input.setObjectInputFilter(EventFilter.FROM_CLIENT);
             startSending();
-            while (isOnline()) {
+            while (isOnline() && !isTooLateToEnter()) {
                 limited.startEvent();
                 receive((EventServer) input.readObject());
             }

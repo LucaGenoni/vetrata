@@ -141,7 +141,7 @@ function home(error = "") {
     if (!paste.hidden) paste.querySelector("input").focus();
   }, { "aria-expanded": "false", "aria-controls": "paste" });
 
-  let lead = "Da 2 a 6 giocatori, ognuno dal proprio telefono o computer, oppure in solitario.";
+  let lead = "Da 1 a 6 giocatori, ognuno dal proprio telefono o computer.";
   let main = "Crea una stanza";
   let submit = create;
   let others = [pasteButton];
@@ -228,12 +228,15 @@ function leave() {
 const DIFFICULTIES = ["Estrema", "Difficile", "Media", "Facile", "Molto facile"];
 
 function soloChoice() {
+  session?.sleep?.(); // of the game just finished
+  session = null;
+  lastView = null;
   show(title("Gioca da solo"),
-    el("p", {}, "Il punteggio da battere è la somma dei dadi sul tracciato dei round, e ogni casella vuota toglie 3 punti."),
-    el("p", {}, "Ogni carta strumento si usa una volta sola e si paga con un dado della riserva. Con più carte la partita è più facile."),
+    el("p", {}, "Batti la somma dei dadi sul tracciato: ci finiscono quelli che non usi. Ogni casella vuota toglie 3 punti."),
+    el("p", {}, "Ogni carta strumento si usa una volta e si paga con un dado della riserva, che esce dal gioco. Molte si usano prima di piazzare il dado."),
     el("div", { class: "levels", role: "group", "aria-label": "Difficoltà" }, DIFFICULTIES.map((name, index) => button(
-      `${name}: ${index === 0 ? "1 carta strumento" : `${index + 1} carte strumento`}`, () => playAlone(index + 1))).reverse()),
-    el("div", { class: "row" }, button("Guida", openGuide), button("Torna all'inizio", () => home())));
+      `${name}: ${index === 0 ? "1 carta" : `${index + 1} carte`}`, () => playAlone(index + 1))).reverse()),
+    el("div", { class: "row" }, button("Guida", () => openGuide(true)), button("Torna all'inizio", () => home())));
 }
 
 async function playAlone(difficulty) {
@@ -750,14 +753,22 @@ function announce(view, texts) {
   setText(live, [kind === "error" ? "" : text, ...texts, view.prompt].filter(Boolean).join(" "));
 }
 
-let blockedUntil = 0;
+// A double touch must not choose also what has just appeared under the finger. Quick touches in other places are good.
+let touched = null;
+addEventListener("click", (event) => {
+  if (event.detail === 0 || event.target.closest?.(".guide")) return; // from the keyboard, or turning the pages
+  const twice = touched && event.timeStamp - touched.timeStamp < 350
+    && Math.hypot(event.clientX - touched.clientX, event.clientY - touched.clientY) < 30;
+  touched = event;
+  if (!twice) return;
+  event.stopPropagation();
+  event.preventDefault();
+}, true);
+addEventListener("keydown", (event) => { // a key held down
+  if (event.repeat && event.key === "Enter" && event.target.closest?.("button")) event.preventDefault();
+}, true);
 
-/**
- * One action at a time: a double touch must not answer the next request too.
- */
 function act(action) {
-  if (Date.now() < blockedUntil) return;
-  blockedUntil = Date.now() + 250;
   alertLine.textContent = "";
   const signed = { ...action, turnId: lastView.turnId }; // a late move must not count in the next turn
   witness?.sent(signed);

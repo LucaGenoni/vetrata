@@ -1,7 +1,7 @@
 # Vetrata
 
-A game of dice and stained glass windows in Java, for 2 to 6 players over the network, from computers and phones, or for
-one alone. Play it at [lucagenoni.github.io/vetrata](https://lucagenoni.github.io/vetrata/).
+A game of dice and stained glass windows in Java, for 1 to 6 players, from computers and phones. Play it at
+[lucagenoni.github.io/vetrata](https://lucagenoni.github.io/vetrata/).
 
 Matteo Formentin, Luca Genoni and Davide Mammarella wrote it together in 2018 for the final project of Software
 Engineering at Politecnico di Milano, inspired by the board game Sagrada. The code was revised in 2026.
@@ -71,7 +71,7 @@ Java must be at least the update 25.0.5.1: the ones before have a serious flaw (
     mvn package
     java -jar target/vetrata-2.0-SNAPSHOT.jar
 
-`mvn package` also runs the tests, about three minutes; with `-DskipTests` it is faster. The JAR contains JavaFX for the
+`mvn package` also runs the tests, a few minutes; with `-DskipTests` it is faster. The JAR contains JavaFX for the
 operating system where it is built.
 
 A window opens. "Ospita una partita" starts a server inside the program and enters; the others find it in their list,
@@ -96,7 +96,8 @@ it works as long as that tab stays open.
 ### Settings
 
 They are in `src/main/resources/configurations`, and each one can be changed without compiling, with an environment
-variable. For Docker Compose they can be written in the file `.env`.
+variable. For Docker Compose they can be written in the file `.env`, except the two that are closed in a container. A
+wrong value stops the program with the name of its variable.
 
 | Variable | Default | Default in a container | |
 |---|---|---|---|
@@ -108,9 +109,11 @@ variable. For Docker Compose they can be written in the file `.env`.
 | `VETRATA_ROOM_TIMEOUT` | 30 | the same | seconds from the last player who enters to the start |
 | `VETRATA_TURN_TIMEOUT` | 90 | the same | seconds for a turn |
 | `VETRATA_COME_BACK_TIMEOUT` | 60 | the same | seconds to wait for who has lost the connection |
+| `VETRATA_CONNECTIONS_PER_ADDRESS` | 50 | 200 | connections open at the same time from one address |
 
-A negative port closes that entrance. If a port is taken the program tries the next ones, but a container only
-publishes the one that was asked: if 8080 is taken on the computer, choose another `VETRATA_WEB_PORT`.
+The port -1 closes that entrance; with Compose remove also its line under `ports`. If a port is taken the program tries
+the next ones, but a container only publishes the one that was asked. If 8080 is taken on the computer, choose another
+`VETRATA_WEB_PORT`; with `docker run` write it also in `-p`, for example `-p 8090:8090 -e VETRATA_WEB_PORT=8090`.
 
 ### Windows of your own
 
@@ -156,7 +159,7 @@ the game board to the players, Factory for the dice and the clients.
     docker build --target test .
     mvn test
 
-Either one runs 475 tests in about three minutes. One of them plays 300 random games, with right and wrong moves, and
+Either one runs 486 tests in a few minutes. One of them plays 300 random games, with right and wrong moves, and
 after each move checks that every die is there once, that dice with the same color or value never touch, and that every
 client sees the same game as the server. The points are counted a second time in another way. Another test plays two
 games at the same time through RMI and sockets, and another one mixes them with two web pages. For more random games:

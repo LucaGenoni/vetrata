@@ -2,6 +2,8 @@ package it.polimi.se2018.network.server;
 
 import it.polimi.se2018.exception.network_exception.server.ServerStartException;
 
+import it.polimi.se2018.network.ConnectionSettings;
+
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
@@ -18,10 +20,9 @@ public abstract class TcpServer extends AbstractServer {
     private static final Logger LOGGER = Logger.getLogger(TcpServer.class.getName());
 
     private static final int MAX_CONNECTIONS = 200;
-    // the players that come through the bridge share the address of this computer
-    private static final int MAX_CONNECTIONS_PER_ADDRESS = 50;
 
-    private final ConnectionLimit limit = new ConnectionLimit(MAX_CONNECTIONS, MAX_CONNECTIONS_PER_ADDRESS);
+    private final ConnectionLimit limit = new ConnectionLimit(MAX_CONNECTIONS,
+            ConnectionSettings.load().connectionsPerAddress());
     private ServerSocket serverSocket;
 
     /**

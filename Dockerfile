@@ -1,4 +1,4 @@
-# The server of the game, without Java or Maven on the computer. See "Run with Docker" in the README.
+# The server of the game, without Java or Maven on the computer. See "Run" in the README.
 #   docker build -t vetrata .                           the server
 #   docker build --target test .                        all the tests
 #   docker build --target page --output docs/game .     the game of the web page, compiled again
@@ -31,7 +31,9 @@ WORKDIR /home/player
 COPY --from=jar /build/target/vetrata-2.0-SNAPSHOT.jar vetrata.jar
 # From inside a container the address of the computer is unknown: who runs it gives it to play from other devices too.
 # RMI also calls the players back, and the search of the servers uses broadcast: they do not go through the published ports.
-ENV VETRATA_PUBLIC_ADDRESS=127.0.0.1 VETRATA_RMI_PORT=-1 VETRATA_DISCOVERY_PORT=-1
+# Docker can show the players as one address, so the limit for an address is the one of the whole server.
+ENV VETRATA_PUBLIC_ADDRESS=127.0.0.1 VETRATA_RMI_PORT=-1 VETRATA_DISCOVERY_PORT=-1 \
+    VETRATA_CONNECTIONS_PER_ADDRESS=200
 EXPOSE 8080 16180
 ENTRYPOINT ["java", "-jar", "vetrata.jar"]
 CMD ["server"]

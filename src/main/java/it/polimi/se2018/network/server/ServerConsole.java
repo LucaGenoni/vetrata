@@ -54,7 +54,10 @@ public class ServerConsole {
             start("RMI", server::startRmi, rmiPort);
             start("socket", server::startSocket, socketPort);
             start("web", server::startWeb, webPort);
-            if (server.getRmiPort() + server.getSocketPort() + server.getWebPort() == 0) return;
+            if (server.getRmiPort() + server.getSocketPort() + server.getWebPort() == 0) {
+                System.out.println("Il server non ha ingressi aperti.");
+                return;
+            }
             System.out.println("\nServer avviato.");
             if (server.getRmiPort() + server.getSocketPort() > 0) printAddress(server, server.announce(settings.discoveryPort()));
             printPage(server);

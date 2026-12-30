@@ -41,6 +41,7 @@ class TestGui {
     @AfterEach
     void closeServer() {
         server.close();
+        GuiDriver.closeAll();
     }
 
     private GuiDriver login(String nickname) {
