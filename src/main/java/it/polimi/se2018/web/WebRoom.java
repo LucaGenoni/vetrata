@@ -5,6 +5,7 @@ import it.polimi.se2018.controller.GameListener;
 import it.polimi.se2018.list_event.event_received_by_server.event_for_game.EventController;
 import it.polimi.se2018.list_event.event_received_by_view.EventClient;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.notify_connection.UpdatePlayerConnectionDuringGame;
+import it.polimi.se2018.model.GameRules;
 import it.polimi.se2018.network.server.Nicknames;
 import it.polimi.se2018.network.server.room.RoomSettings;
 import it.polimi.se2018.utils.Timer;
@@ -114,17 +115,41 @@ public class WebRoom implements GameListener {
     }
 
     /**
+     * Starts the solo mode: the room has one player.
+     *
+     * @param difficulty see {@link GameRules#solo(int)}.
+     * @param seed       32 bytes in hexadecimal, or empty for any game.
+     * @return why the game can't start, null if it is started.
+     */
+    public String startSolo(int difficulty, String seed) {
+        if (controller != null) return "La partita è già iniziata.";
+        if (players.size() != 1) return "Il solitario è per una persona sola.";
+        GameRules rules;
+        try {
+            rules = GameRules.solo(difficulty);
+        } catch (IllegalArgumentException ex) {
+            return ex.getMessage();
+        }
+        begin(seed.isEmpty() ? new Random() : new SeededRandom(seed), rules);
+        return null;
+    }
+
+    /**
      * @return why the game can't start, null if it is started.
      */
     private String start(Random random) {
         if (controller != null) return "La partita è già iniziata.";
         if (players.size() < RoomSettings.MIN_PLAYERS)
             return "Servono almeno " + RoomSettings.MIN_PLAYERS + " giocatori.";
+        begin(random, GameRules.forPlayers(players.size()));
+        return null;
+    }
+
+    private void begin(Random random, GameRules rules) {
         String[] names = players.stream().map(player -> player.name).toArray(String[]::new);
-        controller = new Controller(names, this, timer, settings.game(), random, List.of());
+        controller = new Controller(names, this, timer, settings.game(), random, List.of(), rules);
         controller.startController();
         showAll();
-        return null;
     }
 
     //------------------------------------------------------------------------------------------------------------------

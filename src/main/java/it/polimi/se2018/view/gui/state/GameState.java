@@ -9,6 +9,7 @@ import it.polimi.se2018.list_event.event_received_by_view.event_from_model.notif
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.setup.*;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.update_game.*;
 import it.polimi.se2018.model.TableText;
+import it.polimi.se2018.model.card.ToolPrice;
 import it.polimi.se2018.model.dice.DiceStack;
 
 import java.util.*;
@@ -62,6 +63,9 @@ public class GameState implements ViewModelVisitor {
     private Notice notice = Notice.NOTHING;
     private TableCheck lastCheck;
     private boolean tableWrong;
+    private ToolPrice[] prices; // only in the solo mode
+    private int round;
+    private Set<Die> allowedDice; // null if any die can be drafted
 
     //------------------------------------------------------------------------------------------------------------------
     // FLOW OF THE GAME
@@ -146,6 +150,14 @@ public class GameState implements ViewModelVisitor {
     }
 
     /**
+     * @param allowed the only dice that can be chosen, null for any.
+     */
+    public void askDie(List<Die> allowed) {
+        ask(Request.DRAFT_DIE);
+        allowedDice = allowed == null ? null : Set.copyOf(allowed);
+    }
+
+    /**
      * @param selectable  for each cell of the window of the player, true if it can be chosen.
      * @param pointsGiven for each cell, the points that the die in hand gives there. Empty if there is none.
      */
@@ -220,6 +232,11 @@ public class GameState implements ViewModelVisitor {
     }
 
     @Override
+    public void visit(UpdateSoloRules event) {
+        prices = event.getPrices();
+    }
+
+    @Override
     public void visit(UpdateAllToolCard event) {
         toolCards.clear();
         Arrays.stream(event.getToolCard()).map(CardState::of).forEach(toolCards::add);
@@ -280,6 +297,7 @@ public class GameState implements ViewModelVisitor {
     @Override
     public void visit(UpdateInfoCurrentTurn event) {
         turn = event.getCurrentTurn();
+        round = event.getCurrentRound();
     }
 
     @Override
@@ -358,7 +376,8 @@ public class GameState implements ViewModelVisitor {
         return switch (request) {
             case MOVE -> movePrompt();
             case TOOL_CARD -> "Scegli la carta strumento da usare.";
-            case DRAFT_DIE -> "Scegli un dado della riserva.";
+            case DRAFT_DIE -> allowedDice == null ? "Scegli un dado della riserva."
+                    : "Scegli il dado con cui pagare la carta.";
             case CELL -> cellPrompt();
             case TRACK_DIE -> "Scegli un dado del tracciato dei round.";
             case VALUE -> "Scegli il valore del dado che hai in mano.";
@@ -484,7 +503,7 @@ public class GameState implements ViewModelVisitor {
      * While a die is being placed another one can be taken: the first goes back.
      */
     public boolean canTakeDie(Die die) {
-        return request == Request.DRAFT_DIE || isChoosingMove() && placeableDice.contains(die);
+        return request == Request.DRAFT_DIE && (allowedDice == null || allowedDice.contains(die)) || isChoosingMove() && placeableDice.contains(die);
     }
 
     public boolean canUseCard(int card) {
@@ -556,13 +575,42 @@ public class GameState implements ViewModelVisitor {
      * Any player can ask for a break, only who asked for it can end it.
      */
     public boolean canChangeBreak() {
-        return !ended && (!isOnBreak() || breakOwner == me);
+        return !ended && !isSolo() && (!isOnBreak() || breakOwner == me);
+    }
+
+    // ---- solo mode
+
+    public boolean isSolo() {
+        return prices != null;
     }
 
     /**
-     * @return the round being played, from 1: each finished round has left at least a die on the track.
+     * @return what pays the tool card in that position, only in the solo mode.
+     */
+    public ToolPrice getPrice(int card) {
+        return prices[card];
+    }
+
+    /**
+     * @return the score to beat in the solo mode: the sum of the values on the round track.
+     */
+    public int getTarget() {
+        return roundTrack.stream().flatMap(List::stream).mapToInt(Die::value).sum();
+    }
+
+    /**
+     * @return true if the solo game is over with more points than the score to beat.
+     */
+    public boolean isSoloWon() {
+        return isSolo() && podium != null && podium.lines().getFirst().points().getLast() > getTarget();
+    }
+
+    /**
+     * @return the round being played, from 1: each finished round has left at least a die on the track, except in the
+     * solo mode, where all of them can be used.
      */
     public int getRound() {
+        if (isSolo()) return Math.min(round + 1, getNumberOfRounds());
         int finished = (int) roundTrack.stream().filter(dice -> !dice.isEmpty()).count();
         return Math.min(finished + 1, getNumberOfRounds());
     }

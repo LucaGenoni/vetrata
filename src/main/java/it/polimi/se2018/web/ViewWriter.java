@@ -1,5 +1,6 @@
 package it.polimi.se2018.web;
 
+import it.polimi.se2018.model.card.ToolPrice;
 import it.polimi.se2018.model.card.window_pattern_card.WindowPatternCard;
 import it.polimi.se2018.model.dice.DiceColor;
 import it.polimi.se2018.network.server.room.RoomSettings;
@@ -36,7 +37,7 @@ public record ViewWriter(GameState state, boolean dealt, Integer secondsLeft) {
         view.put("turn", state.getTurn());
         view.put("turns", state.getNumberOfTurns());
         view.put("windows", state.getWindowChoices().stream().map(window -> window(window, (_, _) -> false)).toList());
-        view.put("toolCards", state.getToolCards().stream().map(card -> card(card, "cost")).toList());
+        view.put("toolCards", toolCards());
         view.put("objectives", state.getObjectives().stream().map(ViewWriter::objective).toList());
         view.put("draftPool", dice(state.getDraftPool()));
         view.put("roundTrack", state.getRoundTrack().stream().map(ViewWriter::dice).toList());
@@ -46,7 +47,25 @@ public record ViewWriter(GameState state, boolean dealt, Integer secondsLeft) {
         view.put("breakOwner", state.isOnBreak() ? state.getBreakOwner() : null);
         view.put("podium", podium());
         view.put("check", state.getCheck() == null ? null : Map.of("round", state.getCheck().getRound(), "sum", state.getCheck().getSum()));
+        if (state.isSolo()) view.put("solo", Map.of("target", state.getTarget(), "won", state.isSoloWon()));
         return JsonWriter.write(view);
+    }
+
+    /**
+     * In the solo mode the cost is 0 for a card already used, and there is also the die that pays it.
+     */
+    private List<Map<String, Object>> toolCards() {
+        List<Map<String, Object>> cards = state.getToolCards().stream().map(card -> card(card, "cost")).toList();
+        if (!state.isSolo()) return cards;
+        for (int i = 0; i < cards.size(); i++) {
+            ToolPrice price = state.getPrice(i);
+            Map<String, Object> json = new LinkedHashMap<>();
+            json.put("color", name(price.color()));
+            json.put("value", price.value());
+            json.put("die", price.die());
+            cards.get(i).put("price", json);
+        }
+        return cards;
     }
 
     private String phase() {

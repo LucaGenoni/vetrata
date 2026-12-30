@@ -13,7 +13,7 @@ import java.util.Comparator;
  * @param privatePoints points of the private objective.
  * @param publicPoints  points of each public objective.
  * @param favorTokens   tokens left, one point each.
- * @param emptyCells    empty cells of the window, one point less each.
+ * @param emptyCells    points lost for the empty cells of the window: one each, more in the solo mode.
  */
 record Score(int player, int privatePoints, int[] publicPoints, int favorTokens, int emptyCells) {
 
@@ -25,9 +25,14 @@ record Score(int player, int privatePoints, int[] publicPoints, int favorTokens,
      * @param window what the window of the player would be.
      */
     static Score of(int index, Player player, WindowPatternCard window, ObjectivePublicCard[] publicCards) {
+        return of(index, player, window, publicCards, 1);
+    }
+
+    static Score of(int index, Player player, WindowPatternCard window, ObjectivePublicCard[] publicCards,
+                    int pointsPerEmptyCell) {
         int[] publicPoints = Arrays.stream(publicCards).mapToInt(card -> card.calculatePoint(window)).toArray();
         return new Score(index, player.getPrivateObject().calculatePoint(window), publicPoints,
-                player.getFavorToken(), window.getNumberOfEmptyCell());
+                player.getFavorToken(), pointsPerEmptyCell * window.getNumberOfEmptyCell());
     }
 
     /**

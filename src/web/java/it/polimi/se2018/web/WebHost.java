@@ -34,6 +34,11 @@ public final class WebHost {
          */
         String start(String seed);
 
+        /**
+         * The solo mode, for a room with one player; null if it is started.
+         */
+        String startSolo(int difficulty, String seed);
+
         void action(int seat, String json);
 
         void down(int seat);
@@ -60,6 +65,11 @@ public final class WebHost {
         @Override
         public String start(String seed) {
             return seed.isEmpty() ? room.start() : room.start(seed);
+        }
+
+        @Override
+        public String startSolo(int difficulty, String seed) {
+            return room.startSolo(difficulty, seed);
         }
 
         @Override

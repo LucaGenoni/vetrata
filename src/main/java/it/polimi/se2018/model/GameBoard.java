@@ -11,6 +11,7 @@ import it.polimi.se2018.exception.gameboard_exception.tool_exception.NoEnoughTok
 import it.polimi.se2018.exception.gameboard_exception.tool_exception.RoundTrackIndexException;
 import it.polimi.se2018.model.card.Deck;
 import it.polimi.se2018.model.card.ToolCard;
+import it.polimi.se2018.model.card.ToolPrice;
 import it.polimi.se2018.model.card.objective_public_card.ObjectivePublicCard;
 import it.polimi.se2018.model.card.window_pattern_card.WindowPatternCard;
 import it.polimi.se2018.model.dice.BalancedFactoryDice;
@@ -33,15 +34,15 @@ import java.util.stream.Stream;
  */
 public class GameBoard {
     public static final int ROUNDS = 10;
-    private static final int TOOL_CARDS = 3;
-    private static final int PUBLIC_CARDS = 3;
     private static final int WINDOWS_TO_CHOOSE = 4;
 
     private final Random random;
     private final List<WindowPatternCard> customWindows;
     private final Player[] player;
-    private final ToolCard[] toolCard = new ToolCard[TOOL_CARDS];
-    private final ObjectivePublicCard[] objectivePublicCard = new ObjectivePublicCard[PUBLIC_CARDS];
+    private final GameRules rules;
+    private final ToolCard[] toolCard;
+    private final ObjectivePublicCard[] objectivePublicCard;
+    private final DiceStack spentDice = new DiceStack();
     private final FactoryDice factoryDice;
     private final DiceStack[] roundTrack = new DiceStack[ROUNDS];
     private DiceStack dicePool = new DiceStack();
@@ -60,6 +61,17 @@ public class GameBoard {
      * @param customWindows windows to add to the ones of the game.
      */
     public GameBoard(String[] names, Random random, List<WindowPatternCard> customWindows) {
+        this(names, random, customWindows, GameRules.forPlayers(names.length));
+    }
+
+    /**
+     * @param rules of the mode that is played: the solo mode has only one player.
+     */
+    public GameBoard(String[] names, Random random, List<WindowPatternCard> customWindows, GameRules rules) {
+        if (rules.solo() && names.length != 1) throw new IllegalArgumentException("Il solitario è per una persona sola.");
+        this.rules = rules;
+        toolCard = new ToolCard[rules.toolCards()];
+        objectivePublicCard = new ObjectivePublicCard[rules.publicCards()];
         this.random = random;
         this.customWindows = customWindows;
         player = Arrays.stream(names).map(Player::new).toArray(Player[]::new);
@@ -85,6 +97,31 @@ public class GameBoard {
     }
 
     // ---- state
+
+    public GameRules getRules() {
+        return rules;
+    }
+
+    /**
+     * @return the dice that have paid a tool card in the solo mode: they are out of the game.
+     */
+    public DiceStack getSpentDice() {
+        return spentDice;
+    }
+
+    /**
+     * @return the score to beat in the solo mode: the sum of the values on the round track.
+     */
+    public int getTarget() {
+        return Arrays.stream(roundTrack).filter(dice -> dice != null).flatMap(List::stream).mapToInt(Dice::getValue).sum();
+    }
+
+    /**
+     * @return true if the solo game is over and the player has made more points than the score to beat.
+     */
+    public boolean isSoloWon() {
+        return rules.solo() && isOver() && calculatePoint(0).total() > getTarget();
+    }
 
     /**
      * @return the round from 0 to 9, 10 at the end of the game.
@@ -170,6 +207,7 @@ public class GameBoard {
     public void setWindowOfPlayer(int indexPlayer, int indexOfTheWindow) throws GameException {
         if (player[indexPlayer].getPlayerWindowPattern() != null) throw new WindowPatternAlreadyTakenException();
         player[indexPlayer].choosePlayerWindowPattern(indexOfTheWindow);
+        if (rules.solo()) player[indexPlayer].dropTokens();
         updaterView.updateWindow(indexPlayer);
         updaterView.updatePlayerToken(indexPlayer);
         if (isEveryWindowSet()) {
@@ -185,7 +223,7 @@ public class GameBoard {
     private void startRound() {
         currentTurn = 1;
         dicePool = new DiceStack();
-        for (int i = 0; i < 2 * player.length + 1; i++) dicePool.add(factoryDice.createDice());
+        for (int i = 0; i < rules.dicePerRound(); i++) dicePool.add(factoryDice.createDice());
         startTurn();
         updaterView.updateDicePool();
     }
@@ -227,7 +265,11 @@ public class GameBoard {
     // ---- points
 
     Score calculatePoint(int indexPlayer) {
-        return Score.of(indexPlayer, player[indexPlayer], objectivePublicCard);
+        return pointsWith(indexPlayer, player[indexPlayer].getPlayerWindowPattern());
+    }
+
+    private Score pointsWith(int indexPlayer, WindowPatternCard window) {
+        return Score.of(indexPlayer, player[indexPlayer], window, objectivePublicCard, rules.pointsPerEmptyCell());
     }
 
     /**
@@ -280,7 +322,7 @@ public class GameBoard {
                 if (!cells[row][column]) continue;
                 WindowPatternCard next = current.getPlayerWindowPattern().copy();
                 next.getCell(row, column).setDice(current.getHandDice().getFirst());
-                int[] then = Score.of(indexPlayer, current, next, objectivePublicCard).toArray();
+                int[] then = pointsWith(indexPlayer, next).toArray();
                 gains[row][column] = IntStream.range(0, now.length).map(i -> then[i] - now[i]).toArray();
             }
         }
@@ -330,9 +372,57 @@ public class GameBoard {
     public void checkToolCard(int indexPlayer, int indexOfToolInGame) throws GameException {
         Player current = checkState(indexPlayer);
         ToolCard card = getToolCard(indexOfToolInGame);
+        // in the solo mode the cost of a card is the number of times it can still be used
+        if (rules.solo() && card.getFavorToken() == 0) throw new GameException("Hai già usato questa carta");
         if (current.isHasUsedToolCard()) throw new AlreadyUseToolCardException();
         card.checkUsabilityToolCard(currentRound, current);
-        if (card.getFavorToken() > current.getFavorToken()) throw new NoEnoughTokenException();
+        if (rules.solo()) checkPayment(current, card);
+        else if (card.getFavorToken() > current.getFavorToken()) throw new NoEnoughTokenException();
+    }
+
+    /**
+     * The die that pays is gone before the effects of the card: what they need must still be there.
+     */
+    private void checkPayment(Player current, ToolCard card) throws GameException {
+        // every die of a round can be taken or spent, so the track can stay empty
+        if (card.usesRoundTrack() && getTarget() == 0) throw new GameException("Il tracciato dei round è vuoto");
+        ToolPrice price = ToolPrice.of(card.getId());
+        if (dicePool.stream().noneMatch(price::accepts))
+            throw new GameException("Nella riserva manca " + price.die());
+        if (card.needsDraftPool(current) && dicePool.size() < 2)
+            throw new GameException("Pagandola non resterebbe un altro dado");
+    }
+
+    /**
+     * @return the dice of the draft pool that can pay the card.
+     */
+    public DiceStack diceThatPay(int indexOfToolInGame) {
+        ToolPrice price = ToolPrice.of(toolCard[indexOfToolInGame].getId());
+        DiceStack dice = new DiceStack();
+        dicePool.stream().filter(price::accepts).map(Dice::copy).forEach(dice::add);
+        return dice;
+    }
+
+    /**
+     * The die leaves the game: it does not go to the round track.
+     */
+    public void spendDie(int indexPlayer, int indexOfToolInGame, int indexDicePool) throws GameException {
+        checkState(indexPlayer);
+        Dice die = dicePool.getDice(indexDicePool);
+        ToolPrice price = ToolPrice.of(getToolCard(indexOfToolInGame).getId());
+        if (!price.accepts(die)) throw new GameException("Per questa carta serve " + price.die() + ".");
+        dicePool.remove(indexDicePool);
+        spentDice.add(die);
+        updaterView.updateDicePool();
+    }
+
+    /**
+     * The card has not been used after all: the last die spent is again where it was.
+     */
+    public void giveBackSpentDie(int indexPlayer, int indexDicePool) throws GameException {
+        checkState(indexPlayer);
+        dicePool.add(indexDicePool, spentDice.removeLast());
+        updaterView.updateDicePool();
     }
 
     /**
@@ -351,9 +441,10 @@ public class GameBoard {
     public int useToolCard(int indexPlayer, int indexOfToolInGame) throws GameException {
         checkToolCard(indexPlayer, indexOfToolInGame);
         ToolCard card = getToolCard(indexOfToolInGame);
-        int cost = card.getFavorToken();
+        int cost = rules.solo() ? 0 : card.getFavorToken();
         player[indexPlayer].useToolCard(cost);
-        card.incrementUsage();
+        if (rules.solo()) card.setFavorToken(0);
+        else card.incrementUsage();
         updateTokens(indexPlayer, indexOfToolInGame);
         return cost;
     }
@@ -363,7 +454,7 @@ public class GameBoard {
      */
     public void giveBackToolCard(int indexPlayer, int indexOfToolInGame, int cost) throws GameException {
         checkState(indexPlayer).giveBackToolCard(cost);
-        getToolCard(indexOfToolInGame).setFavorToken(cost);
+        getToolCard(indexOfToolInGame).setFavorToken(rules.solo() ? 1 : cost);
         updateTokens(indexPlayer, indexOfToolInGame);
     }
 
