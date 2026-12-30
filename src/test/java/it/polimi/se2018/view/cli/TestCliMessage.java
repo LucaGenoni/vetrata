@@ -78,7 +78,7 @@ class TestCliMessage {
 
     @Test
     void diceAreNumberedFromOneWithTheirLetter() throws Exception {
-        assertEquals("1) 1G   2) 6V", plain(CliMessage.diceList(stack(dice(DiceColor.YELLOW, 1), dice(DiceColor.GREEN, 6)))));
+        assertEquals("1) 1Y   2) 6G", plain(CliMessage.diceList(stack(dice(DiceColor.YELLOW, 1), dice(DiceColor.GREEN, 6)))));
         assertEquals("nessun dado", CliMessage.diceList(new DiceStack()));
         assertEquals("nessun dado", CliMessage.diceList(null));
     }

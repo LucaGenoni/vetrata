@@ -8,8 +8,8 @@ export const DOTS = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], 
 export const colorName = (color) => COLORS[color] ?? "";
 const colorClass = (color) => (COLORS[color] ? color.toLowerCase() : "");
 
-/** Two letters, because one is not enough to tell green from purple in Italian. */
-const sign = (color) => colorName(color).slice(0, 2);
+/** The English initial, because in Italian green and purple start with the same letter. */
+const sign = (color) => (COLORS[color] ? color[0] : "");
 
 export const dieLabel = (die) => `${colorName(die.color)} ${die.value}`;
 

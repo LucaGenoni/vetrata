@@ -26,7 +26,7 @@ import static it.polimi.se2018.view.cli.Terminal.Color.*;
  * @author Matteo Formentin
  */
 class CliMessage {
-    static final String LEGEND = "R rosso  G giallo  V verde  B blu  P viola   .R solo dadi rossi  .4 solo dadi da 4";
+    static final String LEGEND = "R rosso  Y giallo  G verde  B blu  P viola   .R solo dadi rossi  .4 solo dadi da 4";
 
     private static final String ESCAPE_CODES = "\u001B\\[[0-9;]*m";
     private static final String WINDOW_GAP = "    ";
@@ -332,14 +332,11 @@ class CliMessage {
         return Terminal.paint(color, text);
     }
 
+    /**
+     * The English initial, because in Italian green and purple start with the same letter.
+     */
     private static char letter(DiceColor color) {
-        return switch (color) {
-            case RED -> 'R';
-            case YELLOW -> 'G';
-            case GREEN -> 'V';
-            case BLUE -> 'B';
-            case PURPLE -> 'P';
-        };
+        return color.name().charAt(0);
     }
 
     private static Terminal.Color ansiColor(DiceColor color) {

@@ -81,10 +81,10 @@ public final class Texts {
     }
 
     /**
-     * Two letters, because one is not enough to tell green from purple in Italian.
+     * The English initial, because in Italian green and purple start with the same letter.
      */
     static String colorSign(DiceColor color) {
-        return colorName(color).substring(0, 2);
+        return color.name().substring(0, 1);
     }
 
     /**
