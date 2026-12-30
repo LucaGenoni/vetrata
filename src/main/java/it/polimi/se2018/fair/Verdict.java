@@ -25,10 +25,21 @@ public record Verdict(Result result, String code, String reason) {
         return new Verdict(Result.UNKNOWN, "", reason);
     }
 
+    /**
+     * @return a tick or a cross, that the terminals may not have.
+     */
+    public String mark() {
+        return switch (result) {
+            case FAIR -> "\u2713 ";
+            case WRONG -> "\u2717 ";
+            case UNKNOWN -> "";
+        };
+    }
+
     public String title() {
         return switch (result) {
-            case FAIR -> "\u2713 Partita verificata";
-            case WRONG -> "\u2717 La partita non torna";
+            case FAIR -> "Partita verificata";
+            case WRONG -> "La partita non torna";
             case UNKNOWN -> "Partita non verificata";
         };
     }

@@ -10,11 +10,11 @@ import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.LoginResponse;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.LuckRequest;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.update_game.UpdateSinglePlayerToken;
+import it.polimi.se2018.utils.Json;
 import it.polimi.se2018.utils.Timer;
 import it.polimi.se2018.view.gui.state.GameState;
 import it.polimi.se2018.view.gui.state.Request;
 import it.polimi.se2018.web.JsonWriter;
-import org.json.simple.parser.JSONParser;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -206,7 +206,7 @@ class GameWitnessTest {
     /** @return the proof with a change, told to the first player. */
     @SuppressWarnings("unchecked")
     private static Verdict judge(Table table, Consumer<Map<String, Object>> change) throws Exception {
-        Map<String, Object> proof = (Map<String, Object>) new JSONParser().parse(table.proof);
+        Map<String, Object> proof = (Map<String, Object>) Json.parse(table.proof);
         change.accept(proof);
         return table.judge(JsonWriter.write(proof)).getFirst();
     }

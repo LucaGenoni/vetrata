@@ -22,7 +22,7 @@ his own device.
 
 ## Run
 
-It needs Java 25 and Maven. The JAR contains JavaFX for the operating system where it is built.
+It needs Java 25 and Maven, at least the update 25.0.5.1: the ones before have a serious flaw (CVE-2026-114938). The JAR contains JavaFX for the operating system where it is built.
 
     mvn package
     java -jar target/vetrata-2.0-SNAPSHOT.jar
@@ -65,7 +65,7 @@ the game board to the players, Factory for the dice and the clients.
 
 ## Tests
 
-`mvn test` runs 403 tests in about two minutes. One of them plays 300 random games, with right and wrong moves, and
+`mvn test` runs 446 tests in about two minutes. One of them plays 300 random games, with right and wrong moves, and
 after each move checks that every die is there once, that dice with the same color or value never touch, and that every client
 sees the same game as the server. The points are counted a second time in another way. Another test plays two games at
 the same time through RMI and sockets, and another one mixes them with two web pages. `scripts/web-test.mjs` plays

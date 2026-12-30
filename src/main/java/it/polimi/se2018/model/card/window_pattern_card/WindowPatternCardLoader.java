@@ -1,11 +1,8 @@
 package it.polimi.se2018.model.card.window_pattern_card;
 
 import it.polimi.se2018.model.dice.DiceColor;
+import it.polimi.se2018.utils.Json;
 import it.polimi.se2018.utils.Resources;
-import org.json.simple.JSONArray;
-import org.json.simple.JSONObject;
-import org.json.simple.parser.JSONParser;
-import org.json.simple.parser.ParseException;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -14,6 +11,7 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -50,27 +48,27 @@ public class WindowPatternCardLoader {
      */
     WindowPatternCard readCard(String file, InputStream stream) {
         try (Reader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
-            JSONObject card = (JSONObject) new JSONParser().parse(reader);
+            Map<?, ?> card = (Map<?, ?>) Json.parse(reader);
             String name = Objects.requireNonNull((String) card.get("name"), "name");
             int difficulty = ((Long) card.get("difficult")).intValue();
-            return new WindowPatternCard(name, difficulty, readBoard((JSONArray) card.get("board")));
-        } catch (IOException | ParseException | RuntimeException ex) {
+            return new WindowPatternCard(name, difficulty, readBoard((List<?>) card.get("board")));
+        } catch (IOException | RuntimeException ex) {
             throw new IllegalStateException("Carta vetrata non valida: " + file, ex);
         }
     }
 
-    private Cell[][] readBoard(JSONArray rows) {
+    private Cell[][] readBoard(List<?> rows) {
         checkSize(rows, ROWS);
         Cell[][] matrix = new Cell[ROWS][COLUMNS];
         for (int row = 0; row < ROWS; row++) {
-            JSONArray cells = (JSONArray) rows.get(row);
+            List<?> cells = (List<?>) rows.get(row);
             checkSize(cells, COLUMNS);
             for (int column = 0; column < COLUMNS; column++) matrix[row][column] = readCell((String) cells.get(column));
         }
         return matrix;
     }
 
-    private void checkSize(JSONArray array, int expected) {
+    private void checkSize(List<?> array, int expected) {
         if (array.size() != expected) throw new IllegalArgumentException("Servono 4 righe da 5 caselle");
     }
 

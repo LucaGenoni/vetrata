@@ -10,7 +10,6 @@ import it.polimi.se2018.model.dice.DiceColor;
 import it.polimi.se2018.model.dice.DiceStack;
 import it.polimi.se2018.network.discovery.FoundServer;
 import it.polimi.se2018.view.UIInterface;
-import org.fusesource.jansi.Ansi.Color;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -18,8 +17,7 @@ import java.util.function.IntFunction;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
-import static org.fusesource.jansi.Ansi.Color.*;
-import static org.fusesource.jansi.Ansi.ansi;
+import static it.polimi.se2018.view.cli.Terminal.Color.*;
 
 /**
  * Builds the texts shown to the player, without printing them.
@@ -302,8 +300,8 @@ class CliMessage {
     //  COLORS
     //--------------------------
 
-    private static String paint(Color color, String text) {
-        return ansi().fgBright(color).a(text).reset().toString();
+    private static String paint(Terminal.Color color, String text) {
+        return Terminal.paint(color, text);
     }
 
     private static char letter(DiceColor color) {
@@ -316,7 +314,7 @@ class CliMessage {
         };
     }
 
-    private static Color ansiColor(DiceColor color) {
+    private static Terminal.Color ansiColor(DiceColor color) {
         return switch (color) {
             case RED -> RED;
             case YELLOW -> YELLOW;

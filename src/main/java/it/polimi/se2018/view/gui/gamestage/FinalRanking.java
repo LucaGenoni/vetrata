@@ -50,7 +50,7 @@ public class FinalRanking extends VBox {
      * It has its place also before the check is over, so the buttons do not move.
      */
     private static VBox verdictLine(Verdict verdict) {
-        VBox line = new VBox(2, Texts.label(verdict == null ? " " : verdict.title(), "strong"), Texts.label(verdict == null ? " " : verdict.text()));
+        VBox line = new VBox(2, Texts.label(verdict == null ? " " : verdict.mark() + verdict.title(), "strong"), Texts.label(verdict == null ? " " : verdict.text()));
         line.getStyleClass().add("verdict-line");
         if (verdict != null) line.getStyleClass().add(verdict.result().name().toLowerCase(Locale.ROOT));
         line.setAlignment(Pos.CENTER);

@@ -8,7 +8,7 @@ import { createPair, fromCode, openEnvelope, packDescription, toCode, unpackDesc
 
 const DEFAULTS = {
   // The room listens on all of them; a guest tries them in order.
-  brokers: ["wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt", "wss://test.mosquitto.org:8081/mqtt"],
+  brokers: ["wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt"], // index.html allows only these
   iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun.cloudflare.com:3478" }],
   brokerWait: 6000, // How long openRoom waits for a first broker.
   nextBroker: 2500, // A guest without an answer tries one more broker after this time.

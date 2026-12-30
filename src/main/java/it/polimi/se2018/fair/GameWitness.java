@@ -12,6 +12,7 @@ import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.LuckRequest;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.TableCheck;
 import it.polimi.se2018.model.GameBoard;
+import it.polimi.se2018.utils.Json;
 import it.polimi.se2018.utils.Resources;
 import it.polimi.se2018.view.gui.state.GameState;
 import it.polimi.se2018.view.gui.state.StateUpdater;
@@ -19,8 +20,6 @@ import it.polimi.se2018.web.ActionReader;
 import it.polimi.se2018.web.ActionWriter;
 import it.polimi.se2018.web.JsonWriter;
 import it.polimi.se2018.web.SeededRandom;
-import org.json.simple.parser.JSONParser;
-import org.json.simple.parser.ParseException;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -171,13 +170,13 @@ public class GameWitness extends StateUpdater {
 
     private static Verdict check(String json, Memory memory) {
         try {
-            if (!(new JSONParser().parse(json) instanceof Map<?, ?> proof)) throw new Mismatch("I dati della partita sono incompleti.");
+            if (!(Json.parse(json) instanceof Map<?, ?> proof)) throw new Mismatch("I dati della partita sono incompleti.");
             if (memory.commit.isEmpty()) return Verdict.unknown("Sei rientrato con un altro programma, che non ha seguito la partita dall'inizio.");
             if (!VERSION.equals(proof.get("version"))) return Verdict.unknown("Chi ospita ha una versione diversa del gioco.");
             return check(proof, memory);
         } catch (Mismatch ex) {
             return Verdict.wrong(ex.getMessage());
-        } catch (ParseException | RuntimeException ex) {
+        } catch (RuntimeException ex) {
             LOGGER.log(Level.WARNING, "The game can't be played again", ex);
             return Verdict.wrong("I dati della partita non si possono rigiocare.");
         }

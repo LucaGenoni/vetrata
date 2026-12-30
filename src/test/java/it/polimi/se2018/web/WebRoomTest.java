@@ -2,8 +2,7 @@ package it.polimi.se2018.web;
 
 import it.polimi.se2018.controller.ManualTimer;
 import it.polimi.se2018.network.server.room.RoomSettings;
-import org.json.simple.parser.JSONParser;
-import org.json.simple.parser.ParseException;
+import it.polimi.se2018.utils.Json;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -22,8 +21,8 @@ class WebRoomTest {
 
     private static Map<?, ?> parse(String json) {
         try {
-            return (Map<?, ?>) new JSONParser().parse(json);
-        } catch (ParseException ex) {
+            return (Map<?, ?>) Json.parse(json);
+        } catch (Json.JsonException ex) {
             throw new AssertionError(json, ex);
         }
     }

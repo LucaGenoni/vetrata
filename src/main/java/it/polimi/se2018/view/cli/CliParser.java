@@ -1,7 +1,5 @@
 package it.polimi.se2018.view.cli;
 
-import org.fusesource.jansi.AnsiConsole;
-
 import java.io.PrintStream;
 import java.util.concurrent.CancellationException;
 import java.util.regex.Pattern;
@@ -23,7 +21,7 @@ public class CliParser {
     private final PrintStream out;
 
     public CliParser() {
-        this(InputLines.standard(), AnsiConsole.out());
+        this(InputLines.standard(), System.out);
     }
 
     CliParser(InputLines lines, PrintStream out) {

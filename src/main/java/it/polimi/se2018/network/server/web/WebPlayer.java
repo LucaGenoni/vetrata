@@ -12,13 +12,12 @@ import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.
 import it.polimi.se2018.list_event.event_received_by_view.event_from_controller.game_state.TableCheck;
 import it.polimi.se2018.network.server.PrincipalServer;
 import it.polimi.se2018.network.server.RemotePlayer;
+import it.polimi.se2018.utils.Json;
 import it.polimi.se2018.view.gui.state.GameState;
 import it.polimi.se2018.web.ActionReader;
 import it.polimi.se2018.web.JsonWriter;
 import it.polimi.se2018.web.Seat;
 import it.polimi.se2018.web.ViewWriter;
-import org.json.simple.parser.JSONParser;
-import org.json.simple.parser.ParseException;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -146,12 +145,12 @@ public class WebPlayer extends RemotePlayer implements Runnable {
      */
     private void receiveMessage(String text) {
         try {
-            if (!(new JSONParser().parse(text) instanceof Map<?, ?> message)) return;
+            if (!(Json.parse(text) instanceof Map<?, ?> message)) return;
             if ("hello".equals(message.get("t"))) login(message.get("name"), message.get("token"));
             else if ("luck".equals(message.get("t"))) receive(new LuckAnswer(String.valueOf(message.get("number"))));
             else if ("start".equals(message.get("t"))) receive(new StartRequest());
             else if ("action".equals(message.get("t"))) move(message.get("action"));
-        } catch (ParseException | NumberFormatException ex) {
+        } catch (Json.JsonException ex) {
             LOGGER.log(Level.FINE, "Not a message", ex);
         }
     }

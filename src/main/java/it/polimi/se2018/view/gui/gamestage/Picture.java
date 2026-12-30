@@ -1,5 +1,6 @@
 package it.polimi.se2018.view.gui.gamestage;
 
+import it.polimi.se2018.utils.Json;
 import it.polimi.se2018.utils.Resources;
 import it.polimi.se2018.view.gui.state.CardState;
 import javafx.scene.Group;
@@ -8,8 +9,6 @@ import javafx.scene.layout.Pane;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.shape.SVGPath;
 import javafx.scene.transform.Scale;
-import org.json.simple.parser.JSONParser;
-import org.json.simple.parser.ParseException;
 
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -49,8 +48,8 @@ class Picture extends Pane {
 
     private static Map<?, ?> load() {
         try (Reader reader = new InputStreamReader(Resources.open(FILE), StandardCharsets.UTF_8)) {
-            return (Map<?, ?>) new JSONParser().parse(reader);
-        } catch (IOException | ParseException ex) {
+            return (Map<?, ?>) Json.parse(reader);
+        } catch (IOException | Json.JsonException ex) {
             throw new IllegalStateException("Pictures not readable", ex);
         }
     }

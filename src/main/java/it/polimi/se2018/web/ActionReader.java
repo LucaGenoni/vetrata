@@ -2,8 +2,7 @@ package it.polimi.se2018.web;
 
 import it.polimi.se2018.list_event.event_received_by_server.event_for_game.EventController;
 import it.polimi.se2018.list_event.event_received_by_server.event_for_game.event_controller.*;
-import org.json.simple.parser.JSONParser;
-import org.json.simple.parser.ParseException;
+import it.polimi.se2018.utils.Json;
 
 import java.util.List;
 import java.util.Map;
@@ -24,8 +23,8 @@ public final class ActionReader {
     static EventController read(String json) {
         if (json == null || json.length() > MAX_LENGTH) throw new IllegalArgumentException(WRONG);
         try {
-            return readParsed(new JSONParser().parse(json));
-        } catch (ParseException | NumberFormatException ex) {
+            return readParsed(Json.parse(json));
+        } catch (Json.JsonException ex) {
             throw new IllegalArgumentException(WRONG, ex);
         }
     }

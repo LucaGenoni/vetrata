@@ -31,7 +31,6 @@ import it.polimi.se2018.network.discovery.FoundServer;
 import it.polimi.se2018.network.discovery.ServerFinder;
 import it.polimi.se2018.network.discovery.ServerSearch;
 import it.polimi.se2018.view.UIInterface;
-import org.fusesource.jansi.AnsiConsole;
 
 import java.io.PrintStream;
 import java.util.List;
@@ -72,7 +71,7 @@ public class CliController implements UIInterface, ViewVisitor, ViewControllerVi
     private boolean over;
 
     public CliController() {
-        this(new CliParser(), AnsiConsole.out(), () -> System.exit(0), new ServerFinder());
+        this(new CliParser(), System.out, () -> System.exit(0), new ServerFinder());
     }
 
     CliController(CliParser parser, PrintStream out, Runnable exit, ServerSearch search) {

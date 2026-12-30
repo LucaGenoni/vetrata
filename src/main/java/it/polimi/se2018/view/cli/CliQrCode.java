@@ -1,8 +1,6 @@
 package it.polimi.se2018.view.cli;
 
 import it.polimi.se2018.utils.QrCode;
-import org.fusesource.jansi.AnsiConsole;
-import org.fusesource.jansi.AnsiType;
 
 /**
  * Draws a QR code with characters: each one is two squares, one over the other.
@@ -17,15 +15,14 @@ public final class CliQrCode {
     }
 
     /**
-     * Prints nothing if the output is a file, or if it does not have the characters.
+     * Prints nothing if the output is a file, or if it does not have the colors or the characters.
      */
     public static void print(String text) {
-        boolean terminal = AnsiConsole.out().getType() != AnsiType.Redirected;
-        if (!terminal || !System.out.charset().newEncoder().canEncode(SQUARES)) return;
+        if (!Terminal.hasColors() || !System.out.charset().newEncoder().canEncode(SQUARES)) return;
         for (String row : draw(new QrCode(text)).split("\n")) {
-            AnsiConsole.out().println("  " + BLACK_ON_WHITE + row + RESET);
+            System.out.println("  " + BLACK_ON_WHITE + row + RESET);
         }
-        AnsiConsole.out().flush();
+        System.out.flush();
     }
 
     /**

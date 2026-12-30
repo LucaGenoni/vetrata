@@ -352,7 +352,7 @@ const publicTest = {
       for (const url of ["stun:stun.l.google.com:19302", "stun:stun.cloudflare.com:3478"]) stun[url] = await candidates(url);
       const { connectBroker } = await import("/p2p/mqtt.mjs");
       const brokers = {};
-      for (const url of ["wss://broker.hivemq.com:8884/mqtt", "wss://test.mosquitto.org:8081/mqtt", "wss://broker.emqx.io:8084/mqtt"]) {
+      for (const url of ["wss://broker.hivemq.com:8884/mqtt", "wss://broker.emqx.io:8084/mqtt"]) {
         const start = performance.now();
         const topic = "test/" + crypto.randomUUID();
         brokers[url] = await new Promise((resolve) => {

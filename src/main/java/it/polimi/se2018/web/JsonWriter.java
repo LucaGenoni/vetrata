@@ -5,7 +5,7 @@ import java.util.Map;
 
 /**
  * Writes maps, lists, texts, numbers and booleans in JSON. The view is written at every change on the phone of a player:
- * here each part is written once, while json-simple copies it again at every level.
+ * here each part is written once.
  */
 public final class JsonWriter {
     private final StringBuilder json = new StringBuilder(16_384);

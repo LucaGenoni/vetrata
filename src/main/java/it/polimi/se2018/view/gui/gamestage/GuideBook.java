@@ -1,11 +1,10 @@
 package it.polimi.se2018.view.gui.gamestage;
 
 import it.polimi.se2018.model.dice.DiceColor;
+import it.polimi.se2018.utils.Json;
 import it.polimi.se2018.utils.Resources;
 import it.polimi.se2018.view.gui.state.CellState;
 import it.polimi.se2018.view.gui.state.Die;
-import org.json.simple.parser.JSONParser;
-import org.json.simple.parser.ParseException;
 
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -93,8 +92,8 @@ final class GuideBook {
 
     private static Map<?, ?> load() {
         try (Reader reader = new InputStreamReader(Resources.open(FILE), StandardCharsets.UTF_8)) {
-            return (Map<?, ?>) new JSONParser().parse(reader);
-        } catch (IOException | ParseException ex) {
+            return (Map<?, ?>) Json.parse(reader);
+        } catch (IOException | Json.JsonException ex) {
             throw new IllegalStateException("Guide not readable", ex);
         }
     }
