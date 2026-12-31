@@ -4,11 +4,17 @@ import { picture } from "./pictures.mjs";
 import { openGuide, TIE_RULE } from "./guide.mjs";
 
 const LAST_SECONDS = 10;
+const LONG_STATUS = 80; // letters of the prompt and of the notice together
 const IN_PROGRESS = ["DRAFT_DIE", "CELL", "TRACK_DIE", "VALUE", "STEP"];
 const PANELS = { opponents: "Avversari", tools: "Carte strumento", objectives: "Obiettivi", track: "Tracciato dei round", more: "Altro" };
 
 /** The panel that holds what has to be chosen. */
 const PANEL_OF = { TRACK_DIE: "track" };
+
+/* The end: the objective looked at is the secret one of each player, or a public one by its index. */
+const SECRET = -1;
+const EMPTY = "Caselle vuote";
+const FINAL_WORDS = { "Obiettivo segreto": "Segreto", "Segnalini rimasti": "Segnalini", [EMPTY]: "Vuote", "Punti totali": "Totale" };
 
 const number = (value) => signed(value).replace("+", "");
 /** The die that pays a tool card in the solo mode, as small as a word. */
@@ -36,6 +42,8 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
   let lookingAtTable = false;
   let drawn = new Map();
   let verdict = null;      // of the game that is over: { ok, code, reason }
+  let picked = null;       // the window touched before the choice, by its index
+  let examined = SECRET;   // the objective whose points are shown on all the windows at the end
   let chosen = null;       // the card whose text is shown, with the dice that give the points if it is an objective: { kind, index }
   let scheme = false;      // the window is shown without its dice
   let pointed = null;      // the cell under the mouse or the finger, [row, column]
@@ -50,7 +58,8 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
     }[name] });
   }
   parts.note.setAttribute("aria-live", "polite");
-  const cards = el("div", { class: "cards" }, parts.tools, parts.objectives);
+  const telling = el("section", { class: "telling", "aria-label": "Testo della carta", "aria-live": "polite" });
+  const cards = el("div", { class: "cards" }, parts.tools, parts.objectives, telling);
   const board = el("div", { class: "table" }, status, parts["rounds-strip"], parts.me, parts.stamps, parts.note, parts.mine, parts.strip,
     parts.reserve, parts.actions, parts.opponents, cards, parts.track, parts.more);
   const page = el("div", { class: "page" });
@@ -69,6 +78,35 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
   });
   parts.mine.addEventListener("pointerleave", () => lookAt(null));
 
+  // ---- on a large screen, the text of one card at a time and always in the same place
+
+  let told = null;         // the card whose text is shown: { kind, index }; at the start the secret objective
+  let firstTouch = false;  // a finger can't point at a card without touching it: the first touch only shows the text
+
+  function tellOf({ target }) {
+    const row = target.closest?.(".card");
+    if (!row) return false;
+    const next = { kind: parts.tools.contains(row) ? "tool" : "goal", index: [...row.closest("ul").children].indexOf(row.closest("li")) };
+    if (next.kind === told?.kind && next.index === told.index) return false;
+    told = next;
+    tell();
+    return true;
+  }
+
+  function tell() {
+    if (!told || !cardOf(told.kind, told.index)) told = { kind: "goal", index: view.objectives.length - 1 };
+    const { kind, index } = told;
+    const card = cardOf(kind, index);
+    draw(telling, [card, factsOf(kind, index), told], () => [el("h3", {}, card.name),
+      card.description.split("\n").map((line) => el("p", {}, `${line}.`)), el("p", { class: "muted" }, factsOf(kind, index))].flat());
+    for (const [name, part] of [["tool", parts.tools], ["goal", parts.objectives]])
+      part.querySelectorAll(".card").forEach((row, place) => row.classList.toggle("told", name === kind && place === index));
+  }
+
+  cards.addEventListener("pointerover", (event) => { if (event.pointerType !== "touch") tellOf(event); });
+  cards.addEventListener("focusin", tellOf);
+  cards.addEventListener("pointerdown", (event) => { firstTouch = tellOf(event) && event.pointerType === "touch"; });
+
   // ---- where the points come from
 
   function lookAt(cell) {
@@ -76,6 +114,7 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
     pointed = cell;
     renderStatus();
     renderObjectives();
+    tell();
     renderStrip();
   }
 
@@ -138,7 +177,8 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
     const { text, kind } = view.notice ?? {};
     const shown = text || gainShown()?.text || news;
     const onBreak = view.breakOwner != null;
-    status.className = `status${onBreak ? " on-break" : playing ? " mine-turn" : ""}`;
+    const letters = view.prompt.length + (shown?.length ?? 0);
+    status.className = `status${onBreak ? " on-break" : playing ? " mine-turn" : ""}${letters > LONG_STATUS ? " long" : ""}`;
     root.classList.toggle("stopped", onBreak);
     // on a phone the windows of the others are too small to have a die beside them
     const rival = !playing && !isWide() && !onBreak && !text ? view.players.find((player) => player.playing && player.hand.length) : null;
@@ -163,23 +203,25 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
     const canChoose = view.request === "WINDOW";
     if (!page.contains(status)) drawn.delete(page);
     page.classList.toggle("solo", Boolean(view.solo));
-    draw(page, [view.phase, view.windows, view.objectives, view.toolCards, chosen, canChoose], () => [
+    if (!canChoose) picked = null;
+    draw(page, [view.phase, view.windows, view.objectives, view.toolCards, chosen, canChoose, picked], () => [
       status,
       el("div", { class: "choices" }, view.windows.map((window, index) => {
         const content = [
           el("span", { class: "window-name" }, window.name),
-          windowGrid(window, { label: `Vetrata ${window.name}`, small: true }),
-          el("span", { class: "muted" }, `Difficoltà ${window.difficulty}${window.name === chosen ? ", scelta" : ""}`),
+          el("span", { class: "muted", title: "Difficoltà" }, el("span", { class: "visually-hidden" }, "Difficoltà "), String(window.difficulty)),
+          windowGrid(window, { label: `Vetrata ${window.name}${window.name === chosen ? ", scelta" : ""}`, small: true }),
         ];
-        const style = `choice${window.name === chosen ? " chosen" : ""}`;
+        const style = `choice${window.name === chosen ? " chosen" : picked === index ? " picked" : ""}`;
         if (!canChoose) return el("div", { class: style }, content);
         return el("button", { type: "button", class: style, "data-key": `window-${index}`, "data-pick": true,
-          onclick: () => act({ type: "window", index }) }, content);
+          "aria-pressed": String(picked === index), onclick: () => { picked = index; renderChoice(); } }, content);
       })),
       el("div", { class: "strip" }, groups()),
       heading("Obiettivi"), objectiveList(),
       heading("Carte strumento"), toolList(),
-      el("div", { class: "row" }, button("Guida", () => openGuide(Boolean(view.solo))), button("Esci", askToLeave)),
+      el("div", { class: "row" }, button("Guida", () => openGuide(Boolean(view.solo))), button("Esci", askToLeave),
+        button("Scegli", () => act({ type: "window", index: picked }), { class: "primary take", "data-key": "take", disabled: picked == null })),
     ]);
     use(page);
   }
@@ -208,18 +250,19 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
     }));
     const { choices } = view;
     const choosing = me.playing && request !== "NONE";
-    draw(parts.reserve, [view.draftPool, request, choices.dice, choosing, me.hand], () => [
+    draw(parts.reserve, [view.draftPool, request, choices.dice, choosing, me.hand], () => (["VALUE", "STEP"].includes(request) ? answers(me.hand[0]) : [
       heading("Riserva"),
       el("div", { class: "dice" }, view.draftPool.map((die, index) => (choices.dice[index]
         ? pickDie(die, request !== "CELL", `draft-${index}`, () => take(index))
         : dieView(die, false, choosing))),
       me.hand.length > 0 && el("span", { class: "held" }, me.hand.map((die) => dieView(die)))),
       !view.draftPool.length && el("p", { class: "muted" }, "La riserva è vuota."),
-    ]);
+    ]));
     draw(parts.actions, [request, me.playing, me.hand[0]?.value, view.phase, Boolean(view.podium), choices.back, choices.enough, choices.onlyPass, view.breakOwner, chosen, choices.cards], actions);
     draw(parts.opponents, [chosen, view.phase, view.players, [...marks].map(([player, cells]) => [player, ...cells])], opponents);
     draw(parts.tools, [view.toolCards, choices.cards], () => [heading("Carte strumento"), toolList(true)]);
     renderObjectives();
+    tell();
     renderStrip();
     draw(parts.note, [panel, chosen, view.toolCards, view.objectives, view.score, choices.cards, me.tokens], note);
     draw(parts["rounds-strip"], [view.roundTrack, view.round, view.phase, panel === "track"], roundsStrip);
@@ -254,7 +297,7 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
     const goals = view.objectives.map((card, index) => {
       const now = view.phase === "windows" ? null : view.score?.objectives[index];
       return tile(card, `tile goal${gained[index] ? " gaining" : ""}`, `goal-tile-${index}`, () => look("goal", index),
-        el("span", { class: "visually-hidden" }, card.name),
+        el("span", { class: "goal-name" }, card.name, card.secret && el("span", { class: "muted" }, " (segreto)")),
         gained[index] ? el("span", { class: "tile-note gain" }, signed(gained[index]))
           : el("span", { class: `tile-note${now ? " some" : ""}` }, now == null ? "" : signed(now)),
         timesReached(index) > 0 && el("span", { class: "times" }, `×${timesReached(index)}`));
@@ -346,7 +389,7 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
     return el("button", { type: "button", class: "slots", "data-key": "open-track", "aria-expanded": String(panel === "track"),
       "aria-label": `Tracciato dei round, round ${view.round} di ${view.rounds}`, onclick: () => show(panel === "track" ? "" : "track") },
     view.roundTrack.map((dice, round) => el("span", { class: `slot${round + 1 === view.round && view.phase === "play" ? " current" : ""}` },
-      dice.length ? dice.map(spot) : String(round + 1))));
+      dice.length ? el("span", { class: `spots${dice.length > 8 ? " many" : ""}` }, dice.map(spot)) : String(round + 1))));
   }
 
   function stamps() {
@@ -379,6 +422,15 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
     act(view.request === "DRAFT_DIE" ? { type: "answer", info: [index] } : { type: "place", index });
   }
 
+  /** The new value of the die in hand: it takes the place of the reserve, so nothing moves. */
+  function answers(die) {
+    const answer = (text, value, props) => button(text, () => act({ type: "answer", info: [value] }),
+      { class: "primary", "data-key": `answer-${value}`, "data-pick": true, ...props });
+    return [heading("Valore del dado"), el("div", { class: "answers", role: "group", "aria-label": "Valore del dado" }, view.request === "VALUE"
+      ? [1, 2, 3, 4, 5, 6].map((value) => answer(String(value), value))
+      : [answer("Diminuisci di 1", -1, { disabled: die?.value === 1 }), answer("Aumenta di 1", 1, { disabled: die?.value === 6 })])];
+  }
+
   function actions() {
     const { request } = view;
     const me = view.players[view.me];
@@ -386,18 +438,11 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
       return [view.podium && button("Classifica", () => { lookingAtTable = false; render(); }, { class: "primary" }),
         again && button("Nuova partita", again), button("Esci", askToLeave)];
     }
-    const answer = (text, value, props) => button(text, () => act({ type: "answer", info: [value] }),
-      { class: "primary", "data-key": `answer-${value}`, "data-pick": true, ...props });
     const using = chosen?.kind === "tool" && view.choices.cards[chosen.index]?.usable;
     return [
       // on a phone they are here, when the buttons of the move leave room
-      request !== "VALUE" && request !== "STEP" && [using, view.choices.back, view.choices.enough].filter(Boolean).length < 2 && el("div", { class: "others" },
+      [using, view.choices.back, view.choices.enough].filter(Boolean).length < 2 && el("div", { class: "others" },
         button("Guida", () => openGuide(Boolean(view.solo)), { class: "quiet", "data-key": "guide" }), button("Esci", askToLeave, { class: "quiet", "data-key": "leave" })),
-      request === "VALUE" && el("div", { class: "answers", role: "group", "aria-label": "Valore del dado" },
-        [1, 2, 3, 4, 5, 6].map((value) => answer(String(value), value))),
-      request === "STEP" && el("div", { class: "answers" },
-        answer("Diminuisci di 1", -1, { disabled: me.hand[0]?.value === 1 }),
-        answer("Aumenta di 1", 1, { disabled: me.hand[0]?.value === 6 })),
       using && button("Usa la carta",
         () => act({ type: "toolCard", index: chosen.index }), { "data-key": "use", class: "primary" }),
       view.choices.back && button(view.choices.back, () => act({ type: "cancel" }), { "data-key": "cancel", class: "back" }),
@@ -433,8 +478,8 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
       if (inTurn) content.push(el("span", { class: "card-status" }, inUse ? "La stai usando" : usable ? "Puoi usarla" : problem));
       return el("li", {}, inTurn && usable
         ? el("button", { type: "button", class: "card pick", "data-key": `tool-${index}`,
-          onclick: () => act({ type: "toolCard", index }) }, content)
-        : el("div", { class: `card${inUse ? " in-use" : ""}` }, content));
+          onclick: () => { if (!firstTouch) act({ type: "toolCard", index }); } }, content)
+        : el("div", { tabindex: inTurn ? "0" : null, class: `card${inUse ? " in-use" : ""}` }, content));
     }));
   }
 
@@ -479,7 +524,7 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
         class: round + 1 === view.round && view.phase === "play" ? "current" : "",
       },
       el("span", { class: "round-number" }, String(round + 1)),
-      el("span", { class: "dice" }, dice.map((die, index) => (canChoose
+      el("span", { class: `dice${dice.length > 6 ? " many" : ""}` }, dice.map((die, index) => (canChoose
         ? pickDie(die, true, `track-${round}-${index}`, () => act({ type: "answer", info: [round, index] }))
         : dieView(die, true))))))),
     ];
@@ -513,8 +558,6 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
     board.dataset.request = view.request;
     board.toggleAttribute("data-crowd", view.players.length > 4);
     board.dataset.cover = { DRAFT_DIE: "window", CELL: "reserve" }[view.request] ?? "all";
-    const needed = PANEL_OF[view.request];
-    if (needed && isWide()) requestAnimationFrame(() => parts[needed].scrollIntoView({ block: "nearest" }));
   }
 
   // ---- keyboard
@@ -564,7 +607,7 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
       const { columns, rows: [{ values }] } = view.podium;
       const total = values.at(-1);
       const lines = columns.slice(0, -1).map((name, i) => [name, values[i]]).filter(([name]) => name !== "Segnalini rimasti")
-        .map(([name, value]) => [name, name === "Caselle vuote" ? signed(-value) : String(value)]);
+        .map(([name, value]) => [name, name === EMPTY ? signed(-value) : String(value)]);
       return [
         el("h1", { tabindex: "-1" }, view.solo.won ? "Hai vinto." : "Hai perso."),
         el("p", { class: "solo-result" }, "Hai fatto ", el("strong", {}, count(total, "punto", "punti").replace("-", "\u2212")),
@@ -585,33 +628,71 @@ export function createTable(root, { act, leave, hosting, again, invite }) {
       renderSoloEnd();
       return;
     }
-    const position = view.podium.rows.findIndex((row) => row.player === view.me);
-    const winner = view.players[view.podium.rows[0]?.player]?.name;
-    draw(page, [view.podium, view.players, view.notice, verdict], () => [
-      el("h1", { tabindex: "-1" }, position === 0 ? "Hai vinto." : `Ha vinto ${winner}.`),
-      position > 0 && el("p", {}, `Sei al posto numero ${position + 1}.`),
+    const { rows, columns } = view.podium;
+    const position = rows.findIndex((row) => row.player === view.me);
+    const totals = rows.map(({ values }) => values.at(-1));
+    draw(page, [view.podium, view.players, view.notice, verdict, examined], () => [
+      el("div", { class: "end-head" }, el("h1", { tabindex: "-1" }, position === 0 ? "Hai vinto." : `Ha vinto ${view.players[rows[0]?.player]?.name}.`),
+        position > 0 && el("p", { class: "muted" }, `Sei al posto numero ${position + 1}.`)),
       view.notice?.text && el("p", { class: `notice ${view.notice.kind}` }, view.notice.text),
-      el("ol", { class: "ranking" }, view.podium.rows.map(({ player, values }, index) => el("li", { class: player === view.me ? "self" : "" },
-        el("span", { class: "place" }, String(index + 1)),
-        el("span", { class: "who" }, view.players[player]?.name ?? ""),
-        el("span", { class: "total" }, count(values.at(-1), "punto", "punti")),
-        el("dl", {}, view.podium.columns.slice(0, -1).map((name, i) => el("div", {}, el("dt", {}, name), el("dd", {}, String(values[i])))))))),
-      el("p", { class: "muted" }, TIE_RULE),
-      verdictLine(),
-      el("div", { class: "row" },
+      el("div", { class: "end-body" }, [finalTable(rows, columns),
+        new Set(totals).size < totals.length && el("p", { class: "muted tie" }, TIE_RULE),
+        finalWindows(rows),
+        verdictLine(),
+        !again && el("p", { class: "muted" }, "Chi ha aperto la stanza può cominciare una nuova partita.")]),
+      el("div", { class: "row end-row" },
         again && button("Nuova partita", again, { class: "primary" }),
         button("Guarda il tavolo", () => { lookingAtTable = true; render(); }),
         button("Esci", askToLeave)),
-      !again && el("p", { class: "muted" }, "Chi ha aperto la stanza può cominciare una nuova partita."),
     ]);
     use(page);
+  }
+
+  const nameOf = (player) => view.players[player]?.name ?? "";
+
+  /** A row for each player: on a phone the name is over the points. The best of each column stands out. */
+  function finalTable(rows, columns) {
+    const last = columns.length - 1;
+    const best = columns.map((_, i) => Math.max(...rows.map(({ values }) => values[i])));
+    const shown = (value, i) => (columns[i] === EMPTY ? signed(-value) : number(value));
+    return el("table", { class: "final", style: `--columns: ${columns.length}` },
+      el("thead", {}, el("tr", {}, el("th", {}, el("span", { class: "visually-hidden" }, "Giocatore")), columns.map((name) => {
+        const card = view.objectives.find((objective) => !objective.secret && objective.name === name);
+        return el("th", { scope: "col" }, card && picture(card), el("span", { class: card ? "goal-title" : "" }, FINAL_WORDS[name] ?? name));
+      }))),
+      el("tbody", {}, rows.map(({ player, values }, index) => el("tr", { class: player === view.me ? "self" : "" },
+        el("th", { scope: "row" }, el("span", { class: "place" }, String(index + 1)), el("span", { class: "who" }, nameOf(player)),
+          view.players[player]?.secret && el("span", { class: "told" }, view.players[player].secret.name)),
+        values.map((value, i) => el("td", { class: i === last ? "sum" : columns[i] !== EMPTY && value > 0 && value === best[i] ? "best" : "" }, shown(value, i)))))));
+  }
+
+  /** The windows of all, with the dice that give the points of the objective looked at: also the secret ones, that are told now. */
+  function finalWindows(rows) {
+    if (!rows.every(({ player }) => view.players[player]?.window && view.players[player].secret)) return null;
+    const goals = view.objectives.filter(({ secret }) => !secret);
+    const chooser = (index, content, label) => el("button", { type: "button", "aria-pressed": String(examined === index), "aria-label": label, title: label,
+      "data-key": `examine-${index}`, onclick: () => { examined = index; renderEnd(); } }, content);
+    return el("section", { class: `examine${examined === SECRET ? " secrets" : ""}`, "aria-label": "Da dove vengono i punti" },
+      el("div", { class: "examine-bar" },
+        el("p", { class: "examine-title" }, "Dadi che danno punti: ", el("strong", {}, examined === SECRET ? "obiettivi segreti" : goals[examined].name)),
+        el("div", { class: "examine-goals", role: "group", "aria-label": "Obiettivo da guardare" },
+          chooser(SECRET, "Segreti", "Obiettivi segreti"), goals.map((card, index) => chooser(index, picture(card), card.name)))),
+      el("div", { class: "examine-list" }, rows.map(({ player, values }, place) => {
+        const { window, secret, secretSources, sources } = view.players[player];
+        // in the ranking the points of the secret objective come first, then the others in their order
+        const points = values[examined + 1];
+        return el("figure", { class: player === view.me ? "self" : "" },
+          el("figcaption", {}, el("span", { class: "who" }, `${place + 1}. ${nameOf(player)}`),
+            el("span", { class: "muted" }, examined === SECRET ? secret.name : goals[examined].name), el("strong", {}, number(points))),
+          windowGrid(window, { label: `Vetrata di ${nameOf(player)}`, small: true, sources: examined === SECRET ? secretSources : sources[examined] }));
+      })));
   }
 
   /** Whether the game was played by the rules, as this device found out by playing it again. */
   function verdictLine() {
     const { ok, code, reason } = verdict ?? {};
     const line = (kind, ...content) => el("p", { class: `verdict-line ${kind}`, role: ok === false ? "alert" : "status" }, content);
-    if (ok) return line("yes", el("strong", {}, "✓ Partita verificata"), ` Dadi, mosse e punti sono giusti. Codice ${code}: se è uguale per tutti, avete visto la stessa partita.`);
+    if (ok) return line("yes", el("strong", {}, "✓ Partita verificata"), ` Codice ${code}: se è uguale per tutti, avete visto la stessa partita.`);
     if (ok === false) return line("no", el("strong", {}, "✗ La partita non torna"), ` ${reason} Può essere una manomissione o un errore del gioco.`);
     return line("", reason ?? "");
   }

@@ -85,7 +85,7 @@ export function film(scene) {
     card = scene.card == null ? null : el("div", { class: "film-card" }, picture({ picture: `tool-${scene.card}` }));
     tokens = left == null ? null : el("span", {}, count(left, "segnalino", "segnalini"));
     total = scene.total ? el("strong", { class: "film-total" }, "0 punti") : null;
-    stage.replaceChildren(grid, el("div", { class: "film-side" }, card, dice.length > 0 && el("div", { class: "film-dice" }, dice), tokens, total));
+    stage.replaceChildren(grid, el("div", { class: "film-side" }, card, dice.length > 0 && el("div", { class: "film-dice" }, dice.map((die) => el("span", { class: "film-place" }, die))), tokens, total));
   }
 
   /** From the reserve to a cell, or back. */
