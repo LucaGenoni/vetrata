@@ -25,8 +25,36 @@
 <link rel="stylesheet" href="base/tema.css">
 <!-- /base:tema -->
 <link rel="stylesheet" href="style.css">
-<script src="check.js"></script>
+<script src="check.js" defer></script>
 <script type="module" src="app.mjs"></script>
+<!-- All that the first screen needs, asked at once instead of one import after the other: web-test.mjs checks the list. -->
+<link rel="preload" href="base/font/sans-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="base/font/sans-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="pictures.json" as="fetch" crossorigin>
+<link rel="preload" href="guide.json" as="fetch" crossorigin>
+<link rel="modulepreload" href="bridge.mjs">
+<link rel="modulepreload" href="changes.mjs">
+<link rel="modulepreload" href="config.mjs">
+<link rel="modulepreload" href="dom.mjs">
+<link rel="modulepreload" href="fair.mjs">
+<link rel="modulepreload" href="film.mjs">
+<link rel="modulepreload" href="game/host.mjs">
+<link rel="modulepreload" href="guide.mjs">
+<link rel="modulepreload" href="p2p/awake.mjs">
+<link rel="modulepreload" href="p2p/mqtt.mjs">
+<link rel="modulepreload" href="p2p/p2p.mjs">
+<link rel="modulepreload" href="p2p/qr.mjs">
+<link rel="modulepreload" href="p2p/relay.mjs">
+<link rel="modulepreload" href="p2p/report.mjs">
+<link rel="modulepreload" href="p2p/signal.mjs">
+<link rel="modulepreload" href="patch.mjs">
+<link rel="modulepreload" href="pictures.mjs">
+<link rel="modulepreload" href="pieces.mjs">
+<link rel="modulepreload" href="room.mjs">
+<link rel="modulepreload" href="sha256.mjs">
+<link rel="modulepreload" href="table.mjs">
+<link rel="modulepreload" href="view.mjs">
+<link rel="modulepreload" href="ws.mjs">
 </head>
 <body>
 <!-- base:barra -->

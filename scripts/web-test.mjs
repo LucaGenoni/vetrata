@@ -14,6 +14,20 @@ const BREAK = 300;
 // Node can't fetch a file
 globalThis.fetch = async (url) => new Response(await readFile(url));
 
+// index.html asks at once for every module of the page: a new import has to be added there too
+const docs = new URL("../docs/", import.meta.url);
+const modules = new Set();
+async function follow(url) {
+  if (modules.has(url.href)) return;
+  modules.add(url.href);
+  const text = await readFile(url, "utf8");
+  for (const [, path] of text.matchAll(/^(?:import|export)\b[^;]*?from "(\.[^"]+)"/gm)) await follow(new URL(path, url));
+}
+await follow(new URL("app.mjs", docs));
+const page = await readFile(new URL("index.html", docs), "utf8");
+const preloaded = [...page.matchAll(/rel="modulepreload" href="([^"]+)"/g)].map(([, path]) => new URL(path, docs).href);
+assert.deepEqual([new URL("app.mjs", docs).href, ...preloaded].sort(), [...modules].sort(), "the modulepreload list of index.html is not up to date");
+
 const { createHost } = await import("../docs/game/host.mjs");
 
 const MALFORMED = [
