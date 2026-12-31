@@ -1,13 +1,24 @@
 # Vetrata
 
-A game of dice and stained glass windows in Java, for 1 to 6 players, from computers and phones. Play it at
-[lucagenoni.github.io/vetrata](https://lucagenoni.github.io/vetrata/).
+A game of dice and stained glass windows in Java, for 1 to 6 players, from computers and phones.
 
-Matteo Formentin, Luca Genoni and Davide Mammarella wrote it together in 2018 for the final project of Software
-Engineering at Politecnico di Milano, inspired by the board game Sagrada. The code was revised in 2026.
+**[Play it in the browser](https://lucagenoni.github.io/vetrata/)**, alone or with others: there is nothing to install.
+
+![The table of a game for four on a computer: your window with its dice, the draft pool, the tool cards, the objectives and the windows of the others](images/table.png)
+
+## Why this repository exists
+
+Matteo Formentin, Luca Genoni and Davide Mammarella wrote this game together in 2018, for the final project of Software
+Engineering at Politecnico di Milano, inspired by the board game Sagrada. The code was revised in 2026, and it is
+published so that anyone can play, also from a phone, and read how it works. The history of the commits starts in 2018.
+If a term is unfamiliar, the [glossary](#glossary) explains it.
+
+## What it does
 
 The server runs many games at the same time. The players of a game can use different clients, command line, graphic
 (JavaFX) or web page, and different protocols, RMI, socket or WebSocket. The texts for the players are in Italian.
+
+## How it works
 
 The web page in `docs` also plays without a server: the same Java code, compiled to WebAssembly, runs in the page of
 who opens the room, and the others connect directly to it with WebRTC. A public MQTT broker carries the first
@@ -169,7 +180,34 @@ The scripts for the web page need Node 24: `scripts/web-test.mjs` plays whole ga
 `scripts/solo-test.mjs` the solo ones, `scripts/fair-test.mjs` cheats in many ways, `scripts/p2p-test.mjs` tries the
 connections between browsers.
 
-## Rights
+## Glossary
+
+- **Draft pool**: the dice rolled at the beginning of a round, from which the players choose in turn.
+- **Round track**: where the dice left at the end of each round go. In the solo mode their sum is the score to beat.
+- **Tool card**: a card that allows an exception, for example to move a die or to roll it again.
+- **Objective**: what gives points at the end. The public ones are the same for everybody, the secret one is of one player.
+- **Client, server**: the server holds the game and applies the rules; the clients show it and send the moves.
+- **Socket**: a connection between two programs that carries a stream of data in both directions.
+- **RMI**: Remote Method Invocation, the way of Java to call a method of an object that is in another program.
+- **WebSocket**: a connection that stays open between a web page and a server.
+- **WebRTC**: lets two browsers send data directly to each other. A **STUN** server tells each one its public address.
+- **MQTT broker**: a server that passes messages between who is connected to it. Here it introduces the devices to each other.
+- **WebAssembly**: a format that lets compiled code run in the browser. **TeaVM** is the tool that makes it from Java.
+- **JavaFX**: the library that draws the window of the Java program.
+- **JAR**: a Java program packed in one file.
+- **Docker, container**: runs a program with all it needs, without installing it. **Compose** starts it with one command.
+
+## Status
+
+Course project of 2018, revised in 2026 and complete. The rules, the web page, the window and the command line work and
+are tested. The window and the command line do not have the solo mode.
+
+## Credits
+
+Matteo Formentin, Luca Genoni and Davide Mammarella. The libraries and the font are in
+[docs/licenses](docs/licenses/README.md).
+
+## License
 
 All rights reserved, except for the third-party parts, that have [their own licenses](docs/licenses/README.md). The code
 is published for reference. This is a university project, not connected with the authors or the publisher of Sagrada.

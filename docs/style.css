@@ -44,6 +44,10 @@ label { font-weight: 600; }
 
 footer { width: 100%; max-width: none; margin-top: auto; padding: 2rem var(--edge) max(1rem, env(safe-area-inset-bottom)); }
 
+/* The bar of the portfolio is only on the first screen and on the 404: in a room a wrong touch would leave the game. */
+body:has(#app):not(:has(#app .home)) .home-bar { display: none; }
+.home-bar nav { max-width: 84rem; padding-inline: var(--edge); }
+
 /* ---- pages with text */
 
 .page { display: grid; gap: 1rem; align-content: start; justify-items: start; padding: 1.5rem var(--edge) 0; }
@@ -61,7 +65,7 @@ footer { width: 100%; max-width: none; margin-top: auto; padding: 2rem var(--edg
 .notice.warning { min-height: 1.5em; padding: 0; border: 0; color: var(--warn); font-weight: 600; }
 .state:empty, .page .notice:empty { display: none; }
 
-.home { display: grid; gap: 1rem; align-content: start; }
+#app .home { display: grid; gap: 1rem; align-content: start; }
 .lobby { display: grid; gap: 1.5rem 3rem; width: 100%; }
 .invite, .waiting, .by-hand { display: grid; gap: .75rem; justify-items: start; align-content: start; min-width: 0; }
 dialog .share { margin-bottom: .75rem; }
@@ -74,8 +78,8 @@ dialog .share { margin-bottom: .75rem; }
 .players { width: 100%; border-top: 2px solid var(--ink); }
 .players li { display: flex; flex-wrap: wrap; gap: 0 .75rem; padding: .5rem 0; border-bottom: 1px solid var(--rule); }
 @media (min-width: 700px) {
-  .home { display: grid; grid-template-columns: 24rem auto; gap: 1rem 4rem; }
-  .home .sample { grid-column: 2; grid-row: 1 / span 5; }
+  #app .home { display: grid; grid-template-columns: 24rem auto; gap: 1rem 4rem; }
+  #app .home .sample { grid-column: 2; grid-row: 1 / span 5; }
   .lobby { grid-template-columns: 17rem minmax(0, 28rem); }
 }
 
