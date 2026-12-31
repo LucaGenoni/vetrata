@@ -5,6 +5,7 @@ import it.polimi.se2018.list_event.event_received_by_view.event_from_model.notif
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.setup.UpdateInitDimRound;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.setup.UpdateNamePlayers;
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.update_game.*;
+import it.polimi.se2018.model.card.objective_private_card.ObjectivePrivateCard;
 import it.polimi.se2018.model.dice.DiceColor;
 import it.polimi.se2018.model.dice.DiceStack;
 import org.junit.jupiter.api.BeforeEach;
@@ -149,7 +150,9 @@ class TestGameState {
     @Test
     void thePodiumEndsTheGame() {
         state.startMyTurn();
-        state.visit(new UpdateStatPodium(new int[][]{{1, 7, 30}, {0, 5, 20}}, new String[]{"Giocatore", "Privato", "Totale"}));
+        state.visit(new UpdateStatPodium(new int[][]{{1, 7, 30}, {0, 5, 20}}, new String[]{"Giocatore", "Privato", "Totale"},
+                new ObjectivePrivateCard[]{new ObjectivePrivateCard(DiceColor.RED), new ObjectivePrivateCard(DiceColor.BLUE)}, new int[2][0]));
+        assertEquals("Dadi blu", state.getPlayers().get(1).secret().name());
         assertTrue(state.isEnded());
         assertFalse(state.isMyTurn());
         assertEquals(List.of("Privato", "Totale"), state.getPodium().labels());

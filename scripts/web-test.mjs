@@ -227,8 +227,17 @@ class Game {
   checkSecrets(view, seat) {
     assert.equal(view.objectives.filter((objective) => objective.secret).length, 1);
     const text = JSON.stringify(view);
+    view.players.forEach((player, index) => {
+      // told only with the ranking, and then to everybody
+      if (!view.podium) assert.ok(player.secret === null && player.secretSources === null, "a secret objective is told before the end");
+      else {
+        assert.equal(player.secret.name, secret(this.views[index]).name);
+        const row = view.podium.rows.find((line) => line.player === index);
+        assert.equal(Object.values(player.secretSources).reduce((sum, mark) => sum + Number(mark), 0), row.values[0]);
+      }
+    });
     this.views.forEach((other, otherSeat) => {
-      if (otherSeat !== seat) assert.ok(!text.includes(JSON.stringify(secret(other).name)), "a secret objective is shown");
+      if (otherSeat !== seat && !view.podium) assert.ok(!text.includes(JSON.stringify(secret(other).name)), "a secret objective is shown");
     });
   }
 

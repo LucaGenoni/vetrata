@@ -85,9 +85,14 @@ public class FinalRanking extends VBox {
         List<PlayerState> players = state.getPlayers();
         String name = line.player() < players.size() ? players.get(line.player()).name() : "";
         table.add(Texts.label(Integer.toString(position), style), 0, position);
-        table.add(Texts.label(name, style), 1, position);
+        VBox who = new VBox(Texts.label(name, style));
+        if (line.player() < players.size() && players.get(line.player()).secret() != null)
+            who.getChildren().add(Texts.label(players.get(line.player()).secret().name(), "muted"));
+        table.add(who, 1, position);
         for (int i = 0; i < line.points().size(); i++) {
-            table.add(cell(line.points().get(i).toString(), style), i + 2, position);
+            // before the total there are the empty cells, that take points away
+            int points = line.points().get(i);
+            table.add(cell(i == line.points().size() - 2 ? Texts.signed(-points) : Integer.toString(points), style), i + 2, position);
         }
     }
 

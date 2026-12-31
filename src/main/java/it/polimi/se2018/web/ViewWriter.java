@@ -92,6 +92,9 @@ public record ViewWriter(GameState state, boolean dealt, Integer secondsLeft) {
             json.put("publicPoints", player.publicPoints());
             json.put("position", state.getPosition(index));
             json.put("sources", player.window() == null ? List.of() : sources(index));
+            // the game is over: nothing is secret any more
+            json.put("secret", player.secret() == null ? null : objective(player.secret()));
+            json.put("secretSources", player.secret() == null ? null : marks(index, state.getSecretSources(index)));
             json.put("window", player.window() == null ? null : window(player.window(), index == state.getMe() ? state::canChooseCell : (_, _) -> false));
             json.put("hand", dice(player.hand()));
             players.add(json);
@@ -146,12 +149,15 @@ public record ViewWriter(GameState state, boolean dealt, Integer secondsLeft) {
      * For each objective that this player can know, the mark of the cells that give its points, by "row,column".
      */
     private List<Map<String, Object>> sources(int player) {
+        return IntStream.range(0, state.getObjectives().size()).filter(objective -> state.knowsSources(player, objective))
+                .mapToObj(objective -> marks(player, state.getSources(player, objective))).toList();
+    }
+
+    private Map<String, Object> marks(int player, Map<Integer, String> sources) {
         int columns = state.getPlayers().get(player).window().rows().getFirst().size();
-        return IntStream.range(0, state.getObjectives().size()).filter(objective -> state.knowsSources(player, objective)).mapToObj(objective -> {
-            Map<String, Object> marks = new LinkedHashMap<>();
-            state.getSources(player, objective).forEach((cell, mark) -> marks.put(cell / columns + "," + cell % columns, mark));
-            return marks;
-        }).toList();
+        Map<String, Object> marks = new LinkedHashMap<>();
+        sources.forEach((cell, mark) -> marks.put(cell / columns + "," + cell % columns, mark));
+        return marks;
     }
 
     private Map<String, Object> window(WindowState window, WindowPatternCard.CellCondition selectable) {

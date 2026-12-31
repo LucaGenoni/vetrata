@@ -332,6 +332,11 @@ public class GameState implements ViewModelVisitor {
     public void visit(UpdateStatPodium event) {
         draftPool = List.of(); //the last dice are on the round track
         podium = Podium.of(event.getSortedPlayer(), event::getDescription);
+        for (int i = 0; i < event.getPrivateObjects().length; i++) {
+            CardState secret = CardState.of(event.getPrivateObjects()[i]);
+            int[] cells = event.getPrivateSources()[i];
+            changePlayer(i, player -> player.withSecret(secret, cells));
+        }
         end();
     }
 
@@ -467,6 +472,15 @@ public class GameState implements ViewModelVisitor {
                         : signed(card.isSecret() ? die.value() : card.amount()));
             }
         }
+        return marks;
+    }
+
+    /**
+     * As {@link #getSources}, for the private objective of any player: empty until the end of the game.
+     */
+    public Map<Integer, String> getSecretSources(int player) {
+        Map<Integer, String> marks = new TreeMap<>();
+        for (int cell : player(player).secretCells()) marks.put(cell, signed(dieAt(player, cell).value()));
         return marks;
     }
 

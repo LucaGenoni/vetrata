@@ -6,6 +6,7 @@ import it.polimi.se2018.list_event.event_received_by_view.event_from_model.setup
 import it.polimi.se2018.list_event.event_received_by_view.event_from_model.update_game.*;
 import it.polimi.se2018.model.card.ToolCard;
 import it.polimi.se2018.model.card.ToolPrice;
+import it.polimi.se2018.model.card.objective_private_card.ObjectivePrivateCard;
 import it.polimi.se2018.model.card.window_pattern_card.Cell;
 import it.polimi.se2018.model.card.window_pattern_card.WindowPatternCard;
 import it.polimi.se2018.model.dice.Dice;
@@ -147,7 +148,10 @@ public class UpdaterView {
     void updateStatPodium() {
         List<Score> ranking = gameBoard.calculateRanking();
         String[] description = Score.description(gameBoard.getObjectivePublicCard());
-        sendToAll(() -> new UpdateStatPodium(ranking.stream().map(Score::toArray).toArray(int[][]::new), description));
+        ObjectivePrivateCard[] secrets = Arrays.stream(gameBoard.getPlayer()).map(Player::getPrivateObject).toArray(ObjectivePrivateCard[]::new);
+        int[][] sources = Arrays.stream(gameBoard.getPlayer()).map(player -> player.getPrivateObject()
+                .positions(player.getPlayerWindowPattern()).stream().mapToInt(Integer::intValue).toArray()).toArray(int[][]::new);
+        sendToAll(() -> new UpdateStatPodium(ranking.stream().map(Score::toArray).toArray(int[][]::new), description, secrets, sources));
     }
 
     private EventClient pool() {
